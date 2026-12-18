@@ -21,7 +21,7 @@ decisions in [docs/DECISIONS.md](docs/DECISIONS.md) and user-visible changes in
 
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat(engine): …`, `test(ui): …`) and stay small.
-- One branch and pull request per phase (or per task for large tasks);
-  squash-merged into `main` after CI passes.
+- All work is committed directly to `main`; no working, feature or phase
+  branches (owner decision, ADR-023).
 - Production code only and real tests only (plan §0.2 and §10); CI gates are
   never weakened.

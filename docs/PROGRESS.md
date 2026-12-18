@@ -2,10 +2,10 @@
 
 | ID | Task | Status | Notes / commits |
 | --- | --- | --- | --- |
-| P0.1 | Repository, licence and agent files | done | Branch `phase-0`; ADR-001…ADR-020 |
-| P0.2 | Submodules and pins | done | Branch `phase-0`; ADR-021 |
-| P0.3 | Prerequisite checker | done | Branch `phase-0`; ADR-022; passed on the owner's machine 2026-12-18 |
-| P0.4 | CMake skeleton and presets | in-progress | Done: `cmake/Product.cmake`, `cmake/Product.h.in` (identity, version from `git describe`, generated `sideman/Product.h`). Next: root `CMakeLists.txt`, `CMakePresets.json`, `CompilerWarnings.cmake`, `Dependencies.cmake`, engine target. acestep.cpp as a subproject needs: `GGML_SOURCE_DIR` cache entry set first; include dirs for `mp3/` and its `version.h` added to its targets; `GGML_MAX_NAME=128` on our ggml-facing code; `BUILD_SHARED_LIBS` ON only in its scope (required by `GGML_BACKEND_DL`); engine output in the build root beside the backend modules. Signalsmith CMake needs 3.24 (decide at P4.3) |
+| P0.1 | Repository, licence and agent files | done | 2ded6a6; ADR-001…ADR-020 |
+| P0.2 | Submodules and pins | done | 4d0aa79; ADR-021 |
+| P0.3 | Prerequisite checker | done | 59a50cc; ADR-022; passed on the owner's machine 2026-12-18 |
+| P0.4 | CMake skeleton and presets | in-progress | 41f47df. Done: `cmake/Product.cmake`, `cmake/Product.h.in` (identity, version from `git describe`, generated `sideman/Product.h`). Next: root `CMakeLists.txt`, `CMakePresets.json`, `CompilerWarnings.cmake`, `Dependencies.cmake`, engine target. acestep.cpp as a subproject needs: `GGML_SOURCE_DIR` cache entry set first; include dirs for `mp3/` and its `version.h` added to its targets; `GGML_MAX_NAME=128` on our ggml-facing code; `BUILD_SHARED_LIBS` ON only in its scope (required by `GGML_BACKEND_DL`); engine output in the build root beside the backend modules. Signalsmith CMake needs 3.24 (decide at P4.3) |
 | P0.5 | Minimal real functionality | todo | |
 | P0.6 | Fixture corpus (needs owner recordings) | todo | |
 | P0.7 | Model manifest and fetch tool | todo | |

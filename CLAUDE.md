@@ -13,6 +13,8 @@ AU aufx/Sdmn/B1st, engine "sideman-engine" (protocol 1). All names come from cma
 - Production code only: no placeholders, stubs, mocks, fakes, TODO/FIXME/XXX, "not implemented" paths, dummy UI.
 - Real tests only (plan §10). Never weaken a CI gate; fix the cause or ask the owner.
 - Follow phases and task IDs in order (plan §12); update PROGRESS.md, DECISIONS.md (ADRs) and CHANGELOG.md per task.
+- Commit directly to main; never create working, feature or phase branches (owner decision, ADR-023;
+  overrides plan §0.2 rule 8).
 - Ask the owner for credentials, recordings, approvals, identifiers, or when the plan/UX spec does not cover something.
 - Licence: proprietary; JUCE under the JUCE 9 Starter licence. Never add GPL/AGPL code to shipped targets.
 - UI language is Sideman-only (plan §5.8): never name the models, libraries or techniques in UI copy, tooltips,

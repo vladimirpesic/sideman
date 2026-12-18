@@ -216,3 +216,15 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   `ubuntu-24.04`). `tools/dev/check_prereqs.sh` verifies the tools and runtimes there and only notes which `clang`
   `PATH` resolves to. `clang-format` and `clang-tidy` must be major version 21 so formatting matches CI.
 - **Consequences:** Builds do not depend on `PATH` order; CI installs LLVM 21 at the same location.
+
+## ADR-023: All work on `main`
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.4
+- **Context:** Plan §0.2 rule 8 asks for one branch and pull request per phase, squash-merged after CI passes. Phase 0
+  started on a local `phase-0` branch. The owner decided that all work happens on `main`.
+- **Decision:** Every commit goes directly to `main`; no working, feature or phase branches are created. The commits
+  made on `phase-0` (P0.1–P0.4 part 1) were fast-forwarded onto `main` unchanged, so each task keeps its own commit.
+  Commits stay small and follow Conventional Commits.
+- **Consequences:** Commit hashes in `docs/PROGRESS.md` are final when written. The CI gates of §10.6 run on every
+  push to `main` instead of on pull requests; branch protection (P0.8, §11) is set up with the owner so that it does
+  not block direct pushes. Rule 8, P0.8 and §11 are updated in the next owner-approved plan revision.
