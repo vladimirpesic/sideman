@@ -11,3 +11,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Repository foundation (P0.1): proprietary licence, contribution policy, developer README, agent instructions
   (`CLAUDE.md`, `.claude/rules/`), progress tracker and architecture decision records ADR-001…ADR-020.
+- Pinned dependency submodules (P0.2): JUCE 9.0.7, acestep.cpp `dea01b4` with ggml `9b044a1`, melatonin_blur,
+  Signalsmith Stretch 1.4.0 and Linear 0.6.4, r8brain-free-src 6.5, Catch2 v3.16.1; `tools/ci/verify_pins.py` gate.

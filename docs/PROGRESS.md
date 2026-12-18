@@ -3,7 +3,7 @@
 | ID | Task | Status | Notes / commits |
 | --- | --- | --- | --- |
 | P0.1 | Repository, licence and agent files | done | Branch `phase-0`; ADR-001…ADR-020 |
-| P0.2 | Submodules and pins | todo | |
+| P0.2 | Submodules and pins | done | Branch `phase-0`; ADR-021 |
 | P0.3 | Prerequisite checker | todo | |
 | P0.4 | CMake skeleton and presets | todo | |
 | P0.5 | Minimal real functionality | todo | |

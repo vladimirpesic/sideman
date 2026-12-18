@@ -178,3 +178,28 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   complete target layout is documented in `README.md` and kept in sync with §9.1.
 - **Consequences:** The tree only ever contains working files; `README.md` shows where each part of the system will
   live.
+
+## ADR-021: Submodule pins resolved to commits
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.2
+- **Context:** The plan (§7) pins dependencies by tag, version or short commit. Tags can move; a pin must name one
+  commit.
+- **Decision:** Each pin is resolved against its upstream repository on 2026-12-18 and recorded as a full commit in
+  `tools/ci/verify_pins.py`, which CI runs as a gate:
+
+  | Submodule | Pin | Commit | Upstream |
+  | --- | --- | --- | --- |
+  | `external/JUCE` | 9.0.7 | `ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a` | `juce-framework/JUCE` |
+  | `external/acestep.cpp` | dea01b4 | `dea01b490beb0a58dfd6d4b8d37bfb8392236176` | `ServeurpersoCom/acestep.cpp` |
+  | `external/acestep.cpp/ggml` | 9b044a1 | `9b044a1dabb929ba14444fab3fdff5ddebe067ee` | `ServeurpersoCom/ggml` |
+  | `external/melatonin_blur` | 4147dba | `4147dbac5a2d623f611f90eb44956f6e51d4c995` | `sudara/melatonin_blur` |
+  | `external/signalsmith-stretch` | 1.4.0 | `a670068d9aeb64913331d5cc29337b19a457a7df` | `Signalsmith-Audio/signalsmith-stretch` |
+  | `external/signalsmith-linear` | 0.6.4 | `de55e6a50ffcf6f8f43f649692d94691c7025151` | `Signalsmith-Audio/linear` |
+  | `external/r8brain-free-src` | version-6.5 | `3c930bf6825c0cfea4a813210c83b1a650c820b5` | `avaneev/r8brain-free-src` |
+  | `external/Catch2` | v3.16.1 | `08092139210881f01a34e60c5f2fd6afa0ea4024` | `catchorg/Catch2` |
+
+  The ggml commit is the one acestep.cpp itself records at `dea01b4`, so `git clone --recursive` yields it without
+  extra configuration.
+- **Consequences:** Updating a dependency means changing the submodule and its pin in the same commit, with an ADR.
+  Signalsmith Stretch 1.4.0 declares its own nested submodule `cmd/util` (command-line example utilities); a recursive
+  clone fetches it, but the build never uses it.
