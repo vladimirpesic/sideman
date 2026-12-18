@@ -1,0 +1,47 @@
+# Sideman
+
+**Sideman** by **bass1st** is an AI "session player" plugin for audio tracks: VST3 on Windows, macOS and Linux, and AU
+on macOS. It listens to the song (or reads it directly in REAPER), suggests fitting descriptions, and generates a new
+instrument part as audio (drums, bass, guitar, keys, strings…) with ACE-Step 1.5 through `acestep.cpp`, locked to the
+project's tempo, metre and key. Pitched takes also come with their notes, as a MIDI file and a MusicXML score.
+
+A background engine process (`sideman-engine`) runs the models on the CPU or GPU and is shared by all plugin
+instances.
+
+## Status
+
+Sideman is in development and has no releases yet. Work follows the
+[development plan](docs/DEVELOPMENT_PLAN.md); the state of every task is in [docs/PROGRESS.md](docs/PROGRESS.md) and
+every decision in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Development
+
+- **Machine setup:** plan §1 (Ubuntu 26.04 LTS x64 with the packages of §1.1, pluginval and REAPER).
+- **Rules for contributors and coding agents:** plan §0.2, [CLAUDE.md](CLAUDE.md) and `.claude/rules/`.
+- **Changes:** [CHANGELOG.md](CHANGELOG.md).
+
+## Repository layout
+
+The target layout (plan §9.1). Folders appear as the tasks that fill them land (ADR-020).
+
+| Path | Contents |
+| --- | --- |
+| `CMakeLists.txt`, `CMakePresets.json`, `cmake/` | Build configuration; `cmake/Product.cmake` holds every product identifier |
+| `external/` | Pinned submodules: JUCE, acestep.cpp, melatonin_blur, Signalsmith Stretch and Linear, r8brain-free-src, Catch2 |
+| `design/` | UX specification, design tokens, fonts, icons, clickable prototype, visual-test baselines |
+| `engine/` | `sideman-engine`: HTTP API, jobs, model manager, ACE-Step adapter, audio post-processing, prompt service, transcriber; prompt content, model manifest, transcriber weights, tests |
+| `notation/` | `sideman-notation`: notes JSON codec, quantiser, notation model, key estimation, MIDI and MusicXML writers; tests |
+| `plugins/common/` | `sideman-common`: engine client and launcher, host context, REAPER bridge, take store, state codec, FIFO |
+| `plugins/sideman/` | The `Sideman` plugin: processor, editor, core, capture, project grabber, take player, UI components |
+| `plugins/tests/` | Host-load test executable, core end-to-end tests, visual tests |
+| `tools/` | Developer and CI tools: prerequisite checker, model manifest and fetch, fixtures, prompt evaluation, transcription reference, licence notices, design tokens, CI gates, REAPER acceptance |
+| `fixtures/` | Test songs (mixes, stems, note lists, owner recordings) and recorded captions, with their licences |
+| `installers/` | Windows (Inno Setup), macOS (pkg) and Linux (`install.sh`) packaging |
+| `docs/` | Plan, progress, decisions, architecture, API, user guide, DAW setup, troubleshooting, notices, releasing, evaluations |
+| `.claude/rules/` | Path-scoped rules for coding agents |
+| `.github/workflows/` | CI, nightly, weekly, release and transcription-reference workflows |
+
+## Licence
+
+Proprietary. Copyright (c) 2026 bass1st. All rights reserved. See [LICENSE](LICENSE). Outside contributions are not
+accepted ([CONTRIBUTING.md](CONTRIBUTING.md)).

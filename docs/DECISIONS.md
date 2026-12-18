@@ -1,0 +1,180 @@
+# Architecture decision records
+
+Each record states the context, the decision and its consequences. Records are never deleted; a later record
+supersedes an earlier one by number. Fixed decisions F-01…F-17 of the plan (§3.1) are recorded as ADR-001…ADR-017.
+
+Status values: proposed | accepted | superseded by ADR-NNN.
+
+## ADR-001: Product identifiers (F-01)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Plugin formats, hosts and installers identify the product by several names and codes that must never
+  change after release. The owner proposed `B1ST`/`BSST` and `SDMN`; JUCE requires, for AU compatibility, at least one
+  upper-case letter in the manufacturer code and exactly one in the plugin code, and GarageBand requires the first
+  letter upper-case and the rest lower-case (plan §3.2).
+- **Decision:** Product `Sideman`, vendor `bass1st`, bundle ID `com.bass1st.sideman`, manufacturer code `B1st`,
+  plugin code `Sdmn`, AU `aufx`/`Sdmn`/`B1st`, VST3 category `Fx`, engine executable `sideman-engine` with protocol
+  version `1`. All names come from `cmake/Product.cmake`.
+- **Consequences:** One source of truth; renaming before 1.0 touches one CMake file. The codes are frozen at the first
+  release.
+
+## ADR-002: Language, framework and formats (F-02)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** One codebase must produce VST3 on Windows, macOS and Linux and AU on macOS (for Logic Pro).
+- **Decision:** C++20, JUCE 9.0.7, CMake ≥ 3.22 (4.2 on the development machine), VST3 SDK 3.8.0 as bundled with JUCE
+  (MIT). Formats VST3 and AU.
+- **Consequences:** All formats share one code path; AU validation runs on macOS CI only.
+
+## ADR-003: Proprietary licence from day one (F-03)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** The repository is public during development but the product is commercial.
+- **Decision:** Proprietary licence ("Copyright (c) 2026 bass1st. All rights reserved.") from the first commit; JUCE
+  under the JUCE 9 licence, Starter tier; no outside contributions.
+- **Consequences:** Closing the source later is only a visibility change (plan §17). Acceptance of the JUCE EULA is
+  recorded in ADR-018.
+
+## ADR-004: ACE-Step 1.5 through acestep.cpp (F-04)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Generation needs a native, portable, cancellable implementation of every ACE-Step task Sideman uses,
+  without Python at run time.
+- **Decision:** ACE-Step 1.5 via `acestep.cpp` (MIT), linked as `acestep-core`. No Python at run time.
+- **Consequences:** The engine depends on a pinned acestep.cpp commit and its ggml fork; upgrades are deliberate and
+  fully tested.
+
+## ADR-005: One shared engine process over loopback HTTP (F-05)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Models are gigabytes in size and must load once for all plugin instances; an engine crash must never
+  take the DAW down.
+- **Decision:** One shared engine process spawned on demand; HTTP/1.1 + JSON on 127.0.0.1 with a per-session bearer
+  token, using the `cpp-httplib` copy vendored by acestep.cpp.
+- **Consequences:** Plugin instances talk to the engine through `EngineClient`; the engine owns models, jobs and
+  files; crash recovery relaunches the engine.
+
+## ADR-006: Audio effect with a sidechain song input (F-06)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Generated parts live on audio tracks; the plugin hears the rest of the song only through an input.
+- **Decision:** Audio effect; main bus stereo (mono accepted) in and out; sidechain bus "Song" stereo (mono accepted).
+- **Consequences:** Hosts without sidechain routing use dropped bounces or, in REAPER, *Grab from project*.
+
+## ADR-007: Render, then play (F-07)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Generation is slower than real time.
+- **Decision:** Takes are rendered completely before playback; reported latency is 0.
+- **Consequences:** Playback is a sample-accurate read of a finished buffer driven by host position.
+
+## ADR-008: Native JUCE UI (F-08)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** The UI needs OS drag-and-drop to and from the DAW on all OSes, low memory use and one rendering stack.
+- **Decision:** Native JUCE UI (`juce_gui_basics`, `juce_animation`, `melatonin_blur`); no WebView, no OpenGL.
+- **Consequences:** No WebKitGTK dependency on Linux; effects use cached blur layers (plan §5.2).
+
+## ADR-009: Time-stretch and resampling libraries (F-09)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Takes must be fitted to the project tempo and played at the host sample rate.
+- **Decision:** Signalsmith Stretch 1.4.0 for time-stretch; r8brain-free-src 6.5 for resampling.
+- **Consequences:** Both are MIT-licensed and compatible with closed-source distribution.
+
+## ADR-010: Test frameworks and validation tools (F-10)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Tests must run on all three OSes; plugins must pass strict validation.
+- **Decision:** Catch2 v3.16.1 for tests; pluginval v1.0.4 as an external validation tool only.
+- **Consequences:** pluginval (GPL-3.0) is never linked into shipped targets.
+
+## ADR-011: GitHub-hosted CI runners (F-11)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** No permanent macOS or Windows machines are available.
+- **Decision:** GitHub-hosted runners `ubuntu-24.04` (Linux release builds, glibc 2.39 baseline), `ubuntu-26.04`,
+  `macos-26` (arm64; universal build), `macos-15-intel` and `windows-2025`.
+- **Consequences:** macOS and Windows hands-on checks are tracked as pending owner checks until machines are available.
+
+## ADR-012: Models downloaded on first use to fixed folders (F-12)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Model files are 5–12 GB; installers must stay small and downloads verifiable.
+- **Decision:** Models are downloaded on first use to fixed per-OS folders (plan §8.9), using a manifest with sizes and
+  SHA-256 from a pinned Hugging Face commit.
+- **Consequences:** No location prompt; `SIDEMAN_MODELS_DIR` overrides the folder for power users and CI.
+
+## ADR-013: No telemetry; network only for downloads (F-13)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Privacy, and offline use after setup.
+- **Decision:** No telemetry; the network is used only for user-started model downloads.
+- **Consequences:** Diagnostics reach support only when the user copies them (*Copy diagnostics*).
+
+## ADR-014: Python tools use the standard library only (F-14)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Virtual environments add friction on development and CI machines.
+- **Decision:** Project Python tools use only the Python standard library. Sole exception:
+  `tools/transcribe/make_reference.py` uses pinned packages and runs only in its own CI workflow (P8.1); its outputs
+  are committed.
+- **Consequences:** Tools run with the system `python3` everywhere.
+
+## ADR-015: Notes from transcribing takes with a C++ port of Basic Pitch (F-15)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** ACE-Step 1.5 has no symbolic output (plan §8.10.1). MuScriptor's weights are CC BY-NC 4.0
+  (non-commercial); ONNX Runtime has no macOS x86_64 packages after 1.23.2.
+- **Decision:** Notes come from transcribing takes with Basic Pitch (Spotify, ICASSP 2022 model; code and weights
+  Apache-2.0), ported to C++ inside the engine, weights embedded in the engine, no ONNX Runtime. Pitched instruments
+  only in 1.0.
+- **Consequences:** Parity with the Python reference is tested stage by stage against committed reference vectors.
+
+## ADR-016: MIDI and MusicXML deliverables (F-16)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Every DAW imports MIDI; notation software imports MusicXML; engraving libraries are GPL/LGPL or large.
+- **Decision:** Notes are delivered as Standard MIDI File type 1 (via `juce::MidiFile`) and MusicXML 4.0 (partwise,
+  uncompressed `.musicxml`). No PDF or engraving inside the plugin.
+- **Consequences:** Users print scores from notation software such as MuseScore Studio.
+
+## ADR-017: Sideman-only UI language (F-17)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** Owner requirement: a clean, focused product that is about Sideman, not its components.
+- **Decision:** The plugin's UI, copy, downloads and user documents never name the models, libraries or techniques
+  behind it (plan §5.8); credits live only in the shipped licence notices. Enforced by `tools/ci/check_ui_terms.py`.
+- **Consequences:** Engine error texts are mapped to Sideman copy and never shown verbatim.
+
+## ADR-018: JUCE 9 EULA accepted (Starter tier)
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** F-03 requires the owner to accept the JUCE 9 End User Licence Agreement before JUCE is used under the
+  Starter tier.
+- **Decision:** The owner confirmed acceptance of the JUCE 9 EULA, Starter tier, on 2026-12-18.
+- **Consequences:** JUCE is used under the Starter tier (revenue limit US$20,000 per year; no splash screen required).
+  The tier is revisited when annual revenue approaches that limit (plan §17).
+
+## ADR-019: Local checkout location
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** The Project card names `~/sideman` as the local checkout. The owner created the repository
+  `vladimirpesic/sideman` on GitHub and the checkout at `~/source/github.com/vladimirpesic/sideman`, and asked for
+  development to start there.
+- **Decision:** The checkout lives at `~/source/github.com/vladimirpesic/sideman`. No code, script or configuration
+  depends on the checkout path; tools locate the repository root relative to themselves.
+- **Consequences:** None for the build. The Project card entry is informational and is corrected in the next
+  owner-approved plan revision.
+
+## ADR-020: Layout skeleton without placeholder files
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.1
+- **Context:** P0.1 asks for the layout skeleton of §9.1, while §0.2 rule 3 forbids placeholders and states that
+  anything that cannot be finished in the current task is not added in it. Git does not track empty directories, so
+  a skeleton of empty folders would need keep-files with no function.
+- **Decision:** P0.1 creates the repository-level files and the folders that receive their real content in P0.1
+  (`docs/`, `.claude/rules/`). Every other folder of §9.1 is created by the task that adds its first real file. The
+  complete target layout is documented in `README.md` and kept in sync with §9.1.
+- **Consequences:** The tree only ever contains working files; `README.md` shows where each part of the system will
+  live.

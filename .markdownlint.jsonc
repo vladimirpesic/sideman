@@ -1,0 +1,7 @@
+// markdownlint configuration for this repository (VS Code extension and markdownlint-cli2).
+// Same rule set as the VS Code extension's default: every rule on except MD013 (line length), because the plan and
+// the documents use long table rows and long list items.
+{
+  "default": true,
+  "MD013": false
+}
