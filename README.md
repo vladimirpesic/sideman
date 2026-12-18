@@ -25,8 +25,11 @@ git clone --recursive https://github.com/vladimirpesic/sideman.git && cd sideman
 tools/dev/check_prereqs.sh                 # prints the exact fix for anything missing
 cmake --preset dev-linux                   # configure (Debug, Vulkan, ccache)
 cmake --build --preset dev-linux           # build into build/dev-linux/
-ctest --preset dev-linux -L integration    # run tests by label (plan §9.3)
+ctest --preset dev-linux -L unit           # tests by label: unit, integration, hostload (plan §9.3)
+python3 tools/ci/run_pluginval.py ~/.vst3/Sideman.vst3   # pluginval, strictness 10
 ```
+
+The `dev-linux` build installs the plugin, with the engine inside its bundle, to `~/.vst3/Sideman.vst3`.
 
 Other presets: `dev-linux-release`, `ci-linux`, `ci-windows`, `ci-macos-engine-arm64`, `ci-macos-engine-x86_64`, and the
 Clang variants `asan`, `tsan`, `coverage` and `fuzz` (`cmake --list-presets`).

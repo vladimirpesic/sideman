@@ -18,3 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Build system (P0.4): CMake presets for Linux development, CI on all three OSes and Clang sanitizer, coverage and
   fuzz variants; product identity in `cmake/Product.cmake`; strict warnings as errors; JUCE 9 and acestep.cpp with
   ggml (CPU variants and Vulkan loaded at run time); `sideman-engine` command line (`--version`, `--help`).
+- Minimal real functionality (P0.5): `sideman-engine` with per-user storage folders, rotating log, single-instance
+  lock, atomic discovery file, session token, `GET /v1/health`, `POST /v1/shutdown`, idle shutdown and crash
+  marker; engine launcher and client; the Sideman VST3/AU plugin (main and "Song" sidechain buses, take gain, song
+  monitor and take playback parameters, pass-through, versioned state) with a window showing the engine status and
+  *Restart engine*; the engine embedded in the plugin bundle; `sideman-testhost`; `tools/ci/run_pluginval.py`.

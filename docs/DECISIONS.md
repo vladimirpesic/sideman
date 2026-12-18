@@ -288,3 +288,72 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   - The product version is computed at configure time; a new commit shows in binaries after the next configure.
 - **Consequences:** The build tree only contains working targets; `ctest -L unit` has tests from P0.5 on (test
   presets fail when a run selects no tests).
+
+## ADR-026: Engine process, discovery and minimal API
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.5
+- **Context:** Plan §8.3 and §8.6 define the engine's lifecycle and HTTP API; P0.5 implements the lifecycle and
+  `GET /v1/health`.
+- **Decision:**
+  - Storage folders (§8.9) are resolved by `StorageLocations` from the environment (`XDG_DATA_HOME`/`XDG_CACHE_HOME`/
+    `HOME` on Linux, `HOME` on macOS, `LOCALAPPDATA` on Windows; `SIDEMAN_MODELS_DIR` must be absolute).
+  - Single instance: an exclusive lock on `engine-p1.lock` (`flock` on POSIX, an unshared handle on Windows); a second
+    engine exits with code 3. Exit codes: 0 stopped normally, 1 failure, 2 usage error, 3 already running.
+  - Discovery: `engine-p1.json` is written atomically (temporary file created with mode 0600, flushed, renamed) after
+    the server is bound; the engine removes it when it stops. A discovery file found at start-up means the previous
+    engine died: the engine logs a crash marker and replaces it.
+  - Session token: 32 bytes from the OS generator (`getrandom`, `arc4random_buf`, `BCryptGenRandom`) as 64 hex digits,
+    compared in constant time; every route requires it (401 with `{"error":{"code":"unauthorized",…}}` otherwise).
+  - `GET /v1/health` reports `backends` as the names of the compute backends the engine loaded from its own folder
+    (e.g. `["Vulkan","CPU"]`) and `active_device: null` while no models are loaded (device selection is P2.2/P3.1).
+    `POST /v1/shutdown` stops the engine gracefully (used by *Restart engine*).
+  - The engine stops on `/v1/shutdown`, SIGINT/SIGTERM (console control events on Windows) or after the idle timeout
+    (`--idle-timeout <seconds>`, default 600); SIGPIPE is ignored. ggml's diagnostics go to the engine log.
+  - Logs: `<app data>/logs/engine.log`, rotated at 5 MiB, five files kept.
+  - JSON is read and written with yyjson and HTTP is served with cpp-httplib (both vendored by acestep.cpp, plan §7),
+    behind small Sideman wrappers. The JSON Schemas of §8.6 arrive with the job system's request validation (P2.1),
+    which then also covers the health and error responses.
+- **Consequences:** The engine's code is a library (`sideman-engine-core`) linked by the executable and its unit tests.
+
+## ADR-027: Plugin to engine connection and engine embedding
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.5
+- **Context:** Plugins start the shared engine from their own bundle (§8.3, §9.5) and must not keep an engine alive
+  that nobody uses (§8.3 idle shutdown).
+- **Decision:**
+  - `EngineLauncher` (in `sideman-common`) reads the discovery file and checks `/v1/health` with the token; otherwise it
+    starts `<bundle>/Contents/Resources/engine/<platform>/sideman-engine` fully detached (double fork with a new
+    session and no inherited descriptors on POSIX; `DETACHED_PROCESS` on Windows) and polls every 100 ms for up to
+    20 s. Platform folders: `x86_64-linux`, `x86_64-win`, `macos` (from `cmake/Product.cmake`).
+  - `SidemanCore` connects on a background thread when the editor opens and checks health every 2 s only while the
+    editor is open; an unwatched engine therefore reaches its idle shutdown, and the next watch finds or starts it
+    again. *Restart engine* asks the engine to shut down, waits for its discovery file to disappear and connects again.
+  - `cmake/EmbedEngine.cmake` copies the engine, ggml's shared libraries and every run-time-loaded backend module into
+    each plugin bundle after every build (engine RPATH `$ORIGIN`). Development presets then install the VST3 bundle to
+    `~/.vst3`; JUCE's `COPY_PLUGIN_AFTER_BUILD` is not used because it copies before the engine is embedded.
+  - The plugin's first state version (1) holds the three parameters; data that is not Sideman state, or a newer
+    version, leaves the current state unchanged.
+  - The P0.5 editor shows the engine status and *Restart engine* with JUCE's default look; error codes map to copy in
+    `ui/Strings.h`. The designed interface replaces it in Phases 6–7.
+- **Consequences:** Hosts that instantiate plugins while scanning do not start engines.
+
+## ADR-028: Test infrastructure
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.5
+- **Context:** Plan §10 requires real tests on real processes and files, isolated from the user's data.
+- **Decision:**
+  - Catch2 test programs are JUCE console apps (`cmake/Testing.cmake`), registered test case by test case with CTest
+    and labelled `unit` or `integration`; `sideman-testhost` tests are labelled `hostload`.
+  - Tests that start engines point the per-user folders at a temporary folder through the same environment variables
+    the engine reads (`ScopedTestStorage`); the engine inherits them, and every test stops the engines it starts.
+  - `sideman-testhost` loads the built VST3 like a DAW (layouts with sidechain, bit-exact pass-through over 600 blocks
+    of varying size, song monitor, state round trip) and, with `--with-editor`, opens the editor and checks that the
+    embedded engine starts, reports the plugin's version and shuts down. On Linux without a display it runs under Xvfb.
+  - `tools/ci/run_pluginval.py` runs pluginval at strictness 10 with temporary storage folders and stops the engine
+    that the editor tests start.
+  - Sanitizer builds link Clang's shared sanitizer runtime (with a run path to Clang's runtime folder), because the
+    plugin is a shared library linked with `--no-undefined` and loaded into the instrumented test host.
+  - `.clang-tidy` leaves out five style checks that contradict the code style (braces around single statements,
+    `#pragma once`, `#ifdef` instead of `#if defined`, enum sizes) and the Catch2 flag-enum false positive
+    (`clang-analyzer-optin.core.EnumCastOutOfRange`).
+- **Consequences:** `ctest -L unit|integration|hostload` passes in the `dev-linux`, `asan` and `tsan` presets.

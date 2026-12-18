@@ -77,7 +77,23 @@ endfunction()
 
 sideman_version_from_git("${CMAKE_CURRENT_LIST_DIR}/.." SIDEMAN_VERSION SIDEMAN_VERSION_STRING)
 
-# Generates <binary_dir>/generated/sideman/Product.h with the values above for C++ code.
+# Folder of the engine inside a plugin bundle: Contents/Resources/engine/<folder>/ (plan §8.3, §9.4, §9.5).
+# Needs CMAKE_SYSTEM_NAME, so it is called after project().
+function(sideman_engine_platform_folder out_var)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+        set(${out_var} "x86_64-win" PARENT_SCOPE)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+        set(${out_var} "macos" PARENT_SCOPE)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        set(${out_var} "x86_64-linux" PARENT_SCOPE)
+    else()
+        message(FATAL_ERROR "Unsupported platform: ${CMAKE_SYSTEM_NAME}")
+    endif()
+endfunction()
+
+# Generates <binary_dir>/generated/sideman/Product.h with the values above for C++ code. Called after project().
 function(sideman_generate_product_header binary_dir)
+    sideman_engine_platform_folder(SIDEMAN_ENGINE_PLATFORM_FOLDER)
+    set(SIDEMAN_ENGINE_EXECUTABLE_NAME "${SIDEMAN_ENGINE_NAME}${CMAKE_EXECUTABLE_SUFFIX}")
     configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Product.h.in" "${binary_dir}/generated/sideman/Product.h" @ONLY)
 endfunction()

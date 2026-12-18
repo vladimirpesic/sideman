@@ -11,6 +11,8 @@ inline constexpr const char* version = "@SIDEMAN_VERSION_STRING@";
 inline constexpr const char* versionNumeric = "@SIDEMAN_VERSION@";
 inline constexpr const char* engineName = "@SIDEMAN_ENGINE_NAME@";
 inline constexpr int engineProtocol = @SIDEMAN_ENGINE_PROTOCOL@;
+inline constexpr const char* engineExecutableName = "@SIDEMAN_ENGINE_EXECUTABLE_NAME@";
+inline constexpr const char* enginePlatformFolder = "@SIDEMAN_ENGINE_PLATFORM_FOLDER@";
 inline constexpr const char* dataFolderName = "@SIDEMAN_DATA_FOLDER_NAME@";
 inline constexpr const char* dataFolderNameLinux = "@SIDEMAN_DATA_FOLDER_NAME_LINUX@";
 } // namespace sideman::product

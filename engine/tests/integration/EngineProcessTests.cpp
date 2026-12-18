@@ -1,0 +1,259 @@
+// T2 engine integration tests (plan §10.2): the real sideman-engine binary, real HTTP, real files, real processes.
+// Every test points the per-user storage folders at its own temporary folder (ScopedTestStorage), which the engine
+// inherits, and stops the engines it starts.
+
+#include "common/DiscoveryFile.h"
+#include "common/EngineLauncher.h"
+#include "common/Json.h"
+
+#include "TestStorage.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <httplib.h>
+#include <sideman/Product.h>
+
+#include <algorithm>
+#include <chrono>
+#include <thread>
+
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#endif
+
+namespace
+{
+using namespace std::chrono_literals;
+
+juce::File engineExecutable()
+{
+    return {SIDEMAN_TEST_ENGINE_PATH};
+}
+
+sideman::EngineLauncher makeLauncher(const sideman::StorageLocations& storage)
+{
+    return {engineExecutable(), storage, sideman::product::engineProtocol};
+}
+
+template <typename Predicate>
+bool waitFor(Predicate condition, std::chrono::milliseconds timeout)
+{
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    while (std::chrono::steady_clock::now() < deadline)
+    {
+        if (condition())
+            return true;
+        std::this_thread::sleep_for(50ms);
+    }
+    return condition();
+}
+
+// Stops the engine named by the discovery file (if any) and waits until it has removed the file.
+void stopEngine(const sideman::StorageLocations& storage)
+{
+    const auto file = storage.discoveryFile(sideman::product::engineProtocol);
+    const auto discovery = sideman::readDiscoveryFile(file);
+    if (!discovery.ok())
+        return;
+    const sideman::EngineClient client(discovery.value().port, discovery.value().token);
+    if (client.shutdown().ok())
+        waitFor([&] { return !file.existsAsFile(); }, 10s);
+}
+
+// Stops the test's engine at the end of the scope.
+class EngineGuard
+{
+public:
+    explicit EngineGuard(const sideman::StorageLocations& locations)
+        : storage(locations)
+    {
+    }
+
+    ~EngineGuard() { stopEngine(storage); }
+
+    EngineGuard(const EngineGuard&) = delete;
+    EngineGuard& operator=(const EngineGuard&) = delete;
+    EngineGuard(EngineGuard&&) = delete;
+    EngineGuard& operator=(EngineGuard&&) = delete;
+
+private:
+    const sideman::StorageLocations& storage;
+};
+
+httplib::Result rawRequest(int port, const std::string& method, const std::string& path,
+                           const std::string& authorization)
+{
+    httplib::Client client("127.0.0.1", port);
+    httplib::Headers headers;
+    if (!authorization.empty())
+        headers.emplace("Authorization", authorization);
+    if (method == "POST")
+        return client.Post(path, headers, "{}", "application/json");
+    return client.Get(path, headers);
+}
+
+std::string errorCode(const httplib::Result& result)
+{
+    const auto parsed = sideman::json::Document::parse(result->body);
+    REQUIRE(parsed.ok());
+    return parsed.value().root()["error"]["code"].asString().value_or("");
+}
+
+// Sends a request with `authorization` and checks that it is answered with `status` and the JSON error `code`.
+void expectError(int port, const std::string& path, const std::string& authorization, int status,
+                 const std::string& code)
+{
+    const auto result = rawRequest(port, "GET", path, authorization);
+    REQUIRE(result);
+    CHECK(result->status == status);
+    CHECK(errorCode(result) == code);
+}
+
+const auto neverStop = []
+{
+    return false;
+};
+} // namespace
+
+TEST_CASE("The launcher starts an engine on demand and the engine reports its health", "[engine]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto launcher = makeLauncher(storage.locations());
+
+    REQUIRE_FALSE(launcher.discover().ok());
+    const auto connection = launcher.connect(neverStop);
+    REQUIRE(connection.ok());
+
+    const auto& health = connection.value().health;
+    CHECK(health.version == sideman::product::version);
+    CHECK(health.protocol == sideman::product::engineProtocol);
+    CHECK(health.pid == connection.value().discovery.pid);
+    CHECK(health.uptimeSeconds >= 0.0);
+    CHECK(std::ranges::find(health.backends, "CPU") != health.backends.end());
+    CHECK_FALSE(health.activeDevice.has_value());
+
+#if !defined(_WIN32)
+    struct stat status{};
+    const auto discoveryPath = storage.locations().discoveryFile(sideman::product::engineProtocol).getFullPathName();
+    REQUIRE(::stat(discoveryPath.toRawUTF8(), &status) == 0);
+    CHECK((status.st_mode & 0777U) == 0600U);
+#endif
+
+    // A second connect finds the same engine instead of starting another one.
+    const auto again = launcher.connect(neverStop);
+    REQUIRE(again.ok());
+    CHECK(again.value().discovery.pid == connection.value().discovery.pid);
+}
+
+TEST_CASE("Requests without the session token are rejected", "[engine]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto connection = makeLauncher(storage.locations()).connect(neverStop);
+    REQUIRE(connection.ok());
+    const int port = connection.value().discovery.port;
+    const auto& token = connection.value().discovery.token;
+
+    for (const auto& authorization :
+         {std::string(), "Bearer " + std::string(64, '0'), "Basic " + token, "Bearer " + token.substr(1)})
+        expectError(port, "/v1/health", authorization, 401, "unauthorized");
+
+    const auto wrongClient = sideman::EngineClient(port, std::string(64, 'f')).health();
+    REQUIRE_FALSE(wrongClient.ok());
+    CHECK(wrongClient.error().code == "unauthorized");
+
+    expectError(port, "/v1/unknown", "Bearer " + token, 404, "not_found");
+}
+
+TEST_CASE("A second engine of the same protocol exits with code 3", "[engine]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    REQUIRE(makeLauncher(storage.locations()).connect(neverStop).ok());
+
+    juce::ChildProcess second;
+    REQUIRE(second.start(engineExecutable().getFullPathName(), 0));
+    REQUIRE(second.waitForProcessToFinish(10000));
+    CHECK(second.getExitCode() == 3);
+}
+
+TEST_CASE("An idle engine shuts down and removes its discovery file", "[engine]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const auto discoveryFile = storage.locations().discoveryFile(sideman::product::engineProtocol);
+
+    juce::ChildProcess engine;
+    REQUIRE(engine.start(juce::StringArray{engineExecutable().getFullPathName(), "--idle-timeout", "1"}, 0));
+    REQUIRE(waitFor([&] { return discoveryFile.existsAsFile(); }, 10s));
+    REQUIRE(engine.waitForProcessToFinish(10000));
+    CHECK(engine.getExitCode() == 0);
+    CHECK_FALSE(discoveryFile.existsAsFile());
+    CHECK(storage.locations()
+              .logsDirectory()
+              .getChildFile("engine.log")
+              .loadFileAsString()
+              .contains("Engine stopped: idle"));
+}
+
+TEST_CASE("POST /v1/shutdown stops the engine gracefully", "[engine]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const auto connection = makeLauncher(storage.locations()).connect(neverStop);
+    REQUIRE(connection.ok());
+    REQUIRE(connection.value().client.shutdown().ok());
+
+    const auto discoveryFile = storage.locations().discoveryFile(sideman::product::engineProtocol);
+    CHECK(waitFor([&] { return !discoveryFile.existsAsFile(); }, 10s));
+    const auto afterwards = connection.value().client.health();
+    REQUIRE_FALSE(afterwards.ok());
+    CHECK(afterwards.error().code == "engine_unreachable");
+}
+
+TEST_CASE("After an engine crash the next engine logs a crash marker and takes over", "[engine]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto discoveryFile = storage.locations().discoveryFile(sideman::product::engineProtocol);
+
+    juce::ChildProcess crashing;
+    REQUIRE(crashing.start(engineExecutable().getFullPathName(), 0));
+    REQUIRE(waitFor([&] { return discoveryFile.existsAsFile(); }, 10s));
+    const auto crashed = sideman::readDiscoveryFile(discoveryFile);
+    REQUIRE(crashed.ok());
+    REQUIRE(crashing.kill());
+    REQUIRE(crashing.waitForProcessToFinish(10000));
+
+    // The stale discovery file names a dead engine, so the launcher starts a new one.
+    const auto connection = makeLauncher(storage.locations()).connect(neverStop);
+    REQUIRE(connection.ok());
+    CHECK(connection.value().discovery.pid != crashed.value().pid);
+    CHECK(storage.locations()
+              .logsDirectory()
+              .getChildFile("engine.log")
+              .loadFileAsString()
+              .contains("Crash marker: the previous engine (pid " + juce::String(crashed.value().pid)));
+}
+
+TEST_CASE("connect() reports a missing engine executable", "[engine]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const sideman::EngineLauncher launcher(storage.locations().appData.getChildFile("no-such-engine"),
+                                           storage.locations(), sideman::product::engineProtocol);
+    const auto connection = launcher.connect(neverStop);
+    REQUIRE_FALSE(connection.ok());
+    CHECK(connection.error().code == "engine_missing");
+}
+
+TEST_CASE("Unknown command-line arguments are a usage error", "[engine]")
+{
+    for (const auto& arguments : {juce::StringArray{"--bogus"}, juce::StringArray{"--idle-timeout", "0"},
+                                  juce::StringArray{"--idle-timeout", "x"}})
+    {
+        juce::ChildProcess engine;
+        juce::StringArray command{engineExecutable().getFullPathName()};
+        command.addArray(arguments);
+        REQUIRE(engine.start(command, 0));
+        REQUIRE(engine.waitForProcessToFinish(10000));
+        CHECK(engine.getExitCode() == 2);
+    }
+}

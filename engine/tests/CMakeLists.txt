@@ -1,5 +1,28 @@
-# Engine tests (plan §10.2). Integration tests run the real engine binary.
+# Engine tests (plan §10.2): T1 unit tests of the engine's modules and T2 integration tests that run the real engine
+# binary.
 
+sideman_add_catch2_tests(sideman-engine-unit-tests
+    LABEL unit
+    PREFIX engine
+    SOURCES
+        unit/EngineUnitTests.cpp
+    LIBRARIES
+        sideman-engine-core)
+
+sideman_add_catch2_tests(sideman-engine-integration-tests
+    LABEL integration
+    PREFIX engine
+    SOURCES
+        integration/EngineProcessTests.cpp
+    LIBRARIES
+        sideman-common
+        httplib)
+target_include_directories(sideman-engine-integration-tests SYSTEM PRIVATE "${SIDEMAN_ACESTEP_DIR}/vendor/cpp-httplib")
+target_compile_definitions(sideman-engine-integration-tests PRIVATE
+    SIDEMAN_TEST_ENGINE_PATH="$<TARGET_FILE:sideman-engine>")
+add_dependencies(sideman-engine-integration-tests sideman-engine)
+
+# The engine's command line.
 string(REGEX REPLACE "([][+.*?()^$|\\\\])" "\\\\\\1" escaped_version "${SIDEMAN_VERSION_STRING}")
 
 add_test(NAME engine.cli.version COMMAND sideman-engine --version)
@@ -10,4 +33,4 @@ set_tests_properties(engine.cli.version PROPERTIES
 add_test(NAME engine.cli.help COMMAND sideman-engine --help)
 set_tests_properties(engine.cli.help PROPERTIES
     LABELS integration
-    PASS_REGULAR_EXPRESSION "Usage: ${SIDEMAN_ENGINE_NAME} \\[--version \\| --help\\]")
+    PASS_REGULAR_EXPRESSION "Usage: ${SIDEMAN_ENGINE_NAME} \\[--idle-timeout <seconds>\\] \\| --version \\| --help")

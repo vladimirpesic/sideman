@@ -1,0 +1,48 @@
+# Plugin-side tests (plan §10.2): T1 unit tests of sideman-common.
+
+sideman_add_catch2_tests(sideman-common-tests
+    LABEL unit
+    PREFIX common
+    SOURCES
+        unit/DiscoveryFileTests.cpp
+        unit/EngineClientTests.cpp
+        unit/JsonTests.cpp
+        unit/StorageLocationsTests.cpp
+    LIBRARIES
+        sideman-common)
+
+# T5 host-load test (plan §10.2): sideman-testhost loads the built plugin bundle like a DAW and checks it.
+if(SIDEMAN_BUILD_PLUGINS)
+    juce_add_console_app(sideman-testhost PRODUCT_NAME "sideman-testhost")
+    target_sources(sideman-testhost PRIVATE testhost/Main.cpp)
+    target_compile_definitions(sideman-testhost PRIVATE
+        JUCE_PLUGINHOST_VST3=1
+        JUCE_PLUGINHOST_AU=$<BOOL:${APPLE}>
+        JUCE_JACK=0
+        JUCE_MODAL_LOOPS_PERMITTED=1
+        JUCE_DISABLE_JUCE_VERSION_PRINTING=1)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_compile_definitions(sideman-testhost PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+    endif()
+    target_include_directories(sideman-testhost PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/support")
+    target_include_directories(sideman-testhost SYSTEM PRIVATE "${SIDEMAN_JUCE_MODULES_DIR}")
+    target_link_libraries(sideman-testhost
+        PRIVATE
+            sideman-common
+            juce::juce_audio_processors
+        PUBLIC
+            juce::juce_recommended_config_flags)
+    sideman_enable_warnings(sideman-testhost)
+    add_dependencies(sideman-testhost Sideman_VST3_engine)
+
+    set(bundle "$<TARGET_FILE_DIR:Sideman_VST3>/../..")
+    add_test(NAME plugin.hostload.vst3 COMMAND sideman-testhost "${bundle}")
+    # The editor needs a display; on Linux CI it runs under Xvfb.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT DEFINED ENV{DISPLAY})
+        find_program(SIDEMAN_XVFB_RUN xvfb-run REQUIRED)
+        add_test(NAME plugin.hostload.vst3.editor COMMAND "${SIDEMAN_XVFB_RUN}" -a $<TARGET_FILE:sideman-testhost> --with-editor "${bundle}")
+    else()
+        add_test(NAME plugin.hostload.vst3.editor COMMAND sideman-testhost --with-editor "${bundle}")
+    endif()
+    set_tests_properties(plugin.hostload.vst3 plugin.hostload.vst3.editor PROPERTIES LABELS hostload)
+endif()

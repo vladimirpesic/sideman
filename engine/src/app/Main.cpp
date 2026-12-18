@@ -1,25 +1,80 @@
+#include "app/EngineApp.h"
+
 #include <juce_core/juce_core.h>
 #include <sideman/Product.h>
 
+#include <chrono>
+#include <iostream>
+#include <optional>
+#include <string>
+
 namespace
 {
-juce::String versionText()
+constexpr int minIdleTimeoutSeconds = 1;
+constexpr int maxIdleTimeoutSeconds = 24 * 60 * 60;
+
+std::string versionText()
 {
-    return juce::String(sideman::product::engineName) + " " + sideman::product::version + " (protocol "
-           + juce::String(sideman::product::engineProtocol) + ")";
+    return std::string(sideman::product::engineName) + " " + sideman::product::version + " (protocol "
+           + std::to_string(sideman::product::engineProtocol) + ")";
 }
 
-juce::String helpText()
+std::string helpText()
 {
-    return versionText() + "\n" + sideman::product::copyright + "\n\nUsage: " + sideman::product::engineName
-           + " [--version | --help]";
+    const std::string name = sideman::product::engineName;
+    return versionText() + "\n" + sideman::product::copyright + "\n\n" + "Usage: " + name
+           + " [--idle-timeout <seconds>] | --version | --help\n\n"
+             "Runs the Sideman sound engine. Plugin instances start it on demand and find it through the discovery\n"
+             "file in the per-user application data folder.\n\n"
+             "  --idle-timeout <seconds>  stop after this many seconds without requests (default 600)\n"
+             "  --version                 print the version and exit\n"
+             "  --help, -h                print this help and exit\n";
+}
+
+// Parses the run options; std::nullopt (after printing the reason) when the arguments are not valid.
+std::optional<sideman::engine::EngineOptions> parseOptions(const juce::ArgumentList& arguments)
+{
+    sideman::engine::EngineOptions options;
+    for (int index = 0; index < arguments.size(); ++index)
+    {
+        const auto argument = arguments[index].text;
+        if (argument == "--idle-timeout" && index + 1 < arguments.size())
+        {
+            const auto value = arguments[++index].text;
+            const int seconds = value.getIntValue();
+            if (!value.containsOnly("0123456789") || seconds < minIdleTimeoutSeconds || seconds > maxIdleTimeoutSeconds)
+            {
+                std::cerr << "--idle-timeout must be a whole number of seconds from " << minIdleTimeoutSeconds << " to "
+                          << maxIdleTimeoutSeconds << '\n';
+                return std::nullopt;
+            }
+            options.idleTimeout = std::chrono::seconds(seconds);
+        }
+        else
+        {
+            std::cerr << "Unknown argument: " << argument << "\n\n" << helpText();
+            return std::nullopt;
+        }
+    }
+    return options;
 }
 } // namespace
 
 int main(int argc, char* argv[])
 {
-    juce::ConsoleApplication app;
-    app.addVersionCommand("--version", versionText());
-    app.addHelpCommand("--help|-h", helpText(), true);
-    return app.findAndRunCommand(argc, argv);
+    const juce::ArgumentList arguments(argc, argv);
+    if (arguments.containsOption("--version"))
+    {
+        std::cout << versionText() << '\n';
+        return sideman::engine::exitSuccess;
+    }
+    if (arguments.containsOption("--help|-h"))
+    {
+        std::cout << helpText();
+        return sideman::engine::exitSuccess;
+    }
+    const auto options = parseOptions(arguments);
+    if (!options.has_value())
+        return sideman::engine::exitUsage;
+    return sideman::engine::runEngine(*options);
 }

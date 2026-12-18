@@ -1,0 +1,194 @@
+#include "common/Json.h"
+
+#include <yyjson.h>
+
+#include <cmath>
+#include <cstdlib>
+#include <limits>
+#include <new>
+
+namespace sideman::json
+{
+bool Value::isNull() const noexcept
+{
+    return yyjson_is_null(value);
+}
+
+bool Value::isObject() const noexcept
+{
+    return yyjson_is_obj(value);
+}
+
+bool Value::isArray() const noexcept
+{
+    return yyjson_is_arr(value);
+}
+
+Value Value::operator[](std::string_view key) const noexcept
+{
+    if (!yyjson_is_obj(value))
+        return {};
+    return Value(yyjson_obj_getn(value, key.data(), key.size()));
+}
+
+std::optional<std::string> Value::asString() const
+{
+    if (!yyjson_is_str(value))
+        return std::nullopt;
+    return std::string(yyjson_get_str(value), yyjson_get_len(value));
+}
+
+std::optional<bool> Value::asBool() const noexcept
+{
+    if (!yyjson_is_bool(value))
+        return std::nullopt;
+    return yyjson_get_bool(value);
+}
+
+std::optional<std::int64_t> Value::asInt64() const noexcept
+{
+    if (yyjson_is_sint(value))
+        return yyjson_get_sint(value);
+    if (yyjson_is_uint(value))
+    {
+        const auto number = yyjson_get_uint(value);
+        if (number <= static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))
+            return static_cast<std::int64_t>(number);
+    }
+    return std::nullopt;
+}
+
+std::optional<double> Value::asNumber() const noexcept
+{
+    if (!yyjson_is_num(value))
+        return std::nullopt;
+    return yyjson_get_num(value);
+}
+
+std::size_t Value::size() const noexcept
+{
+    return yyjson_is_arr(value) ? yyjson_arr_size(value) : 0;
+}
+
+Value Value::at(std::size_t index) const noexcept
+{
+    if (!yyjson_is_arr(value))
+        return {};
+    return Value(yyjson_arr_get(value, index));
+}
+
+void Document::Deleter::operator()(yyjson_doc* doc) const noexcept
+{
+    yyjson_doc_free(doc);
+}
+
+Result<Document> Document::parse(std::string_view text)
+{
+    // yyjson takes a mutable buffer; without YYJSON_READ_INSITU it does not modify it, but a copy keeps that explicit.
+    std::string buffer(text);
+    yyjson_read_err readError{};
+    auto* doc = yyjson_read_opts(buffer.data(), buffer.size(), YYJSON_READ_NOFLAG, nullptr, &readError);
+    if (doc == nullptr)
+    {
+        return makeError("invalid_json", std::string("JSON parse error at byte ") + std::to_string(readError.pos) + ": "
+                                             + (readError.msg != nullptr ? readError.msg : "unknown error"));
+    }
+    return Document(doc);
+}
+
+Value Document::root() const noexcept
+{
+    return Value(yyjson_doc_get_root(document.get()));
+}
+
+yyjson_mut_val* Node::key(std::string_view name) const
+{
+    return yyjson_mut_strncpy(doc, name.data(), name.size());
+}
+
+Node& Node::set(std::string_view name, std::string_view text)
+{
+    yyjson_mut_obj_add(value, key(name), yyjson_mut_strncpy(doc, text.data(), text.size()));
+    return *this;
+}
+
+Node& Node::set(std::string_view name, const char* text)
+{
+    return set(name, std::string_view(text));
+}
+
+Node& Node::set(std::string_view name, bool flag)
+{
+    yyjson_mut_obj_add(value, key(name), yyjson_mut_bool(doc, flag));
+    return *this;
+}
+
+Node& Node::set(std::string_view name, std::int64_t number)
+{
+    yyjson_mut_obj_add(value, key(name), yyjson_mut_sint(doc, number));
+    return *this;
+}
+
+Node& Node::set(std::string_view name, int number)
+{
+    return set(name, static_cast<std::int64_t>(number));
+}
+
+Node& Node::set(std::string_view name, double number)
+{
+    if (!std::isfinite(number))
+        return setNull(name);
+    yyjson_mut_obj_add(value, key(name), yyjson_mut_real(doc, number));
+    return *this;
+}
+
+Node& Node::setNull(std::string_view name)
+{
+    yyjson_mut_obj_add(value, key(name), yyjson_mut_null(doc));
+    return *this;
+}
+
+Node Node::setObject(std::string_view name)
+{
+    auto* object = yyjson_mut_obj(doc);
+    yyjson_mut_obj_add(value, key(name), object);
+    return {doc, object};
+}
+
+Node Node::setArray(std::string_view name)
+{
+    auto* array = yyjson_mut_arr(doc);
+    yyjson_mut_obj_add(value, key(name), array);
+    return {doc, array};
+}
+
+Node& Node::append(std::string_view text)
+{
+    yyjson_mut_arr_append(value, yyjson_mut_strncpy(doc, text.data(), text.size()));
+    return *this;
+}
+
+void Writer::Deleter::operator()(yyjson_mut_doc* doc) const noexcept
+{
+    yyjson_mut_doc_free(doc);
+}
+
+Writer::Writer()
+    : document(yyjson_mut_doc_new(nullptr))
+    , rootValue(yyjson_mut_obj(document.get()))
+{
+    yyjson_mut_doc_set_root(document.get(), rootValue);
+}
+
+std::string Writer::toString() const
+{
+    std::size_t length = 0;
+    char* text = yyjson_mut_write(document.get(), YYJSON_WRITE_NOFLAG, &length);
+    if (text == nullptr)
+        throw std::bad_alloc(); // the document holds only finite numbers, so allocation is the only possible failure
+    std::string result(text, length);
+    std::free(
+        text); // NOLINT(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): yyjson allocates with malloc
+    return result;
+}
+} // namespace sideman::json

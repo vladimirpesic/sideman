@@ -38,6 +38,23 @@ if(sideman_instrumentation_flags)
     add_compile_options(${sideman_instrumentation_flags})
     add_link_options(${sideman_instrumentation_flags})
     message(STATUS "Sideman instrumentation: ${sideman_instrumentation_flags}")
+
+    # The plugin is a shared library linked with --no-undefined and loaded into instrumented hosts (the test host), so
+    # every binary uses the shared sanitizer runtime, found through a run path to Clang's runtime folder.
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        if("thread" IN_LIST SIDEMAN_SANITIZERS)
+            set(runtime_library libclang_rt.tsan-x86_64.so)
+        else()
+            set(runtime_library libclang_rt.asan-x86_64.so)
+        endif()
+        execute_process(COMMAND "${CMAKE_CXX_COMPILER}" "-print-file-name=${runtime_library}"
+            OUTPUT_VARIABLE runtime_path OUTPUT_STRIP_TRAILING_WHITESPACE)
+        if(NOT IS_ABSOLUTE "${runtime_path}" OR NOT EXISTS "${runtime_path}")
+            message(FATAL_ERROR "Clang's shared sanitizer runtime ${runtime_library} was not found.")
+        endif()
+        cmake_path(GET runtime_path PARENT_PATH runtime_directory)
+        add_link_options(-shared-libsan "LINKER:-rpath,${runtime_directory}")
+    endif()
 endif()
 
 if(SIDEMAN_COVERAGE)

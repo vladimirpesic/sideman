@@ -5,8 +5,8 @@
 | P0.1 | Repository, licence and agent files | done | 2ded6a6; ADR-001…ADR-020 |
 | P0.2 | Submodules and pins | done | 4d0aa79; ADR-021 |
 | P0.3 | Prerequisite checker | done | 59a50cc; ADR-022; passed on the owner's machine 2026-12-18 |
-| P0.4 | CMake skeleton and presets | done | 41f47df; ADR-024, ADR-025. dev-linux and asan built and tested; all Linux presets configure cleanly; macOS and Windows presets are checked by CI (P0.8). OpenMP for shipped engines decided in P3.1 |
-| P0.5 | Minimal real functionality | todo | |
+| P0.4 | CMake skeleton and presets | done | 41f47df, c69bbf0; ADR-024, ADR-025. dev-linux and asan built and tested; all Linux presets configure cleanly; macOS and Windows presets are checked by CI (P0.8). OpenMP for shipped engines decided in P3.1 |
+| P0.5 | Minimal real functionality | review | ADR-026…ADR-028. Unit, integration and host-load tests pass in dev-linux, asan and tsan; pluginval strictness 10 passes. REAPER check pending owner (below) |
 | P0.6 | Fixture corpus (needs owner recordings) | todo | |
 | P0.7 | Model manifest and fetch tool | todo | |
 | P0.8 | CI | todo | |
@@ -75,4 +75,4 @@
 
 ## Pending owner checks
 
-(none)
+- **P0.5:** run `cmake --preset dev-linux && cmake --build --preset dev-linux` (installs `~/.vst3/Sideman.vst3`), re-scan VST plug-ins in REAPER (Options → Preferences → Plug-ins → VST), insert "VST3: Sideman (bass1st)" on a track and open it: within a few seconds it must show "Engine ready".

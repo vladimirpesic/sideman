@@ -1,0 +1,46 @@
+#pragma once
+
+// User-facing copy of the plugin (plan §5.8): plain language, Sideman-only terms, and every error says what happened,
+// why, and what to do. Engine error texts are never shown; the plugin maps error codes to this copy.
+
+namespace sideman::strings
+{
+namespace buses
+{
+inline constexpr const char* input = "Input";
+inline constexpr const char* output = "Output";
+inline constexpr const char* song = "Song";
+} // namespace buses
+
+namespace parameters
+{
+inline constexpr const char* takeGain = "Take gain";
+inline constexpr const char* songMonitor = "Song monitor";
+inline constexpr const char* playbackEnabled = "Take playback";
+inline constexpr const char* decibels = "dB";
+} // namespace parameters
+
+namespace engine
+{
+inline constexpr const char* statusTitle = "Sound engine";
+inline constexpr const char* notStarted = "Sound engine not started";
+inline constexpr const char* starting = "Starting the sound engine…";
+inline constexpr const char* restarting = "Restarting the sound engine…";
+inline constexpr const char* ready = "Engine ready";
+inline constexpr const char* restart = "Restart engine";
+inline constexpr const char* restartDescription = "Stops the sound engine and starts it again.";
+
+inline constexpr const char* missing =
+    "The sound engine is missing: its files are not in this Sideman installation. Reinstall Sideman to restore them.";
+inline constexpr const char* launchFailed =
+    "The sound engine couldn't start: your system refused to run it. Restart the engine, or restart your DAW if this "
+    "keeps happening.";
+inline constexpr const char* startTimeout =
+    "The sound engine didn't start in time: your computer may be busy. Restart the engine to try again.";
+inline constexpr const char* storageUnavailable =
+    "The sound engine couldn't start: Sideman can't find your user folders. Check that your home folder exists and is "
+    "writable, then restart the engine.";
+inline constexpr const char* unreachable =
+    "The sound engine stopped responding: it may have closed unexpectedly. Restart the engine to continue.";
+} // namespace engine
+} // namespace sideman::strings

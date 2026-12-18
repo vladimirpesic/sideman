@@ -1,5 +1,34 @@
 # sideman-engine: the shared background process that runs the models (plan §8.1, §8.3, §9.2).
 
+# The engine's code, as a library so that its unit tests link exactly what ships. Compiled against JUCE's headers;
+# JUCE module code is compiled into the executables (see plugins/common/CMakeLists.txt).
+add_library(sideman-engine-core STATIC
+    src/app/Backends.cpp
+    src/app/EngineApp.cpp
+    src/app/InstanceLock.cpp
+    src/app/Log.cpp
+    src/app/SessionToken.cpp
+    src/http/Auth.cpp
+    src/http/HttpServer.cpp)
+
+target_include_directories(sideman-engine-core PUBLIC src)
+target_include_directories(sideman-engine-core SYSTEM PRIVATE
+    "${SIDEMAN_ACESTEP_DIR}/vendor/cpp-httplib"
+    "${GGML_SOURCE_DIR}/include")
+# acestep.cpp builds ggml with GGML_MAX_NAME=128; code that includes ggml headers must agree (ADR-024).
+target_compile_definitions(sideman-engine-core PRIVATE GGML_MAX_NAME=128)
+target_link_libraries(sideman-engine-core
+    PUBLIC
+        sideman-common
+    PRIVATE
+        httplib
+        ggml
+        ggml-base)
+if(WIN32)
+    target_link_libraries(sideman-engine-core PRIVATE bcrypt)
+endif()
+sideman_enable_warnings(sideman-engine-core)
+
 juce_add_console_app(sideman-engine
     PRODUCT_NAME "${SIDEMAN_ENGINE_NAME}"
     VERSION "${SIDEMAN_VERSION}"
@@ -21,21 +50,21 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(sideman-engine PRIVATE "LINKER:--as-needed")
 endif()
 
-target_include_directories(sideman-engine PRIVATE "${PROJECT_BINARY_DIR}/generated")
-target_include_directories(sideman-engine SYSTEM PRIVATE "${SIDEMAN_JUCE_MODULES_DIR}")
-
 target_link_libraries(sideman-engine
     PRIVATE
+        sideman-engine-core
         juce::juce_core
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags)
 
-# The engine lives beside the ggml backend modules, which acestep.cpp writes to the build root and which ggml loads
-# from the executable's directory.
+# The engine lives beside ggml's shared libraries and backend modules, which acestep.cpp writes to the build root and
+# which ggml loads from the executable's directory; it finds the libraries relative to itself (plan §9.4).
 set_target_properties(sideman-engine PROPERTIES
     OUTPUT_NAME "${SIDEMAN_ENGINE_NAME}"
-    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}"
+    BUILD_RPATH_USE_ORIGIN ON
+    INSTALL_RPATH "$ORIGIN")
 
 sideman_enable_warnings(sideman-engine)
 
