@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | P0.1 | Repository, licence and agent files | done | Branch `phase-0`; ADR-001…ADR-020 |
 | P0.2 | Submodules and pins | done | Branch `phase-0`; ADR-021 |
-| P0.3 | Prerequisite checker | todo | |
+| P0.3 | Prerequisite checker | review | Branch `phase-0`; ADR-022; acceptance run pending owner (see below) |
 | P0.4 | CMake skeleton and presets | todo | |
 | P0.5 | Minimal real functionality | todo | |
 | P0.6 | Fixture corpus (needs owner recordings) | todo | |
@@ -75,4 +75,4 @@
 
 ## Pending owner checks
 
-(none yet)
+- **P0.3:** run `gh auth login`, then `tools/dev/check_prereqs.sh` in a new login shell; it must end with "All prerequisites are met." (on 2026-12-18 the only open item was the GitHub CLI login).

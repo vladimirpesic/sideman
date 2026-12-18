@@ -203,3 +203,16 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences:** Updating a dependency means changing the submodule and its pin in the same commit, with an ADR.
   Signalsmith Stretch 1.4.0 declares its own nested submodule `cmd/util` (command-line example utilities); a recursive
   clone fetches it, but the build never uses it.
+
+## ADR-022: Clang toolchain named by path
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.3
+- **Context:** On the development machine a Swift toolchain directory precedes `/usr/bin` in `PATH` and provides its
+  own `clang`, `clang-21`, `llvm-cov`, `llvm-profdata` and `ld.lld` (but not `clang++-21`), so bare or versioned tool
+  names can mix two different LLVM builds. The Clang build variants (`asan`, `tsan`, `coverage`, `fuzz`; plan §9.3)
+  need Ubuntu's LLVM 21 with its sanitizer, profile and libFuzzer runtimes.
+- **Decision:** The Clang presets and coverage tooling name the toolchain by its directory, `/usr/lib/llvm-21/bin`
+  (Ubuntu packages `clang`, `lld`, `llvm` on 26.04; the same layout comes from apt.llvm.org packages on CI's
+  `ubuntu-24.04`). `tools/dev/check_prereqs.sh` verifies the tools and runtimes there and only notes which `clang`
+  `PATH` resolves to. `clang-format` and `clang-tidy` must be major version 21 so formatting matches CI.
+- **Consequences:** Builds do not depend on `PATH` order; CI installs LLVM 21 at the same location.
