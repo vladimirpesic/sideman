@@ -1,12 +1,13 @@
-Sideman
+# Sideman
+
 Copyright (c) 2026 bass1st. All rights reserved.
 
 This software, including its source code, object code, documentation, design
 files, content libraries and all other material in this repository, is
 proprietary to bass1st.
 
-Source visibility
------------------
+## Source visibility
+
 The source code of this repository may be publicly visible on GitHub while
 Sideman is in development. Public visibility does not grant any licence or
 right. No permission is granted to use, copy, modify, merge, publish,
@@ -14,19 +15,19 @@ distribute, sublicense, sell, or create derivative works from this software
 or any part of it, in source or binary form, without prior written permission
 from bass1st.
 
-Contributions
--------------
+## Contributions
+
 bass1st does not accept outside contributions to this repository. See
 CONTRIBUTING.md.
 
-Third-party components
-----------------------
+## Third-party components
+
 Third-party components included in or referenced by this repository are
 licensed under their own terms, which are stated in their own licence files.
 This licence does not apply to them.
 
-Disclaimer
-----------
+## Disclaimer
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
