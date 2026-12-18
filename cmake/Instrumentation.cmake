@@ -1,0 +1,47 @@
+# Sanitizer, coverage and fuzzing instrumentation for the Linux Clang presets (plan §9.3, §10.5, §10.6, T10).
+# Instrumentation applies to every target, third-party code included: ThreadSanitizer needs all code instrumented,
+# and AddressSanitizer reports are only reliable when allocations in dependencies are instrumented too.
+# Included before the dependencies are added, so the flags reach them.
+
+set(SIDEMAN_SANITIZERS "" CACHE STRING "Sanitizers to enable: address;undefined or thread")
+option(SIDEMAN_COVERAGE "Instrument for llvm-cov source-based coverage (Clang)" OFF)
+option(SIDEMAN_FUZZ "Instrument for libFuzzer with AddressSanitizer and UndefinedBehaviorSanitizer (Clang)" OFF)
+
+set(sideman_allowed_sanitizers address undefined thread)
+foreach(sanitizer IN LISTS SIDEMAN_SANITIZERS)
+    if(NOT sanitizer IN_LIST sideman_allowed_sanitizers)
+        message(FATAL_ERROR "SIDEMAN_SANITIZERS: unknown sanitizer '${sanitizer}' (allowed: ${sideman_allowed_sanitizers}).")
+    endif()
+endforeach()
+if("thread" IN_LIST SIDEMAN_SANITIZERS AND ("address" IN_LIST SIDEMAN_SANITIZERS OR SIDEMAN_FUZZ))
+    message(FATAL_ERROR "ThreadSanitizer cannot be combined with AddressSanitizer or fuzzing.")
+endif()
+if((SIDEMAN_COVERAGE OR SIDEMAN_FUZZ) AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "SIDEMAN_COVERAGE and SIDEMAN_FUZZ need Clang (use the coverage or fuzz preset).")
+endif()
+if((SIDEMAN_SANITIZERS OR SIDEMAN_COVERAGE OR SIDEMAN_FUZZ) AND MSVC)
+    message(FATAL_ERROR "Sanitizer, coverage and fuzz builds are Linux Clang variants (plan §9.3).")
+endif()
+
+set(sideman_instrumentation_flags "")
+if(SIDEMAN_FUZZ)
+    list(APPEND sideman_instrumentation_flags -fsanitize=fuzzer-no-link,address,undefined)
+elseif(SIDEMAN_SANITIZERS)
+    list(JOIN SIDEMAN_SANITIZERS "," sanitizer_list)
+    list(APPEND sideman_instrumentation_flags -fsanitize=${sanitizer_list})
+endif()
+if(SIDEMAN_FUZZ OR "undefined" IN_LIST SIDEMAN_SANITIZERS)
+    list(APPEND sideman_instrumentation_flags -fno-sanitize-recover=all)
+endif()
+if(sideman_instrumentation_flags)
+    list(APPEND sideman_instrumentation_flags -fno-omit-frame-pointer)
+    add_compile_options(${sideman_instrumentation_flags})
+    add_link_options(${sideman_instrumentation_flags})
+    message(STATUS "Sideman instrumentation: ${sideman_instrumentation_flags}")
+endif()
+
+if(SIDEMAN_COVERAGE)
+    add_compile_options(-fprofile-instr-generate -fcoverage-mapping)
+    add_link_options(-fprofile-instr-generate)
+    message(STATUS "Sideman instrumentation: source-based coverage")
+endif()

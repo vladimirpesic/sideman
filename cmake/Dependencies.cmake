@@ -1,0 +1,52 @@
+# Third-party dependencies, all pinned submodules under external/ (plan §7; pins checked by tools/ci/verify_pins.py).
+# Each dependency is added here when the first Sideman target that uses it exists.
+
+set(SIDEMAN_EXTERNAL_DIR "${PROJECT_SOURCE_DIR}/external")
+
+foreach(submodule JUCE acestep.cpp acestep.cpp/ggml)
+    if(NOT EXISTS "${SIDEMAN_EXTERNAL_DIR}/${submodule}/CMakeLists.txt")
+        message(FATAL_ERROR "Submodule external/${submodule} is missing. Run: git submodule update --init --recursive")
+    endif()
+endforeach()
+
+# --- JUCE 9 (F-02) -----------------------------------------------------------------------------------------------------
+add_subdirectory("${SIDEMAN_EXTERNAL_DIR}/JUCE" "${PROJECT_BINARY_DIR}/external/JUCE" EXCLUDE_FROM_ALL)
+set(SIDEMAN_JUCE_MODULES_DIR "${SIDEMAN_EXTERNAL_DIR}/JUCE/modules")
+
+# --- acestep.cpp and ggml (F-04, plan §9.4) ------------------------------------------------------------------------------
+# ggml is never built for the build machine's CPU: release binaries must run on every supported machine.
+if(GGML_NATIVE)
+    message(FATAL_ERROR "GGML_NATIVE must be OFF (plan §9.4); configure with a preset from CMakePresets.json.")
+endif()
+set(GGML_NATIVE OFF CACHE BOOL "ggml: optimize the build for the current system")
+
+set(SIDEMAN_ACESTEP_DIR "${SIDEMAN_EXTERNAL_DIR}/acestep.cpp")
+set(SIDEMAN_ACESTEP_BINARY_DIR "${PROJECT_BINARY_DIR}/external/acestep.cpp")
+
+# acestep.cpp resolves its ggml checkout from CMAKE_SOURCE_DIR unless GGML_SOURCE_DIR is already cached (ADR-024).
+set(GGML_SOURCE_DIR "${SIDEMAN_ACESTEP_DIR}/ggml" CACHE PATH "ggml source tree")
+
+# Backends loaded at run time (GGML_BACKEND_DL) require ggml itself to be a shared library; everything else in the
+# project stays static, so BUILD_SHARED_LIBS is set only while acestep.cpp and ggml are added.
+if(GGML_BACKEND_DL)
+    set(BUILD_SHARED_LIBS ON)
+else()
+    set(BUILD_SHARED_LIBS OFF)
+endif()
+add_subdirectory("${SIDEMAN_ACESTEP_DIR}" "${SIDEMAN_ACESTEP_BINARY_DIR}" EXCLUDE_FROM_ALL)
+unset(BUILD_SHARED_LIBS)
+
+# acestep.cpp adds its own source and binary directories through CMAKE_SOURCE_DIR and CMAKE_BINARY_DIR, which point at
+# Sideman's directories when it is a subproject. Its headers include "mp3/…" from its root and "version.h" from its
+# binary directory, so both are added to the targets Sideman builds (ADR-024).
+foreach(target acestep-core ace-understand)
+    target_include_directories(${target} PRIVATE
+        "${SIDEMAN_ACESTEP_DIR}/src"
+        "${SIDEMAN_ACESTEP_DIR}"
+        "${SIDEMAN_ACESTEP_BINARY_DIR}")
+endforeach()
+
+# ace-understand: developer tool for recording song captions (plan §9.2; used in P1.3 and for fixtures).
+if(SIDEMAN_BUILD_ACESTEP_TOOLS)
+    set_target_properties(ace-understand PROPERTIES EXCLUDE_FROM_ALL FALSE)
+endif()

@@ -15,3 +15,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   Signalsmith Stretch 1.4.0 and Linear 0.6.4, r8brain-free-src 6.5, Catch2 v3.16.1; `tools/ci/verify_pins.py` gate.
 - Prerequisite checker `tools/dev/check_prereqs.sh` (P0.3): packages, tool versions, LLVM 21 toolchain and runtimes,
   Vulkan devices, disk space, REAPER path, VS Code and Claude Code; prints the exact fix commands.
+- Build system (P0.4): CMake presets for Linux development, CI on all three OSes and Clang sanitizer, coverage and
+  fuzz variants; product identity in `cmake/Product.cmake`; strict warnings as errors; JUCE 9 and acestep.cpp with
+  ggml (CPU variants and Vulkan loaded at run time); `sideman-engine` command line (`--version`, `--help`).

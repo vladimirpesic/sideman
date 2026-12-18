@@ -1,0 +1,213 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 22, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "SIDEMAN_BUILD_TESTS": "ON",
+        "GGML_NATIVE": "OFF"
+      }
+    },
+    {
+      "name": "linux",
+      "hidden": true,
+      "generator": "Ninja",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    },
+    {
+      "name": "macos",
+      "hidden": true,
+      "generator": "Ninja",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+        "GGML_BACKEND_DL": "OFF",
+        "GGML_CPU_ALL_VARIANTS": "OFF",
+        "GGML_VULKAN": "OFF"
+      }
+    },
+    {
+      "name": "ggml-x86-64-dynamic",
+      "hidden": true,
+      "description": "CPU variants with runtime dispatch and Vulkan, loaded at run time (plan §9.4)",
+      "cacheVariables": {
+        "GGML_BACKEND_DL": "ON",
+        "GGML_CPU_ALL_VARIANTS": "ON",
+        "GGML_VULKAN": "ON"
+      }
+    },
+    {
+      "name": "ggml-cpu-static",
+      "hidden": true,
+      "description": "CPU backend only, linked statically, ggml's own thread pool (instrumented Linux variants, ADR-024)",
+      "cacheVariables": {
+        "GGML_BACKEND_DL": "OFF",
+        "GGML_CPU_ALL_VARIANTS": "OFF",
+        "GGML_VULKAN": "OFF",
+        "GGML_OPENMP": "OFF"
+      }
+    },
+    {
+      "name": "ccache",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_C_COMPILER_LAUNCHER": "ccache",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "ccache"
+      }
+    },
+    {
+      "name": "clang-21",
+      "hidden": true,
+      "description": "Ubuntu LLVM 21 named by path (ADR-022)",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "/usr/lib/llvm-21/bin/clang",
+        "CMAKE_CXX_COMPILER": "/usr/lib/llvm-21/bin/clang++"
+      }
+    },
+    {
+      "name": "dev-linux",
+      "displayName": "Linux development (Debug, Vulkan)",
+      "inherits": ["base", "linux", "ggml-x86-64-dynamic", "ccache"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "SIDEMAN_BUILD_ACESTEP_TOOLS": "ON"
+      }
+    },
+    {
+      "name": "dev-linux-release",
+      "displayName": "Linux development (RelWithDebInfo, Vulkan)",
+      "inherits": "dev-linux",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
+    },
+    {
+      "name": "ci-linux",
+      "displayName": "Linux CI (Release, Vulkan)",
+      "inherits": ["base", "linux", "ggml-x86-64-dynamic"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "ci-windows",
+      "displayName": "Windows CI (Visual Studio 2026, Vulkan)",
+      "inherits": ["base", "ggml-x86-64-dynamic"],
+      "generator": "Visual Studio 18 2026",
+      "architecture": { "value": "x64", "strategy": "set" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "ci-macos-engine-arm64",
+      "displayName": "macOS CI engine, arm64 (Metal)",
+      "inherits": ["base", "macos"],
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "GGML_METAL": "ON",
+        "GGML_METAL_EMBED_LIBRARY": "ON"
+      }
+    },
+    {
+      "name": "ci-macos-engine-x86_64",
+      "displayName": "macOS CI engine, x86_64 (CPU, x86-64-v2 baseline)",
+      "inherits": ["base", "macos"],
+      "cacheVariables": {
+        "CMAKE_OSX_ARCHITECTURES": "x86_64",
+        "GGML_METAL": "OFF",
+        "GGML_SSE42": "ON",
+        "GGML_AVX": "OFF",
+        "GGML_AVX2": "OFF",
+        "GGML_BMI2": "OFF",
+        "GGML_FMA": "OFF",
+        "GGML_F16C": "OFF"
+      }
+    },
+    {
+      "name": "asan",
+      "displayName": "Linux AddressSanitizer + UndefinedBehaviorSanitizer (Clang)",
+      "inherits": ["base", "linux", "clang-21", "ggml-cpu-static", "ccache"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "SIDEMAN_SANITIZERS": "address;undefined"
+      }
+    },
+    {
+      "name": "tsan",
+      "displayName": "Linux ThreadSanitizer (Clang)",
+      "inherits": ["base", "linux", "clang-21", "ggml-cpu-static", "ccache"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "SIDEMAN_SANITIZERS": "thread"
+      }
+    },
+    {
+      "name": "coverage",
+      "displayName": "Linux source-based coverage (Clang)",
+      "inherits": ["base", "linux", "clang-21", "ggml-cpu-static", "ccache"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "SIDEMAN_COVERAGE": "ON"
+      }
+    },
+    {
+      "name": "fuzz",
+      "displayName": "Linux libFuzzer (Clang)",
+      "inherits": ["base", "linux", "clang-21", "ggml-cpu-static", "ccache"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "SIDEMAN_FUZZ": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev-linux", "configurePreset": "dev-linux" },
+    { "name": "dev-linux-release", "configurePreset": "dev-linux-release" },
+    { "name": "ci-linux", "configurePreset": "ci-linux" },
+    { "name": "ci-windows", "configurePreset": "ci-windows", "configuration": "Release" },
+    { "name": "ci-macos-engine-arm64", "configurePreset": "ci-macos-engine-arm64" },
+    { "name": "ci-macos-engine-x86_64", "configurePreset": "ci-macos-engine-x86_64" },
+    { "name": "asan", "configurePreset": "asan" },
+    { "name": "tsan", "configurePreset": "tsan" },
+    { "name": "coverage", "configurePreset": "coverage" },
+    { "name": "fuzz", "configurePreset": "fuzz" }
+  ],
+  "testPresets": [
+    {
+      "name": "test-base",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    { "name": "dev-linux", "inherits": "test-base", "configurePreset": "dev-linux" },
+    { "name": "dev-linux-release", "inherits": "test-base", "configurePreset": "dev-linux-release" },
+    { "name": "ci-linux", "inherits": "test-base", "configurePreset": "ci-linux" },
+    { "name": "ci-windows", "inherits": "test-base", "configurePreset": "ci-windows", "configuration": "Release" },
+    { "name": "ci-macos-engine-arm64", "inherits": "test-base", "configurePreset": "ci-macos-engine-arm64" },
+    { "name": "ci-macos-engine-x86_64", "inherits": "test-base", "configurePreset": "ci-macos-engine-x86_64" },
+    {
+      "name": "asan",
+      "inherits": "test-base",
+      "configurePreset": "asan",
+      "environment": {
+        "ASAN_OPTIONS": "detect_leaks=1:abort_on_error=1:strict_string_checks=1",
+        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1"
+      }
+    },
+    {
+      "name": "tsan",
+      "inherits": "test-base",
+      "configurePreset": "tsan",
+      "environment": { "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1" }
+    },
+    {
+      "name": "coverage",
+      "inherits": "test-base",
+      "configurePreset": "coverage",
+      "environment": { "LLVM_PROFILE_FILE": "${sourceDir}/build/coverage/profiles/%p-%m.profraw" }
+    }
+  ]
+}

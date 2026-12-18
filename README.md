@@ -20,6 +20,17 @@ every decision in [docs/DECISIONS.md](docs/DECISIONS.md).
 - **Rules for contributors and coding agents:** plan §0.2, [CLAUDE.md](CLAUDE.md) and `.claude/rules/`.
 - **Changes:** [CHANGELOG.md](CHANGELOG.md).
 
+```bash
+git clone --recursive https://github.com/vladimirpesic/sideman.git && cd sideman
+tools/dev/check_prereqs.sh                 # prints the exact fix for anything missing
+cmake --preset dev-linux                   # configure (Debug, Vulkan, ccache)
+cmake --build --preset dev-linux           # build into build/dev-linux/
+ctest --preset dev-linux -L integration    # run tests by label (plan §9.3)
+```
+
+Other presets: `dev-linux-release`, `ci-linux`, `ci-windows`, `ci-macos-engine-arm64`, `ci-macos-engine-x86_64`, and the
+Clang variants `asan`, `tsan`, `coverage` and `fuzz` (`cmake --list-presets`).
+
 ## Repository layout
 
 The target layout (plan §9.1). Folders appear as the tasks that fill them land (ADR-020).

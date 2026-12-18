@@ -228,3 +228,63 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences:** Commit hashes in `docs/PROGRESS.md` are final when written. The CI gates of §10.6 run on every
   push to `main` instead of on pull requests; branch protection (P0.8, §11) is set up with the owner so that it does
   not block direct pushes. Rule 8, P0.8 and §11 are updated in the next owner-approved plan revision.
+
+## ADR-024: acestep.cpp as a subproject and ggml configuration per preset
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.4
+- **Context:** Plan §9.2 asks to *verify* that acestep.cpp builds as a subproject added with
+  `add_subdirectory(... EXCLUDE_FROM_ALL)`; §9.4 sets the ggml options per platform.
+- **Decision (verify result):** acestep.cpp `dea01b4` builds as a subproject without patches when Sideman's
+  `cmake/Dependencies.cmake`:
+  1. caches `GGML_SOURCE_DIR` before adding it (acestep.cpp otherwise looks for ggml under `CMAKE_SOURCE_DIR`, which is
+     Sideman's root);
+  2. adds acestep.cpp's `src/`, its root (headers include `mp3/…`) and its binary directory (generated `version.h`) to
+     the targets Sideman builds (`acestep-core`, `ace-understand`), because acestep.cpp derives these from
+     `CMAKE_SOURCE_DIR`/`CMAKE_BINARY_DIR`;
+  3. sets `BUILD_SHARED_LIBS` only while acestep.cpp is added, ON exactly when `GGML_BACKEND_DL` is ON (ggml requires
+     it for loadable backends); all other Sideman libraries stay static.
+
+  acestep.cpp compiles itself and ggml with `GGML_MAX_NAME=128`; every Sideman target that includes ggml headers must
+  define the same value (struct layout). acestep.cpp writes ggml's shared libraries and backend modules to the build
+  root, and ggml loads backends from the executable's directory, so `sideman-engine` is built into the build root.
+  Its tests register no CTest tests.
+
+  ggml configuration (`GGML_NATIVE=OFF` everywhere, enforced by `Dependencies.cmake`):
+
+  | Presets | Backends |
+  | --- | --- |
+  | `dev-linux`, `dev-linux-release`, `ci-linux`, `ci-windows` | `GGML_BACKEND_DL`, `GGML_CPU_ALL_VARIANTS`, `GGML_VULKAN` ON |
+  | `ci-macos-engine-arm64` | Metal with embedded library; static (DL off) |
+  | `ci-macos-engine-x86_64` | CPU only, static; SSE4.2 ON and AVX, AVX2, BMI2, FMA, F16C explicitly OFF |
+  | `asan`, `tsan`, `coverage`, `fuzz` | CPU only, static, no Vulkan, no OpenMP (ggml's own thread pool) |
+
+  ggml enables AVX, AVX2, BMI2, FMA and F16C by default even with `GGML_NATIVE=OFF`, so the macOS x86_64 preset turns
+  them off to stay at the x86-64-v2 baseline; that this baseline runs correctly is still to be verified on the
+  `macos-15-intel` runner (P0.8/P3.1). The instrumented Linux variants build CPU-only because sanitizers need all code
+  instrumented and GPU drivers and the OpenMP runtime are not; Vulkan is covered by the other Linux presets. Whether
+  shipped engines use OpenMP (GCC and MSVC builds find it, Apple Clang does not) is decided with measurements in P3.1.
+- **Consequences:** Updating acestep.cpp means re-checking these three points. The dev-linux configure reports
+  Vulkan shader extension support from the installed `glslc` (shaderc 2026.1).
+
+## ADR-025: Build structure, warnings and instrumentation
+
+- **Date:** 2026-12-18 · **Status:** accepted · **Task:** P0.4
+- **Context:** P0.4 asks for the targets of §9.2, while §0.2 rule 3 forbids placeholder code (see ADR-020).
+- **Decision:**
+  - Each §9.2 target is created by the task that adds its first real sources: `sideman-engine` in P0.4 (a complete
+    command line: `--version`, `--help`; the server follows in P0.5), `sideman-common`, `Sideman` and
+    `sideman-testhost` in P0.5, `sideman-notation` in P8.4. The `ci-macos-universal` preset (plugins and test host)
+    arrives with the plugin targets in P0.5.
+  - Each dependency is added with its first consumer: Catch2 (P0.5), r8brain-free-src (P4.1), Signalsmith Stretch and
+    Linear (P4.3; their CMake files require CMake 3.24, decided then), melatonin_blur (P6.5).
+  - CMake minimum 3.22 (F-02), with policies up to 4.2.
+  - Warnings: a strict set (`-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wold-style-cast` and
+    more; `/W4 /permissive-` on MSVC) plus warnings-as-errors, applied per source file to Sideman's own sources.
+    Third-party headers (JUCE modules, acestep.cpp) are included as system headers; third-party sources keep their own
+    flags.
+  - Sanitizer, coverage and libFuzzer instrumentation (`SIDEMAN_SANITIZERS`, `SIDEMAN_COVERAGE`, `SIDEMAN_FUZZ`) applies
+    to every target, dependencies included, from `cmake/Instrumentation.cmake` (an addition to the §9.1 `cmake/`
+    list).
+  - The product version is computed at configure time; a new commit shows in binaries after the next configure.
+- **Consequences:** The build tree only contains working targets; `ctest -L unit` has tests from P0.5 on (test
+  presets fail when a run selects no tests).
