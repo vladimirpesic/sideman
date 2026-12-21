@@ -357,3 +357,31 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     `#pragma once`, `#ifdef` instead of `#if defined`, enum sizes) and the Catch2 flag-enum false positive
     (`clang-analyzer-optin.core.EnumCastOutOfRange`).
 - **Consequences:** `ctest -L unit|integration|hostload` passes in the `dev-linux`, `asan` and `tsan` presets.
+
+## ADR-029: CLAP format through clap-juce-extensions
+
+- **Date:** 2026-12-21 · **Status:** accepted · **Task:** plan revision 6 (implementation: P0.9)
+- **Context:** The owner asked whether CLAP can be added alongside VST3 and AU. Plan revision 5 listed CLAP as a 1.0
+  non-goal. JUCE 9.0.7 has no CLAP target (`FORMATS`: Standalone, Unity, VST3, AU, AUv3, AAX, VST, LV2).
+- **Evaluation (2026-12-21):** `free-audio/clap-juce-extensions` at `cacbc07` (MIT; CLAP SDK 1.2.10, clap-helpers; JUCE 9
+  support since its PR #178) was added to a separate build tree through a CMake project include, without changing the
+  repository. `clap_juce_extensions_plugin(TARGET Sideman CLAP_ID com.bass1st.sideman CLAP_FEATURES audio-effect stereo
+  mono)` built `Sideman.clap` with no warnings in Sideman's code. clap-validator 0.4.1 (MIT), Debug and RelWithDebInfo,
+  three runs: 44 tests, 0 failed, 11 skipped (no 64-bit audio, no note ports, no preset discovery, optional port
+  extensions), 2 warnings:
+  1. `state-invalid-random`: random bytes are "loaded" without error. JUCE's `setStateInformation` cannot reject data,
+     so the wrapper always reports success; Sideman ignores unreadable state and keeps its current state (T5 checks
+     this). **Accepted.**
+  2. `process-audio-denormals`: denormal input processed 3–6× slower, also in RelWithDebInfo. **Not accepted:** P0.9
+     finds where the time is spent and fixes it in Sideman or upstream.
+- **Decision:** Plan revision 6 adds CLAP on Windows, macOS and Linux as F-18 with task P0.9, built from the same JUCE
+  plugin target. On macOS a `.clap` is a bundle with the engine in `Contents/Resources/engine/macos/`; on Windows and
+  Linux it is a single file installed in its own folder (`<CLAP folder>/Sideman/Sideman.clap`) with the engine in
+  `Sideman/Resources/engine/<platform>/` (hosts search CLAP folders recursively, CLAP SDK `entry.h`). REAPER gives CLAP
+  plugins its API through the host extension `cockos.reaper_extension` and the track/project through
+  `clap_get_reaper_context(host, sel)`; the latter needs the plugin's `clap_host` pointer, which the wrapper does not
+  expose at `cacbc07`, so P6.2 adds an accessor upstream (or through an owner fork, ADR). Revision 6 also writes the
+  owner decisions of ADR-019 and ADR-023 into the plan.
+- **Consequences:** One more submodule (with two nested ones) and one more validation tool; each format bundle carries
+  its own engine copy (larger macOS package with VST3, AU and CLAP); the wrapper is unofficial, so it is pinned and gated
+  (plan §15).

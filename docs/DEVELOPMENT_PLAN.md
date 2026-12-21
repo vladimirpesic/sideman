@@ -1,8 +1,10 @@
 # Sideman: Development Plan to Production (v1.0)
 
-> **Revision 5 (2026-12-18). Final pre-development revision.** Adds prompt guidance (request format verified against the model's documentation, description coach, tips, tooltips and tour; §6.7–§6.11, Appendix J), the Sideman-only UI language rule (§5.8) and notes and score export (§8.10, Phase 8). Full consistency audit.
+> **Revision 6 (2026-12-21).** Adds the CLAP plugin format alongside VST3 and AU (F-18; §2.3, §7, §8.2–§8.4, §9, §10, §11, task P0.9, Appendices B, E, F, G and I), after a build of the plugin as CLAP with the pinned JUCE and clap-validator runs (ADR-029). Also adopts the owner decisions recorded in ADR-019 (checkout location) and ADR-023 (all work on `main`).
 >
-> **Product:** **Sideman** by **bass1st**, an AI "session player" plugin for audio tracks (VST3 on Windows, macOS and Linux; AU on macOS). It hears the song (or reads it directly in REAPER), suggests fitting prompts, and generates a new instrument part as audio (drums, bass, guitar, keys, strings…) with **ACE-Step 1.5** via `acestep.cpp`, locked to the project's tempo, metre and key. Takes play in sync and go onto the timeline with one click (REAPER) or a drag. Pitched takes also come with their **notes**: a MIDI file for the DAW and a score (MusicXML) for notation software. A background **engine** process runs the models on the CPU or GPU and is shared by all plugin instances.
+> Revision 5 (2026-12-18), the final pre-development revision, added prompt guidance (request format verified against the model's documentation, description coach, tips, tooltips and tour; §6.7–§6.11, Appendix J), the Sideman-only UI language rule (§5.8) and notes and score export (§8.10, Phase 8), with a full consistency audit.
+>
+> **Product:** **Sideman** by **bass1st**, an AI "session player" plugin for audio tracks (VST3 and CLAP on Windows, macOS and Linux; AU on macOS). It hears the song (or reads it directly in REAPER), suggests fitting prompts, and generates a new instrument part as audio (drums, bass, guitar, keys, strings…) with **ACE-Step 1.5** via `acestep.cpp`, locked to the project's tempo, metre and key. Takes play in sync and go onto the timeline with one click (REAPER) or a drag. Pitched takes also come with their **notes**: a MIDI file for the DAW and a score (MusicXML) for notation software. A background **engine** process runs the models on the CPU or GPU and is shared by all plugin instances.
 >
 > **Priorities, in order:** (1) a streamlined, polished user experience; (2) musically usable results on the first try; (3) reliability across hosts and operating systems.
 
@@ -14,17 +16,18 @@
 | --- | --- |
 | Product / plugin name | `Sideman` |
 | Vendor (company) name | `bass1st` |
-| Bundle ID (macOS VST3/AU) | `com.bass1st.sideman` |
+| Bundle ID (macOS VST3/AU/CLAP) | `com.bass1st.sideman` |
 | JUCE manufacturer code | `B1st` (AU rule: at least one upper-case letter; GarageBand: first upper-case, the rest lower-case) |
 | JUCE plugin code | `Sdmn` (AU rule: exactly one upper-case letter) |
 | AU type / subtype / manufacturer | `aufx` / `Sdmn` / `B1st` (validate with `auval -v aufx Sdmn B1st`) |
 | VST3 category | `Fx` |
+| CLAP ID / features | `com.bass1st.sideman` / `audio-effect`, `stereo`, `mono` |
 | Engine executable | `sideman-engine` (protocol version `1`) |
 | Repository | GitHub `sideman` (public during development; proprietary licence) |
-| Local checkout | `~/sideman` on Ubuntu 26.04.1 LTS x64 |
+| Local checkout | `~/source/github.com/vladimirpesic/sideman` on Ubuntu 26.04.1 LTS x64 (ADR-019) |
 | Licence | Proprietary, all rights reserved; JUCE under the JUCE 9 licence, Starter tier |
 | Main build commands | `cmake --preset dev-linux` · `cmake --build --preset dev-linux` · `ctest --preset dev-linux -L unit` |
-| Dev plugin install path (Linux) | `~/.vst3/Sideman.vst3` (copied automatically after each dev build) |
+| Dev plugin install path (Linux) | `~/.vst3/Sideman.vst3` and `~/.clap/Sideman/` (copied automatically after each dev build) |
 | Models folder | Linux `~/.local/share/sideman/models` · macOS `~/Library/Application Support/Sideman/Models` · Windows `%LOCALAPPDATA%\Sideman\Models` |
 | Model source | Hugging Face `Serveurperso/ACE-Step-1.5-GGUF` at a pinned commit (manifest in `engine/models/manifest.json`); the note transcriber's weights (Basic Pitch, < 100 KB) are built into the engine |
 | Files per take | `<take>.wav` (audio) · `<take>.notes.json` (pitched instruments; §8.10). MIDI (`.mid`) and score (`.musicxml`) files are written from the notes JSON when the user drags or exports |
@@ -43,7 +46,7 @@
 
 1. Complete §1 (machine setup) and run the checks in §1.6.
 2. Create the GitHub repository and the local checkout (§1.5).
-3. Put this file at `~/sideman/docs/DEVELOPMENT_PLAN.md`, commit it, open `~/sideman` in VS Code, open the Claude Code panel and send this first message:
+3. Put this file at `docs/DEVELOPMENT_PLAN.md` in the checkout (`~/source/github.com/vladimirpesic/sideman`, ADR-019), commit it, open the checkout in VS Code, open the Claude Code panel and send this first message:
    > Read docs/DEVELOPMENT_PLAN.md completely. Then start Phase 0, task P0.1. Follow §0.2 strictly. Create CLAUDE.md, .claude/rules/ and docs/PROGRESS.md from Appendices F and G as part of P0.1.
 4. In later sessions, start with: *"Read CLAUDE.md and docs/PROGRESS.md, then continue with the next open task."* (CLAUDE.md is loaded automatically; it points to the plan sections needed for the current task.)
 5. Review Phase 1 design deliverables, run the REAPER checks per phase, and test macOS/Windows builds from CI artifacts when you have access to those machines.
@@ -57,7 +60,7 @@
 5. **Living files:** update `docs/PROGRESS.md` (status per task ID, commit links), `docs/DECISIONS.md` (one ADR per non-trivial choice or *verify* result) and `CHANGELOG.md` with every task.
 6. **Ask the owner** when an account, credential, recording or approval is needed, when the approved UX spec does not cover a UI decision, or when this plan is ambiguous. Never invent identifiers.
 7. **Verify before relying on it.** Every *verify* item is checked against the current upstream source and recorded as an ADR.
-8. **Commits:** small, Conventional Commits (`feat(engine): …`, `test(ui): …`); one branch and pull request per phase (or per task for large tasks); squash-merge after CI passes.
+8. **Commits:** small, Conventional Commits (`feat(engine): …`, `test(ui): …`), committed directly to `main`; no working, feature or phase branches (owner decision, ADR-023). CI runs on every push to `main`; a red `main` is fixed before new work.
 9. **Never weaken a gate** (warnings-as-errors, sanitizers, placeholder scan, pluginval strictness, visual thresholds, performance budgets). Fix the cause or ask the owner.
 10. **This plan is owner-controlled.** Propose changes as ADRs; edit `DEVELOPMENT_PLAN.md` only after the owner approves.
 
@@ -109,17 +112,23 @@ claude --version                          # open a new terminal first; prints "<
 
 In VS Code, install the **Claude Code** extension (publisher Anthropic, ID `anthropic.claude-code`) from the Extensions view. The extension carries its own copy of Claude Code; the CLI is still useful in the terminal. Sign in with a paid Claude plan or a Claude Console account. Recommended extra VS Code extensions: CMake Tools (`ms-vscode.cmake-tools`), C/C++ (`ms-vscode.cpptools`) or clangd (`llvm-vs-code-extensions.vscode-clangd`), Markdown Preview Mermaid Support.
 
-### 1.3 pluginval (local plugin validation)
+### 1.3 pluginval and clap-validator (local plugin validation)
 
 ```bash
 mkdir -p ~/.local/bin
 curl -L -o /tmp/pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip
 unzip -o /tmp/pluginval.zip -d ~/.local/bin && chmod +x ~/.local/bin/pluginval
+curl -L -o /tmp/clap-validator.zip https://github.com/free-audio/clap-validator/releases/download/0.4.1/clap-validator-0.4.1-127-g152b982-ubuntu-22.04.zip
+rm -rf /tmp/clap-validator && unzip -o /tmp/clap-validator.zip -d /tmp/clap-validator
+tar -xzf /tmp/clap-validator/clap-validator-*-ubuntu-22.04.tar.gz -C ~/.local/bin && chmod +x ~/.local/bin/clap-validator
 ```
+
+pluginval validates VST3 and AU; clap-validator (free-audio, MIT) validates CLAP. Both are tools only and never shipped.
 
 ### 1.4 REAPER preparation
 
 - Options → Preferences → Plug-ins → VST: make sure the VST plug-in paths include `~/.vst3` (development builds are copied there), then *Re-scan*.
+- Options → Preferences → Plug-ins → CLAP: make sure REAPER scans `~/.clap` (development builds are copied to `~/.clap/Sideman/`), then *Re-scan*.
 - Note the REAPER executable path (commonly `~/opt/REAPER/reaper` or `/opt/REAPER/reaper`); the REAPER acceptance scripts read it from the environment variable `SIDEMAN_REAPER_BIN`. Add to `~/.profile`: `export SIDEMAN_REAPER_BIN=<path to reaper>`.
 
 ### 1.5 Git and GitHub
@@ -140,6 +149,7 @@ glslc --version          # shaderc 2026.x
 vulkaninfo --summary     # lists Intel UHD 630 (Mesa) and the GTX 1050 if the NVIDIA driver is installed
 python3 --version        # 3.14.x
 pluginval --help | head -1
+clap-validator --version # clap-validator 0.4.1
 gh auth status
 df -h ~                  # at least 40 GB free (build trees ~15 GB, models 5–12 GB, caches)
 ```
@@ -172,8 +182,8 @@ A producer or musician has a song in progress and wants a **new part** that fits
 
 | Area | In scope |
 | --- | --- |
-| Formats | VST3 (Windows x64, macOS universal arm64+x86_64, Linux x86_64); AU v2 (macOS universal). |
-| Hosts | REAPER (all OSes, deep integration); Appendix E matrix: Bitwig Studio, Ableton Live, Cubase, Studio One, FL Studio, Logic Pro (AU). |
+| Formats | VST3 and CLAP (Windows x64, macOS universal arm64+x86_64, Linux x86_64); AU v2 (macOS universal). |
+| Hosts | REAPER (all OSes, deep integration in VST3 and CLAP); Appendix E matrix: Bitwig Studio, Ableton Live, Cubase, Studio One, FL Studio, Logic Pro (AU). Each host is tested in every format it loads. |
 | Generation | ACE-Step 1.5 *lego* over the song; *text2music + extract* when there is no song; *understand* for analysis; LM prompt polishing; tempo re-fit of existing takes. |
 | Prompt intelligence | Curated templates ranked and filled from the analysis (§6). |
 | Project awareness | Tempo, metre, transport, loop range from the host; key and style from analysis; tempo map and direct track audio in REAPER. |
@@ -185,7 +195,7 @@ A producer or musician has a song in progress and wants a **new part** that fits
 
 ### 2.4 Non-goals for 1.0
 
-Generating MIDI directly (notes come only from transcribing audio takes); notes for drums, percussion and FX takes; chord symbols, dynamics and articulations in scores; PDF output (scores are printed from notation software); regenerating audio from edited notes (§8.10.1); AAX; CLAP; notarization and Windows code signing; CUDA builds; real-time generation; cloud inference; vocals/lyrics; training/LoRA UI; localisation; choosing the models folder in the UI (environment override only, §8.9).
+Generating MIDI directly (notes come only from transcribing audio takes); notes for drums, percussion and FX takes; chord symbols, dynamics and articulations in scores; PDF output (scores are printed from notation software); regenerating audio from edited notes (§8.10.1); AAX; notarization and Windows code signing; CUDA builds; real-time generation; cloud inference; vocals/lyrics; training/LoRA UI; localisation; choosing the models folder in the UI (environment override only, §8.9).
 
 ---
 
@@ -196,7 +206,7 @@ Generating MIDI directly (notes come only from transcribing audio takes); notes 
 | ID | Decision | Rationale |
 | --- | --- | --- |
 | F-01 | Identifiers as in the Project card. All names come from `cmake/Product.cmake`. | Single source of truth; codes never change after release. |
-| F-02 | C++20, **JUCE 9.0.7**, CMake ≥ 3.22 (4.2 on the dev machine), VST3 SDK 3.8.0 (bundled with JUCE, MIT). Formats VST3 + AU. | One codebase for all formats; AU for Logic Pro. |
+| F-02 | C++20, **JUCE 9.0.7**, CMake ≥ 3.22 (4.2 on the dev machine), VST3 SDK 3.8.0 (bundled with JUCE, MIT). Formats VST3 + AU + CLAP (F-18). | One codebase for all formats; AU for Logic Pro; CLAP for hosts that prefer it. |
 | F-03 | Proprietary licence from day one while the repo is public; JUCE under the JUCE 9 licence, Starter tier (owner accepts the EULA in P0.1). No outside contributions. | Closing the source later is only a visibility change (§17). |
 | F-04 | **ACE-Step 1.5 via `acestep.cpp`** (MIT) linked as `acestep-core`. No Python at runtime. | Native, portable, cancellable, supports every task needed. |
 | F-05 | **One shared engine process** spawned on demand; **HTTP/1.1 + JSON on 127.0.0.1** with a per-session bearer token (`cpp-httplib` vendored by `acestep.cpp`). | Models load once; an engine crash cannot crash the DAW. |
@@ -204,7 +214,7 @@ Generating MIDI directly (notes come only from transcribing audio takes); notes 
 | F-07 | **Render-then-play**; reported latency 0. | Generation is slower than real time. |
 | F-08 | **Native JUCE UI** (juce_gui_basics, juce_animation, melatonin_blur); no WebView, no OpenGL. | OS drag-and-drop to/from the DAW on all OSes; no WebKitGTK; lower memory; one stack (§5.2). |
 | F-09 | Time-stretch **Signalsmith Stretch 1.4.0**; resampling **r8brain-free-src 6.5**. | MIT licences. |
-| F-10 | Tests: **Catch2 v3.16.1**; **pluginval v1.0.4** (tool only). | Mature, cross-platform. |
+| F-10 | Tests: **Catch2 v3.16.1**; **pluginval v1.0.4** and **clap-validator 0.4.1** (tools only). | Mature, cross-platform. |
 | F-11 | CI on GitHub-hosted runners: `ubuntu-24.04` (Linux release builds, glibc 2.39 baseline), `ubuntu-26.04`, `macos-26` (arm64; universal build), `macos-15-intel`, `windows-2025`. | No permanent macOS/Windows machines. |
 | F-12 | Models downloaded on first use to fixed per-OS folders (§8.9); manifest with sizes and SHA-256 from a pinned Hugging Face commit. | Small installers; verifiable downloads; no location prompt. |
 | F-13 | No telemetry; network only for user-started model downloads. | Privacy; offline after setup. |
@@ -212,10 +222,11 @@ Generating MIDI directly (notes come only from transcribing audio takes); notes 
 | F-15 | **Notes come from transcribing takes** with **Basic Pitch** (Spotify, ICASSP 2022 model; code and weights Apache-2.0) ported to C++ inside the engine; weights embedded in the engine (no download); no ONNX Runtime. Pitched instruments only in 1.0. | ACE-Step 1.5 has no symbolic output (§8.10.1). Basic Pitch is permissively licensed, tiny (< 17 k parameters, seconds per take on a CPU), polyphonic and instrument-agnostic, and works best on one instrument at a time, which is exactly what a take is. MuScriptor (better multi-instrument transcription) is excluded because its weights are CC BY-NC 4.0 (non-commercial); ONNX Runtime is excluded because it has no macOS x86_64 packages after 1.23.2. |
 | F-16 | Notes are delivered as **MIDI** (Standard MIDI File type 1, via `juce::MidiFile`) and **MusicXML 4.0** (partwise, uncompressed `.musicxml`). No PDF or engraving inside the plugin. | Every DAW imports MIDI; notation software and the score editors of Logic Pro, Cubase and Studio One import MusicXML. Engraving libraries are GPL/LGPL or large; users print from MuseScore Studio (free). |
 | F-17 | **Sideman-only UI language:** the plugin's UI, copy, downloads and user documents never name the models, libraries or techniques behind it (§5.8); credits live only in the shipped licence notices. Enforced by `check_ui_terms.py`. | Owner requirement: a clean, focused product that is about Sideman, not its components. |
+| F-18 | **CLAP** through **clap-juce-extensions** (free-audio, MIT; with the CLAP SDK 1.2.10 and clap-helpers, MIT), pinned in §7: `clap_juce_extensions_plugin(TARGET Sideman CLAP_ID com.bass1st.sideman CLAP_FEATURES audio-effect stereo mono)` adds the `Sideman_CLAP` target to the same JUCE plugin, so one processor and editor serve VST3, AU and CLAP. Validated with clap-validator (T4). | JUCE 9.0.7 has no CLAP target (its plugin formats are Standalone, Unity, VST3, AU, AUv3, AAX, VST and LV2). clap-juce-extensions supports JUCE 9 and built Sideman as CLAP without changes; clap-validator: 44 tests, 0 failed (2026-12-21, ADR-029). CLAP reaches more hosts with the same code. The wrapper is not supported by the JUCE team, so it is pinned and gated like every dependency (§15). |
 
 ### 3.2 Identifier notes
 
-The owner proposed `B1ST`/`BSST` and `SDMN`. JUCE's documentation requires, for AU compatibility, at least one upper-case letter in the manufacturer code and **exactly one** in the plugin code, and GarageBand requires the first letter upper-case and the rest lower-case. Hence `B1st` and `Sdmn` (same abbreviations, compliant casing). A trademark check of "Sideman" is deferred by the owner (risk noted in §15).
+The owner proposed `B1ST`/`BSST` and `SDMN`. JUCE's documentation requires, for AU compatibility, at least one upper-case letter in the manufacturer code and **exactly one** in the plugin code, and GarageBand requires the first letter upper-case and the rest lower-case. Hence `B1st` and `Sdmn` (same abbreviations, compliant casing). The CLAP ID is the bundle ID, `com.bass1st.sideman`; like the codes, it never changes after release. A trademark check of "Sideman" is deferred by the owner (risk noted in §15).
 
 ---
 
@@ -461,6 +472,7 @@ Run before template evaluation, on 10 fixture songs × 4 instruments (bass, drum
 | Inter (variable) | latest release at P1.2 | SIL OFL 1.1 | `design/fonts/` | plugin UI |
 | Lucide icons (subset) | latest release at P1.2 | ISC | `design/icons/` | plugin UI |
 | Catch2 | v3.16.1 | BSL-1.0 | submodule | tests |
+| clap-juce-extensions | `cacbc07` (2026-12-14) | MIT | submodule `external/clap-juce-extensions` (recursive: CLAP SDK 1.2.10 at `195b42a` and clap-helpers at `a380c97`, both MIT) | plugin (CLAP format, F-18); `sideman-testhost` (CLAP headers) |
 | ACE-Step 1.5 GGUF weights | HF `Serveurperso/ACE-Step-1.5-GGUF` @ pinned commit (P0.7) | MIT (repo); Qwen3-Embedding Apache-2.0 (confirm in P11.3) | downloaded at runtime | engine |
 | Basic Pitch (`spotify/basic-pitch`) | v0.4.0 (latest release; ICASSP 2022 model, unchanged since 2022); exact commit recorded in P8.1 | Apache-2.0 (code and weights) | algorithm ported to C++ in `engine/src/transcribe/`; weights exported from `saved_models/icassp_2022/nmp.onnx` to `engine/transcribe/basic_pitch.weights` and embedded | engine (`sideman-notation`) |
 | Basic Pitch reference packages | `basic-pitch[onnx]==0.4.0`, `onnx`, `onnxruntime`, `numpy` pinned in `tools/transcribe/requirements.lock` (Python 3.11) | Apache-2.0 / MIT / BSD | installed only by the `transcribe-reference.yml` workflow | reference vectors (P8.1) |
@@ -468,6 +480,7 @@ Run before template evaluation, on 10 fixture songs × 4 instruments (bass, drum
 | MuseScore Studio (Linux AppImage) | 4.x release pinned in `tools/ci/musescore_smoke.sh` (P8.5) | GPL-3.0 | downloaded in nightly CI | score import smoke test only |
 | FluidR3_GM SoundFont | Ubuntu `fluid-soundfont-gm` | MIT | dev tool input only | fixture rendering |
 | pluginval | v1.0.4 | GPL-3.0 | downloaded (dev machine, CI) | validation only |
+| clap-validator | 0.4.1 | MIT | downloaded (dev machine, CI) | CLAP validation only |
 
 `docs/THIRD_PARTY_NOTICES.md` is generated from `tools/licenses/notices.yaml`, shipped in every package and opened from Settings → About → *Open-source licences* (§5.8). All licences are compatible with closed-source distribution when notices are shipped (Apache-2.0 for the Basic Pitch port and weights: licence text plus a statement that the code was ported to C++). Never add GPL/AGPL code to shipped targets; GPL tools (pluginval, MuseScore Studio) are only run by CI.
 
@@ -480,7 +493,7 @@ Run before template evaluation, on 10 fixture songs × 4 instruments (bass, drum
 ```mermaid
 flowchart LR
   subgraph DAW["DAW process"]
-    P["Sideman plugin (VST3/AU)<br/>SidemanProcessor · SidemanEditor · SidemanCore"]
+    P["Sideman plugin (VST3/AU/CLAP)<br/>SidemanProcessor · SidemanEditor · SidemanCore"]
     C["sideman-common<br/>EngineClient · EngineLauncher · HostContext<br/>ReaperBridge · TakeStore · StateCodec"]
     P --- C
   end
@@ -508,6 +521,7 @@ flowchart LR
 - `SidemanProcessor` (JUCE `AudioProcessor`): buses, parameters, `processBlock`, state; owns a `SidemanCore`.
 - `SidemanCore` (no UI, no JUCE GUI types): capture, take playback, job orchestration through `EngineClient`, persistence model. Used by the shipped processor and by the T6 tests.
 - `SidemanEditor`: the UI (§5), observing `SidemanCore` state on the message thread.
+- **Formats:** VST3, AU and CLAP are built from the one `Sideman` JUCE plugin target (F-18). `SidemanProcessor` also derives from `clap_juce_extensions::clap_properties` (`is_clap` marks the CLAP instance) and `clap_juce_extensions::clap_juce_audio_processor_capabilities` (`getExtension()` reaches CLAP host extensions such as REAPER's, Appendix B); both are inert in VST3 and AU. The wrapper derives CLAP parameter IDs from the JUCE parameter IDs; they are frozen at the first release like the codes.
 - **Automatable parameters** (`AudioProcessorValueTreeState`): `takeGain` (−60…+12 dB, default 0), `songMonitor` (bool, default on: the main input passes through), `playbackEnabled` (bool, default on). Everything else is state, not parameters.
 - **Bus layouts accepted:** main in/out mono or stereo (same on both sides); sidechain disabled, mono or stereo.
 - **Offline rendering:** playback is driven by host position, so offline bounces produce output identical to real-time playback (tested in T5); *Listen while playing* also works during an offline render.
@@ -515,7 +529,7 @@ flowchart LR
 ### 8.3 Engine lifecycle
 
 1. A plugin instance reads `<app data>/engine/engine-p<PROTOCOL>.json` (`{pid, port, token, version, protocol, started_at}`) and calls `GET /v1/health` with the token.
-2. On failure it launches the engine from **its own bundle** (`<bundle>/Contents/Resources/engine/<platform>/sideman-engine[.exe]`) and polls for the discovery file (100 ms interval, 20 s timeout).
+2. On failure it launches the engine from **its own bundle** (`<bundle>/Contents/Resources/engine/<platform>/sideman-engine[.exe]`; VST3 on all OSes, AU, CLAP on macOS). A CLAP on Windows and Linux is a single file, installed in its own folder (`<CLAP folder>/Sideman/Sideman.clap`) with the engine in `<CLAP folder>/Sideman/Resources/engine/<platform>/`. Rule: if the plugin binary's grandparent folder is `Contents`, the engine is under `Contents/Resources`; otherwise it is under `Resources` beside the binary. It then polls for the discovery file (100 ms interval, 20 s timeout).
 3. The engine takes an exclusive file lock (`engine-p<PROTOCOL>.lock`); a second engine of the same protocol exits with code 3.
 4. It binds 127.0.0.1 on an ephemeral port, generates a 256-bit token and writes the discovery file atomically (temp + rename; mode 0600 on POSIX).
 5. Idle shutdown after 10 minutes without requests or jobs. Plugins relaunch on demand.
@@ -524,7 +538,7 @@ flowchart LR
 
 ### 8.4 Threading
 
-**Plugin:** the audio thread never locks, allocates, logs, throws or does I/O; it reads the active take via an atomically swapped `std::shared_ptr<const TakeBuffer>` (old buffers released on the message thread) and pushes captured audio into a lock-free SPSC FIFO. Message thread: UI, REAPER API, state. One background worker per instance: HTTP, file I/O, resampling, waveform thumbnails.
+**Plugin:** the audio thread never locks, allocates, logs, throws or does I/O, and processes with flush-to-zero/denormals-are-zero, in every format (in CLAP including the wrapper's work around `processBlock`, checked by clap-validator's denormal test); it reads the active take via an atomically swapped `std::shared_ptr<const TakeBuffer>` (old buffers released on the message thread) and pushes captured audio into a lock-free SPSC FIFO. Message thread: UI, REAPER API, state. One background worker per instance: HTTP, file I/O, resampling, waveform thumbnails.
 **Engine:** HTTP pool (4 threads); **heavy** worker (generation); **light** worker (analysis, polish, post-processing, downloads, tempo fit, transcription; transcription spreads its windows over a pool of up to cores − 1 threads, lowest priority); analysis runs when the heavy worker is idle or memory allows; model manager with reference counts, LRU unload over the memory budget, full unload after 5 idle minutes.
 
 ### 8.5 Data flow
@@ -667,7 +681,7 @@ Every constant and default below is checked against the pinned basic-pitch commi
 sideman/
 ├─ CMakeLists.txt · CMakePresets.json · .clang-format · .clang-tidy · .gitignore · .gitattributes
 ├─ cmake/ Product.cmake · Dependencies.cmake · CompilerWarnings.cmake · EmbedEngine.cmake · Packaging.cmake
-├─ external/ JUCE · acestep.cpp · melatonin_blur · signalsmith-stretch · signalsmith-linear · r8brain-free-src · Catch2
+├─ external/ JUCE · acestep.cpp · melatonin_blur · signalsmith-stretch · signalsmith-linear · r8brain-free-src · Catch2 · clap-juce-extensions
 ├─ design/ UX_SPEC.md · tokens.json · fonts/ · icons/ · prototype/ · baselines/
 ├─ engine/
 │  ├─ src/ app/ http/ (schemas/) jobs/ models/ ace/ audio/ prompts/ transcribe/
@@ -690,7 +704,7 @@ sideman/
 │  ├─ licenses/notices.yaml · generate_notices.py
 │  ├─ design/generate_tokens.py
 │  ├─ ci/check_no_placeholders.py · verify_pins.py · run_pluginval.py · visual_diff.py
-│  │      validate_musicxml.py · check_smf.py · musescore_smoke.sh · check_ui_terms.py
+│  │      validate_musicxml.py · check_smf.py · musescore_smoke.sh · check_ui_terms.py · run_clap_validator.py
 │  └─ reaper/acceptance/*.lua · run_acceptance.sh
 ├─ fixtures/ songs/ (mixes, stems, note lists + owner recordings) · captions/ (recorded understand outputs) · FIXTURES_LICENSES.md
 ├─ installers/ windows/sideman.iss · macos/ (pkg scripts, readme) · linux/install.sh
@@ -709,8 +723,8 @@ sideman/
 | `sideman-engine` | `juce_add_console_app` + `acestep-core` + `sideman-notation`; Basic Pitch weights via `juce_add_binary_data` | `JUCE_USE_CURL=1`, `JUCE_LOAD_CURL_SYMBOLS_LAZILY=1` (engine still starts without libcurl; downloads then report a clear error), `JUCE_WEB_BROWSER=0` |
 | `sideman-common` | static library | no GUI types in `EngineClient`/`HostContext` maths |
 | `sideman-notation` | static library (`notation/`) | `juce_core` + `juce_audio_basics`; no GUI, no ggml; linked by `sideman-engine` (quantiser, JSON) and `Sideman` (JSON, MIDI and MusicXML writers); never called from the audio thread |
-| `Sideman` | `juce_add_plugin` | `FORMATS VST3 AU`, `COMPANY_NAME bass1st`, `BUNDLE_ID com.bass1st.sideman`, `PLUGIN_MANUFACTURER_CODE B1st`, `PLUGIN_CODE Sdmn`, `IS_SYNTH FALSE`, `NEEDS_MIDI_INPUT FALSE`, `VST3_CATEGORIES Fx`, `JUCE_USE_CURL=0`, `JUCE_WEB_BROWSER=0`, `JUCE_JACK=0`, `JUCE_VST3_CAN_REPLACE_VST2=0`, `COPY_PLUGIN_AFTER_BUILD` only in dev presets |
-| `sideman-testhost` | console app (tests) | `JUCE_PLUGINHOST_VST3=1`, `JUCE_PLUGINHOST_AU=1` (macOS), `JUCE_JACK=0`, `JUCE_WEB_BROWSER=0` |
+| `Sideman` | `juce_add_plugin` | `FORMATS VST3 AU`, `COMPANY_NAME bass1st`, `BUNDLE_ID com.bass1st.sideman`, `PLUGIN_MANUFACTURER_CODE B1st`, `PLUGIN_CODE Sdmn`, `IS_SYNTH FALSE`, `NEEDS_MIDI_INPUT FALSE`, `VST3_CATEGORIES Fx`, `JUCE_USE_CURL=0`, `JUCE_WEB_BROWSER=0`, `JUCE_JACK=0`, `JUCE_VST3_CAN_REPLACE_VST2=0`, plugin installation only in dev presets; CLAP: `clap_juce_extensions_plugin(TARGET Sideman CLAP_ID com.bass1st.sideman CLAP_FEATURES audio-effect stereo mono)` → `Sideman_CLAP` (`Sideman.clap`; on Windows and Linux built into a `Sideman/` folder that mirrors the installed layout of §9.5) |
+| `sideman-testhost` | console app (tests) | `JUCE_PLUGINHOST_VST3=1`, `JUCE_PLUGINHOST_AU=1` (macOS), `JUCE_JACK=0`, `JUCE_WEB_BROWSER=0`; hosts CLAP plugins through the CLAP C API (headers of the pinned CLAP SDK), because JUCE cannot host CLAP |
 | `ace-understand` (from acestep.cpp) | dev tool, `SIDEMAN_BUILD_ACESTEP_TOOLS=ON` | used in P1.3 and fixture caption recording |
 
 acestep.cpp is added with `add_subdirectory(... EXCLUDE_FROM_ALL)`; *verify* it builds as a subproject (paths relative to `CMAKE_CURRENT_SOURCE_DIR`) and record fixes as ADRs.
@@ -719,7 +733,7 @@ acestep.cpp is added with `add_subdirectory(... EXCLUDE_FROM_ALL)`; *verify* it 
 
 | Preset | Use |
 | --- | --- |
-| `dev-linux` | Ninja, Debug, Vulkan ON, ccache, copy plugin to `~/.vst3`, tests ON |
+| `dev-linux` | Ninja, Debug, Vulkan ON, ccache, copy plugins to `~/.vst3` and `~/.clap`, tests ON |
 | `dev-linux-release` | As above, RelWithDebInfo (for listening and performance work) |
 | `ci-linux` | Release, Vulkan ON (LunarG SDK `glslc`, §9.4), tests ON |
 | `ci-windows` | Visual Studio 2026 generator, Release, Vulkan ON |
@@ -733,8 +747,8 @@ Test labels (`ctest -L`): `unit`, `integration`, `realmodel`, `hostload`, `visua
 
 - **ggml:** `GGML_NATIVE=OFF` always. x86-64: `GGML_BACKEND_DL=ON` + `GGML_CPU_ALL_VARIANTS=ON` (runtime dispatch; ship all CPU variant libraries beside the engine). Windows/Linux: `GGML_VULKAN=ON`. macOS arm64: `GGML_METAL=ON`, `GGML_METAL_EMBED_LIBRARY=ON`, DL off. macOS x86_64: CPU only, DL off, baseline `x86-64-v2` (*verify*). Verified on 2026-12-18: acestep.cpp configures with `GGML_VULKAN=ON`, `GGML_BACKEND_DL=ON`, `GGML_CPU_ALL_VARIANTS=ON` using Ubuntu packages; **Ubuntu 24.04's `glslc` (2023.8) lacks several shader extensions** (NV coopmat2, integer dot product, bfloat16), so Linux release builds on `ubuntu-24.04` install the LunarG Vulkan SDK for a current `glslc`; Windows CI installs the LunarG SDK as well. The dev machine's `glslc` (2026.1) is current.
 - **CMake 4.x:** all dependencies declare minimums ≥ 3.14, which CMake 4 accepts. If a future pin declares < 3.5, set `CMAKE_POLICY_VERSION_MINIMUM=3.5` for that subproject only (ADR).
-- **macOS universal:** plugin with `CMAKE_OSX_ARCHITECTURES="arm64;x86_64"`, deployment target 11.0 (JUCE 9's Apple Silicon minimum; raise to 12.0 by ADR if ggml Metal requires it); engine built twice and merged with `lipo -create`; every `.vst3`/`.component` ad-hoc signed (`codesign --force --deep --sign -`) and checked with `codesign --verify --deep --strict`; `auval` needs the component in `~/Library/Audio/Plug-Ins/Components` (restart `AudioComponentRegistrar` before validating).
-- **Windows:** MSVC (VS 2026 on `windows-2025`); one CRT choice for all project libraries (*verify*); engine and DLLs in `Sideman.vst3\Contents\Resources\engine\x86_64-win\`; long-path-aware manifest.
+- **macOS universal:** plugin with `CMAKE_OSX_ARCHITECTURES="arm64;x86_64"`, deployment target 11.0 (JUCE 9's Apple Silicon minimum; raise to 12.0 by ADR if ggml Metal requires it); engine built twice and merged with `lipo -create`; every `.vst3`/`.component`/`.clap` ad-hoc signed (`codesign --force --deep --sign -`) and checked with `codesign --verify --deep --strict`; `auval` needs the component in `~/Library/Audio/Plug-Ins/Components` (restart `AudioComponentRegistrar` before validating).
+- **Windows:** MSVC (VS 2026 on `windows-2025`); one CRT choice for all project libraries (*verify*); engine and DLLs in `Sideman.vst3\Contents\Resources\engine\x86_64-win\` and in `Sideman\Resources\engine\x86_64-win\` beside `Sideman\Sideman.clap`; long-path-aware manifest.
 - **Linux:** release builds on `ubuntu-24.04` (glibc 2.39) run on 24.04+ including 26.04; `RPATH=$ORIGIN` for engine and backend libraries; tar.gz keeps the execute bit.
 
 ### 9.5 Bundle contents
@@ -744,6 +758,8 @@ Sideman.vst3/Contents/<platform binary dir>/Sideman(.so|.vst3|binary)
 Sideman.vst3/Contents/Resources/engine/<platform>/sideman-engine[.exe] + ggml backend libraries
 Sideman.vst3/Contents/Resources/licenses/THIRD_PARTY_NOTICES.md
 Sideman.component/Contents/Resources/engine/macos/… (AU, same engine)
+Sideman.clap/Contents/Resources/engine/macos/… (CLAP on macOS, same engine)
+Sideman/Sideman.clap + Sideman/Resources/engine/<platform>/… (CLAP on Windows and Linux: single-file plugin in its own folder)
 ```
 
 ---
@@ -762,11 +778,11 @@ Real code with real inputs: fixture songs, real model weights, the real engine p
 | T2 Engine integration | Real engine binary: every route, auth failures, path guard, concurrency, cancel, pause/resume, idle shutdown, crash recovery, interrupted-and-resumed real download of `vae-BF16.gguf`, `audio.transcribe` on fixture stems | Linux every push; all OSes nightly |
 | T3 Real-model | `audio.analyze` on fixtures with known tempo/key (BPM ±2; key correct on ≥ 80 %); `audio.generate` lego 10 s (Q4_K_M base DiT, 0.6B LM, fixed seed): duration, non-silence, alignment < 20 ms, loudness ±1 LU, instrument dominance, bit-identical CPU reruns; `prompt.polish` non-empty; `audio.fit_tempo` tempo within 0.2 %; `audio.transcribe` on generated takes of every pitched instrument (valid JSON, notes inside the instrument range, 0.2–16 notes/s, MusicXML passes the schema) | Linux nightly (models cached); macOS arm64 (Metal) and Windows (CPU) weekly |
 | T3a Transcription accuracy (`accuracy` label) | Every fixture stem: note-level F1 (pitch exact, onset ±50 ms, offsets ignored, one-to-one matching as in `mir_eval`) ≥ the Python reference's F1 on the same stem − 0.01; results written to `build/notes-accuracy.json` | Linux nightly; all OSes weekly |
-| T4 Binary validation | pluginval strictness 10 (VST3 all OSes; AU macOS) + `auval` | All OSes every push; x86_64 on `macos-15-intel` |
-| T5 Host-load | `sideman-testhost` loads the built VST3 (and AU on macOS), configures layouts incl. sidechain, runs 60 s of transport with loops, jumps, tempo changes and offline-render mode; sample-accurate playback; state save/restore; allocation tracker on the audio thread | All OSes every push |
+| T4 Binary validation | pluginval strictness 10 (VST3 all OSes; AU macOS) + `auval`; clap-validator 0.4.1 (CLAP all OSes): no failures, and no warnings except those accepted by ADR (ADR-029) | All OSes every push; x86_64 on `macos-15-intel` |
+| T5 Host-load | `sideman-testhost` loads the built VST3 (and AU on macOS, and CLAP through the CLAP C API), configures layouts incl. sidechain, runs 60 s of transport with loops, jumps, tempo changes and offline-render mode; sample-accurate playback; state save/restore; allocation tracker on the audio thread | All OSes every push |
 | T6 Core E2E | `SidemanCore` with the real engine: listen → analyse → suggest → generate → align → play → persist | Linux nightly |
 | T7 Visual regression | Offscreen renders of every §5.4 state at 100 %/200 %, dark/light, vs approved baselines (`design/baselines/<os>/`), perceptual diff fails above 0.5 % changed pixels; animation values checked by stepping the animator clock; tooltip coverage (every interactive component in every state has a catalogue entry and an accessible description). Baselines are produced by CI (`ci-linux` under Xvfb, macOS, Windows runners); local runs print diffs for information | All OSes every push |
-| T8 REAPER acceptance | `tools/reaper/run_acceptance.sh` drives REAPER (`$SIDEMAN_REAPER_BIN`) with Lua scripts: build a project from fixtures, insert Sideman, Grab from project, generate (Draft), Place on track, verify item and media file location, Place notes on new track (track below, item at the take's start, note count equals the notes JSON, one undo step), save, reopen | Owner's Ubuntu machine per phase from Phase 7 and per release candidate |
+| T8 REAPER acceptance | `tools/reaper/run_acceptance.sh` drives REAPER (`$SIDEMAN_REAPER_BIN`) with Lua scripts: build a project from fixtures, insert Sideman (VST3, and CLAP once ReaperBridge's CLAP route exists, P6.2), Grab from project, generate (Draft), Place on track, verify item and media file location, Place notes on new track (track below, item at the take's start, note count equals the notes JSON, one undo step), save, reopen | Owner's Ubuntu machine per phase from Phase 7 and per release candidate |
 | T9 Usability and DAW matrix | §5.9 sessions; Appendix E | Phase 10; each release candidate |
 | T10 Fuzz | libFuzzer: GGUF header parser, WAV reader, HTTP JSON parsing, state codec, notes JSON codec | Linux nightly, 10 min each |
 
@@ -793,12 +809,12 @@ Builds on all OSes; T1, T4, T5, T7 on all OSes; T2 on Linux; clang-format; clang
 
 ## 11. CI/CD workflows
 
-- **`ci.yml`** (push, pull request): jobs `linux` (`ubuntu-24.04`), `windows` (`windows-2025`), `macos` (`macos-26`: two engine slices, lipo, universal plugin, ad-hoc signing) → build → T1, T4, T5, T7 → Linux also T2, score and MIDI checks (XSD cached with `actions/cache`), sanitizers, coverage, lint, pins, placeholder scan → artifacts (7 days). Follow-ups: `macos-15-intel` runs pluginval/auval + T1 on the x86_64 slice; `ubuntu-26.04` runs pluginval + T5 on the Linux artifact.
+- **`ci.yml`** (push, pull request): jobs `linux` (`ubuntu-24.04`), `windows` (`windows-2025`), `macos` (`macos-26`: two engine slices, lipo, universal plugin, ad-hoc signing) → build → T1, T4, T5, T7 → Linux also T2, score and MIDI checks (XSD cached with `actions/cache`), sanitizers, coverage, lint, pins, placeholder scan → artifacts (7 days). Follow-ups: `macos-15-intel` runs pluginval/auval/clap-validator + T1 on the x86_64 slice; `ubuntu-26.04` runs pluginval, clap-validator + T5 on the Linux artifact.
 - **`nightly.yml`** (02:17 UTC): T2 all OSes; T3 Linux with `actions/cache` for models (`SIDEMAN_MODELS_DIR`); T3a Linux; T6; T10; `musescore_smoke.sh` (pinned MuseScore Studio AppImage run with `--appimage-extract-and-run` and `QT_QPA_PLATFORM=offscreen` under Xvfb; converts every test-written `.musicxml` to PDF and fails on a non-zero exit or an empty PDF; *verify* the headless invocation, ADR).
 - **`weekly.yml`**: T3 on macOS arm64 and Windows; T3a on all OSes; caption fixture regeneration diff; manifest check (pinned files still downloadable, sizes/hashes match); dependency update report (summary only).
 - **`transcribe-reference.yml`** (manual, `workflow_dispatch`): `ubuntu-24.04`, Python 3.11, `pip install -r tools/transcribe/requirements.lock`, `make_reference.py` → uploads the weights file and reference vectors as an artifact; the agent commits them with the run URL (P8.1). Re-run only when the Basic Pitch pin changes.
-- **`release.yml`** (tag `v*.*.*`, `permissions: contents: write`): full matrix → `Sideman-<ver>-windows-x64-setup.exe` (Inno Setup → `%CommonProgramFiles%\VST3`) + zip; `Sideman-<ver>-macos-universal.pkg` (→ `/Library/Audio/Plug-Ins/VST3`, `/Library/Audio/Plug-Ins/Components`) + zip; `Sideman-<ver>-linux-x86_64.tar.gz` + `install.sh` (`--user` → `~/.vst3`, `--system` → `/usr/lib/vst3`, `--uninstall`); `SHA256SUMS.txt`; notices; notes from `CHANGELOG.md` → `gh release create` (pre-release for `-rc` tags). No signing secrets are needed for 1.0.
-- **Branch protection** (owner, P0.8): `main` requires the `ci.yml` checks and linear history.
+- **`release.yml`** (tag `v*.*.*`, `permissions: contents: write`): full matrix → `Sideman-<ver>-windows-x64-setup.exe` (Inno Setup → `%CommonProgramFiles%\VST3` and `%CommonProgramFiles%\CLAP\Sideman`) + zip; `Sideman-<ver>-macos-universal.pkg` (→ `/Library/Audio/Plug-Ins/VST3`, `/Library/Audio/Plug-Ins/Components`, `/Library/Audio/Plug-Ins/CLAP`) + zip; `Sideman-<ver>-linux-x86_64.tar.gz` + `install.sh` (`--user` → `~/.vst3` and `~/.clap/Sideman`, `--system` → `/usr/lib/vst3` and `/usr/lib/clap/Sideman`, `--uninstall`); `SHA256SUMS.txt`; notices; notes from `CHANGELOG.md` → `gh release create` (pre-release for `-rc` tags). No signing secrets are needed for 1.0.
+- **Branch protection** (owner, P0.8): `main` keeps a linear history and refuses force pushes; it accepts the direct pushes of ADR-023, and `ci.yml` runs on every push.
 
 ---
 
@@ -815,7 +831,8 @@ Task format: **ID Title (size)** — deliverables; notes; *Tests*; *Accept*. Siz
 - **P0.5 Minimal real functionality (M).** Engine: `--version`, paths (§8.9), rotating logs, lock + discovery, `GET /v1/health` with auth, idle shutdown. Common: `EngineLauncher`, `EngineClient` (launch, discover, health). Plugin: bus layouts (§8.2), parameters, pass-through with `songMonitor`, minimal editor showing engine status and *Restart engine*, versioned state. Test host target. *Tests:* T1 paths/discovery/auth; T2 health, auth failure, second-instance exit, idle shutdown; T4; T5 load + bit-exact pass-through. *Accept:* loads in REAPER on Ubuntu and shows "Engine ready".
 - **P0.6 Fixture corpus (M).** `compose_fixtures.py` + `render_fixtures.py` (§10.3) producing ≥ 24 songs (two per genre family) as mixes and per-instrument stems, with ground truth including per-stem note lists; owner recordings requested and added with licence statement in `FIXTURES_LICENSES.md`. *Tests:* T1 verifies ground-truth files and audio properties. *Accept:* corpus committed (audio via Git LFS if the total exceeds 200 MB; ADR).
 - **P0.7 Model manifest and fetch tool (S).** `make_manifest.py` reads the repository's current commit (`/api/models/Serveurperso/ACE-Step-1.5-GGUF` → `sha`) and file sizes/SHA-256 (`/tree/<commit>`, `lfs.oid`) without downloading, for the sets: `ace-core` (VAE BF16, text encoder Q8_0), `ace-lm-0.6B` and `ace-lm-1.7B` (Q8_0), `ace-dit-base-Q4_K_M`, `ace-dit-base-Q8_0`, `ace-dit-turbo-Q4_K_M`, `ace-dit-turbo-Q8_0`; writes `engine/models/manifest.json` (set IDs, user-facing `display_name`: *Core* for `ace-core`, *Arranger* for the LM sets, *Performer* for the base DiT sets, *Sketch performer* for the turbo DiT sets, plus internal descriptions, licence, `used_by`, files with pinned URLs `https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/<commit>/<file>`, size, sha256). `fetch_models.py --set … [--dir …]` downloads with resume and verifies hashes (used by developers and CI before the engine downloader exists). *Tests:* T1 manifest schema and non-empty size/hash check; T2-style real fetch of `ace-core` in CI. *Accept:* manifest committed; `fetch_models.py --set ace-core` succeeds locally.
-- **P0.8 CI (M).** `ci.yml` (§11) with all jobs, LunarG SDK steps, lipo, ad-hoc signing, Intel job, artifacts, gates; owner enables branch protection. *Accept:* green on all OSes. Hands-on checks on real macOS/Windows machines are tracked as "pending owner check" until P9.5 at the latest.
+- **P0.8 CI (M).** `ci.yml` (§11) with all jobs, LunarG SDK steps, lipo, ad-hoc signing, Intel job, artifacts, gates; owner enables branch protection (§11). *Accept:* green on all OSes. Hands-on checks on real macOS/Windows machines are tracked as "pending owner check" until P9.5 at the latest.
+- **P0.9 CLAP format (M).** F-18 and §8.2–§8.4, §9: `external/clap-juce-extensions` submodule at the §7 pins (recursive) and in `verify_pins.py`; `clap_juce_extensions_plugin(...)` on the `Sideman` target with values from `cmake/Product.cmake` (CLAP ID = bundle ID); `SidemanProcessor` derives from `clap_juce_extensions::clap_properties` and `clap_juce_audio_processor_capabilities`; `EmbedEngine.cmake` embeds the engine in the CLAP layouts of §9.5 and the dev presets install to `~/.clap/Sideman/`; `SidemanCore::bundledEngineExecutable()` follows the rule of §8.3; `tools/ci/run_clap_validator.py` (temporary storage folders, stops the engines it starts); `check_prereqs.sh` checks clap-validator 0.4.1; `sideman-testhost` gains a CLAP path on the CLAP C API (audio ports including "Song", bit-exact pass-through, song monitor, state round trip, editor starts the engine); CI jobs of §11; `THIRD_PARTY_NOTICES` entries. clap-validator's denormal test warned in the 2026-12-21 evaluation (3–6× slower processing of denormals, also in RelWithDebInfo): find where the time goes and fix it in Sideman, or upstream in the wrapper (ADR). *Tests:* T4 clap-validator, T5 CLAP. *Accept:* clap-validator reports no failures on all OSes and no warnings except those accepted in ADR-029; T5 CLAP passes; loads in REAPER on Ubuntu as "CLAP: Sideman (bass1st)" and shows "Engine ready".
 
 ### Phase 1: UX and visual design (L)
 
@@ -858,7 +875,7 @@ Task format: **ID Title (size)** — deliverables; notes; *Tests*; *Accept*. Siz
 ### Phase 6: Plugin foundation (L) — requires Phase 1 approval
 
 - **P6.1 HostContext (S):** unified host position, conversions, REAPER tempo map. *Tests:* T1 on tempo maps recorded from fixture REAPER projects.
-- **P6.2 ReaperBridge (M):** `IReaperHostApplication` via `VST3ClientExtensions::setIHostApplication`; functions resolved by name (Appendix B) with soft failure; `getReaperParent(1)` track, `(3)` project; message thread only; undo blocks; AudioAccessor reading; project media path. AU in REAPER: *verify* API access and record the available feature set. *Tests:* T8 scripts for the bridge functions.
+- **P6.2 ReaperBridge (M):** `IReaperHostApplication` via `VST3ClientExtensions::setIHostApplication`; functions resolved by name (Appendix B) with soft failure; `getReaperParent(1)` track, `(3)` project; message thread only; undo blocks; AudioAccessor reading; project media path. AU in REAPER: *verify* API access and record the available feature set. CLAP in REAPER: the API through `getExtension("cockos.reaper_extension")` (`reaper_plugin_info_t::GetFunc`) and track/project through `clap_get_reaper_context(host, 1 | 3)` (Appendix B). This needs the plugin's `clap_host` pointer, which clap-juce-extensions `cacbc07` does not expose (verified 2026-12-21): contribute an accessor upstream and pin the merged commit; if it is not merged by P6.2, the owner forks the repository and the pin names the fork's commit (ADR). Until then the CLAP version in REAPER works like other hosts (no Grab/Place) and the UI offers what that host supports. *Tests:* T8 scripts for the bridge functions (VST3; CLAP once available).
 - **P6.3 EngineClient hardening (S):** back-off, relaunch, protocol negotiation, typed results, polling that survives editor close. *Tests:* T2 kill-mid-job → failure → relaunch → retry succeeds.
 - **P6.4 TakeStore and StateCodec (M):** take metadata (UUID, file, SHA-256, start position, length, instrument, caption used, seed, quality, BPM at generation), promotion to kept takes, exports folder, optional embedding, versioned state with migrations, corrupt-state recovery. *Tests:* T1.
 - **P6.5 UI kit (L):** tokens, typography, icons, buttons, chips, cards, carousel, segmented controls, progress ring + phase list, toast, banner, slide-over, glass panel (cached blur), shadows, waveform view (multi-resolution peaks), drag-and-drop infrastructure (§5.6), rich tooltip window (§6.8 item 10), coach-mark overlay, hint line with fix buttons, balance dots, searchable chip menu, `Motion.h` (juce_animation + token durations + reduce motion), OS reduce-motion detection on all three OSes, adaptive quality monitor, component gallery. *Tests:* T7 gallery in every state/theme against baselines approved by the owner in this task; animation clock-stepping; accessibility tree. *Accept:* owner approves the gallery against the Phase 1 design.
@@ -922,7 +939,7 @@ Semantic versioning for the product; integer engine protocol version; integer pl
 
 ## 14. Documentation
 
-`README.md` (repository and developer overview, install per OS, quick start, engine folder and size); `docs/USER_GUIDE.md` (three steps, suggestions, **describing a part** (the four dimensions, works-well and avoid lists, per-instrument examples, the description check, more options, *Refine this take*), Polish, quality, takes, placing, Fit to tempo, notes: MIDI drag, exports, *Place notes on new track*, opening and printing scores in MuseScore Studio, what the transcription can and cannot do, converting drum takes with the DAW's audio-to-MIDI); `docs/DAW_SETUP.md` (sidechain routing per host; REAPER *Grab from project*); `docs/TROUBLESHOOTING.md` (macOS quarantine, SmartScreen, graphics drivers, slow generation, downloads, `SIDEMAN_MODELS_DIR`, diagnostics); `docs/ARCHITECTURE.md`, `docs/API.md`; `docs/THIRD_PARTY_NOTICES.md`; in-plugin Help link. User-facing documents (`USER_GUIDE.md`, `DAW_SETUP.md`, `TROUBLESHOOTING.md`, the package readmes and installer texts) follow §5.8 and are scanned by `check_ui_terms.py`; developer documents (`README.md`, `ARCHITECTURE.md`, `API.md`, this plan) and `THIRD_PARTY_NOTICES.md` name components freely.
+`README.md` (repository and developer overview, install per OS, quick start, engine folder and size); `docs/USER_GUIDE.md` (three steps, suggestions, **describing a part** (the four dimensions, works-well and avoid lists, per-instrument examples, the description check, more options, *Refine this take*), Polish, quality, takes, placing, Fit to tempo, notes: MIDI drag, exports, *Place notes on new track*, opening and printing scores in MuseScore Studio, what the transcription can and cannot do, converting drum takes with the DAW's audio-to-MIDI); `docs/DAW_SETUP.md` (which format to use in each host (VST3, AU or CLAP); sidechain routing per host; REAPER *Grab from project*); `docs/TROUBLESHOOTING.md` (macOS quarantine, SmartScreen, graphics drivers, slow generation, downloads, `SIDEMAN_MODELS_DIR`, diagnostics); `docs/ARCHITECTURE.md`, `docs/API.md`; `docs/THIRD_PARTY_NOTICES.md`; in-plugin Help link. User-facing documents (`USER_GUIDE.md`, `DAW_SETUP.md`, `TROUBLESHOOTING.md`, the package readmes and installer texts) follow §5.8 and are scanned by `check_ui_terms.py`; developer documents (`README.md`, `ARCHITECTURE.md`, `API.md`, this plan) and `THIRD_PARTY_NOTICES.md` name components freely.
 
 ## 15. Risks
 
@@ -945,11 +962,12 @@ Semantic versioning for the product; integer engine protocol version; integer pl
 | An option or rule has no audible effect with this model build | Medium | Medium | Settings study P5.6 decides; anything without measured effect is removed, never shipped as a dead control |
 | A component name leaks into the UI | Medium | Low | `check_ui_terms.py` gate; engine messages never shown verbatim (§5.8) |
 | Scores import differently across notation programs | Medium | Low | Schema validation in CI, MuseScore smoke test nightly, owner checks in MuseScore Studio; conservative MusicXML (no optional extensions) |
+| clap-juce-extensions is unofficial (not supported by the JUCE team); a JUCE update can break it | Medium | Low–Medium | Pinned commits; clap-validator and T5 CLAP gates; active upstream (JUCE 9 support since its PR #178); a release can leave CLAP out without affecting VST3 and AU |
 
 ## 16. Definition of Done for 1.0
 
 1. All tasks accepted; CI green on the tagged commit; nightly and weekly green for 7 consecutive runs.
-2. pluginval strictness 10 (VST3 all OSes, AU macOS) and `auval` pass.
+2. pluginval strictness 10 (VST3 all OSes, AU macOS) and `auval` pass; clap-validator reports no failures (CLAP all OSes) and no warnings beyond ADR-029.
 3. T8 passes; Appendix E has no blocker/major entries for REAPER, Bitwig, Ableton Live, Cubase, Studio One, FL Studio, Logic Pro.
 4. No placeholders/stubs/mocks; no warnings; sanitizers and fuzzers clean.
 5. §10.4 budgets and §5.9 UX targets met.
@@ -958,13 +976,13 @@ Semantic versioning for the product; integer engine protocol version; integer pl
 8. Installers work on clean machines from the package readme alone; uninstallers leave only user data the user chose to keep.
 9. Documentation and licence notices complete.
 
-**Post-1.0 roadmap:** notarization and Windows signing; CLAP; AAX; CUDA backend pack; ARA2; style LoRAs; vocals/lyrics; localisation. Notes: drum and percussion transcription (General MIDI drum map); chord symbols in scores; "re-perform from edited notes" study using the `cover` task (§8.10.1); evaluation of score-first generation models (ACE Music V1 Flash, YuE2) and of commercially licensable multi-instrument transcription models.
+**Post-1.0 roadmap:** notarization and Windows signing; AAX; CUDA backend pack; ARA2; style LoRAs; vocals/lyrics; localisation. Notes: drum and percussion transcription (General MIDI drum map); chord symbols in scores; "re-perform from edited notes" study using the `cover` task (§8.10.1); evaluation of score-first generation models (ACE Music V1 Flash, YuE2) and of commercially licensable multi-instrument transcription models.
 
 ## 17. Moving from public to closed source
 
 1. Licences are already proprietary/Starter (F-03); switch the repository to private in GitHub settings.
 2. Anything published while public remains in existing clones and forks; never commit secrets.
-3. CI cost: standard GitHub-hosted runners are free only for public repositories; private repositories use the plan's included allowance, with Windows minutes counted 2× and macOS minutes 10× Linux minutes. Before switching: Linux on every push; Windows and macOS on pull requests to `main`, nightly and releases; weekly-only `ubuntu-26.04` and Intel jobs. Self-hosted runners on private repositories carry a per-minute platform charge since March 2026.
+3. CI cost: standard GitHub-hosted runners are free only for public repositories; private repositories use the plan's included allowance, with Windows minutes counted 2× and macOS minutes 10× Linux minutes. Before switching: Linux on every push to `main`; Windows and macOS nightly and on releases (all work is pushed directly to `main`, ADR-023); weekly-only `ubuntu-26.04` and Intel jobs. Self-hosted runners on private repositories carry a per-minute platform charge since March 2026.
 4. Revisit the JUCE tier when annual revenue approaches US$20,000.
 
 ---
@@ -980,7 +998,7 @@ All values are assembled from the UI exactly as §6.7 specifies; values marked P
 
 ## Appendix B: REAPER API functions (resolve by name; verify signatures against `reaper_plugin_functions.h`)
 
-Project/tracks: `EnumProjects`, `GetProjectPathEx`, `CountTracks`, `GetTrack`, `GetSetMediaTrackInfo_String` (`P_NAME`), `GetMediaTrackInfo_Value` (`B_MUTE`). Time: `TimeMap2_QNToTime`, `TimeMap2_timeToQN`, `TimeMap_GetTimeSigAtTime`, `CountTempoTimeSigMarkers`, `GetTempoTimeSigMarker`, `GetSet_LoopTimeRange2`. Audio: `CreateTrackAudioAccessor`, `GetAudioAccessorStartTime`, `GetAudioAccessorEndTime`, `GetAudioAccessorSamples`, `DestroyAudioAccessor`. Items: `AddMediaItemToTrack`, `AddTakeToMediaItem`, `PCM_Source_CreateFromFile`, `SetMediaItemTake_Source`, `SetMediaItemInfo_Value` (`D_POSITION`, `D_LENGTH`), `GetSetMediaItemTakeInfo_String` (`P_NAME`), `UpdateItemInProject`. MIDI (Place notes): `InsertTrackAtIndex`, `GetMediaTrackInfo_Value` (`IP_TRACKNUMBER`), `CreateNewMIDIItemInProj`, `GetActiveTake`, `MIDI_GetPPQPosFromProjTime`, `MIDI_InsertNote`, `MIDI_InsertCC` (pitch bend, chanmsg `0xE0`), `MIDI_Sort`, `TrackList_AdjustWindows`. Undo/UI: `Undo_BeginBlock2`, `Undo_EndBlock2`, `UpdateArrangeView`. VST3 access: `IReaperHostApplication::getReaperApi(name)`, `getReaperParent(1 = track, 3 = project)` (header: `external/JUCE/examples/Plugins/extern/reaper_vst3_interfaces.h`).
+Project/tracks: `EnumProjects`, `GetProjectPathEx`, `CountTracks`, `GetTrack`, `GetSetMediaTrackInfo_String` (`P_NAME`), `GetMediaTrackInfo_Value` (`B_MUTE`). Time: `TimeMap2_QNToTime`, `TimeMap2_timeToQN`, `TimeMap_GetTimeSigAtTime`, `CountTempoTimeSigMarkers`, `GetTempoTimeSigMarker`, `GetSet_LoopTimeRange2`. Audio: `CreateTrackAudioAccessor`, `GetAudioAccessorStartTime`, `GetAudioAccessorEndTime`, `GetAudioAccessorSamples`, `DestroyAudioAccessor`. Items: `AddMediaItemToTrack`, `AddTakeToMediaItem`, `PCM_Source_CreateFromFile`, `SetMediaItemTake_Source`, `SetMediaItemInfo_Value` (`D_POSITION`, `D_LENGTH`), `GetSetMediaItemTakeInfo_String` (`P_NAME`), `UpdateItemInProject`. MIDI (Place notes): `InsertTrackAtIndex`, `GetMediaTrackInfo_Value` (`IP_TRACKNUMBER`), `CreateNewMIDIItemInProj`, `GetActiveTake`, `MIDI_GetPPQPosFromProjTime`, `MIDI_InsertNote`, `MIDI_InsertCC` (pitch bend, chanmsg `0xE0`), `MIDI_Sort`, `TrackList_AdjustWindows`. Undo/UI: `Undo_BeginBlock2`, `Undo_EndBlock2`, `UpdateArrangeView`. VST3 access: `IReaperHostApplication::getReaperApi(name)`, `getReaperParent(1 = track, 3 = project)` (header: `external/JUCE/examples/Plugins/extern/reaper_vst3_interfaces.h`). CLAP access (REAPER 6.80+, `reaper_plugin.h` of the REAPER SDK): `clap_host.get_extension(host, "cockos.reaper_extension")` returns a `reaper_plugin_info_t*` whose `GetFunc(name)` resolves the functions above; `GetFunc("clap_get_reaper_context")` returns `void* (*)(const clap_host*, int sel)` with `sel` 1 = parent track and 3 = project (the equivalents of `getReaperParent(1)` and `(3)`).
 
 ## Appendix C: Prompt template schema (`engine/prompts/schema/template.schema.json`)
 
@@ -1031,7 +1049,7 @@ Fields: `id` (unique), `instrument` (one of the 10 tracks), `families` (family I
 
 ## Appendix E: DAW compatibility matrix (filled in Phase 10)
 
-| Host | OS | Loads | Sidechain | Transport sync | Offline render | Audio drag-out | MIDI drag-out | MusicXML import | Grab/Place (REAPER) | Remarks |
+| Host | OS | Loads (per format) | Sidechain | Transport sync | Offline render | Audio drag-out | MIDI drag-out | MusicXML import | Grab/Place (REAPER) | Remarks |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | REAPER 7 | Linux / macOS / Windows | | | | | | | n/a (notation from MIDI) | | |
 | Bitwig Studio | Linux / macOS / Windows | | | | | | | n/a | n/a | |
@@ -1042,7 +1060,7 @@ Fields: `id` (unique), `instrument` (one of the 10 tracks), `families` (family I
 | Logic Pro (AU) | macOS | | | | | | | | n/a | |
 | MuseScore Studio (score viewer) | Linux / macOS / Windows | n/a | n/a | n/a | n/a | n/a | n/a | | n/a | |
 
-Cell values: OK / minor / major / blocker, linked to issues; "n/a" where the host has no such feature.
+Cell values: OK / minor / major / blocker, linked to issues; "n/a" where the host has no such feature. Each host is tested in every format it loads (VST3, AU, CLAP); a cell names the format when the results differ.
 
 ## Appendix F: Agent instruction files (create in P0.1)
 
@@ -1057,12 +1075,14 @@ Start every session by reading docs/PROGRESS.md, then the plan sections cited by
 
 ## Identity
 Plugin "Sideman", vendor "bass1st", bundle com.bass1st.sideman, manufacturer code B1st, plugin code Sdmn,
-AU aufx/Sdmn/B1st, engine "sideman-engine" (protocol 1). All names come from cmake/Product.cmake.
+AU aufx/Sdmn/B1st, CLAP ID com.bass1st.sideman, engine "sideman-engine" (protocol 1). Formats VST3, AU, CLAP.
+All names come from cmake/Product.cmake.
 
 ## Non-negotiable rules
 - Production code only: no placeholders, stubs, mocks, fakes, TODO/FIXME/XXX, "not implemented" paths, dummy UI.
 - Real tests only (plan §10). Never weaken a CI gate; fix the cause or ask the owner.
 - Follow phases and task IDs in order (plan §12); update PROGRESS.md, DECISIONS.md (ADRs) and CHANGELOG.md per task.
+- Commit directly to main; never create working, feature or phase branches (owner decision, ADR-023).
 - Ask the owner for credentials, recordings, approvals, identifiers, or when the plan/UX spec does not cover something.
 - Licence: proprietary; JUCE under the JUCE 9 Starter licence. Never add GPL/AGPL code to shipped targets.
 - UI language is Sideman-only (plan §5.8): never name the models, libraries or techniques in UI copy, tooltips,
@@ -1076,6 +1096,7 @@ AU aufx/Sdmn/B1st, engine "sideman-engine" (protocol 1). All names come from cma
 - Score/MIDI checks: python3 tools/ci/validate_musicxml.py && python3 tools/ci/check_smf.py (after the tests)
 - Models for development: python3 tools/models/fetch_models.py --set ace-core --set ace-lm-0.6B --set ace-dit-base-Q8_0
 - Plugin validation: pluginval --strictness-level 10 --validate ~/.vst3/Sideman.vst3
+- CLAP validation: python3 tools/ci/run_clap_validator.py ~/.clap/Sideman/Sideman.clap
 - REAPER acceptance: tools/reaper/run_acceptance.sh   (uses $SIDEMAN_REAPER_BIN)
 - Before a PR: clang-format, python3 tools/ci/check_no_placeholders.py, python3 tools/ci/verify_pins.py,
   python3 tools/ci/check_ui_terms.py, full local tests.
@@ -1171,6 +1192,7 @@ paths:
 | P0.6 | Fixture corpus (needs owner recordings) | todo | |
 | P0.7 | Model manifest and fetch tool | todo | |
 | P0.8 | CI | todo | |
+| P0.9 | CLAP format | todo | |
 | P1.1 | UX spec | todo | |
 | P1.2 | Tokens and assets | todo | |
 | P1.3 | Clickable prototype | todo | |
@@ -1242,7 +1264,7 @@ paths:
 
 **Lego**: ACE-Step task generating one instrument layer over a song. **Extract**: isolates one instrument from a mix. **Understand**: estimates caption, tempo, key, metre from audio. **Polish**: LM rewrite of a prompt into the model's preferred phrasing. **Take**: one generated result; for pitched instruments it carries a notes JSON. **Transcription**: turning audio into notes (here: Basic Pitch on a take). **Activation maps** (posteriorgrams): the transcriber's per-frame onset, note and contour probabilities. **Quantisation**: snapping played note times to a rhythmic grid for notation. **SMF**: Standard MIDI File (`.mid`). **Description**: the user's text for a part (sent as the model's caption). **Dimensions**: Sound, Playing, Feel, Style (§6.8). **Description check**: the rule engine G1–G8 behind the hint line (§6.9). **Sound engine components**: *Core*, *Arranger*, *Performer*, *Sketch performer*, the user-facing names of the downloaded model sets. **MusicXML**: the standard exchange format for scores (`.musicxml`). **Tier**: automatic device/quantisation/quality choice. **Sidechain**: the plugin's second input carrying the song. **ADR**: architecture decision record in `docs/DECISIONS.md`.
 
-## Appendix I: Sources checked (2026-12-18)
+## Appendix I: Sources checked (2026-12-18; CLAP 2026-12-21)
 
 - `acestep.cpp` @ `dea01b4`: README (routes, latent reuse), `docs/ARCHITECTURE.md` (tasks, compatibility, lego, LM modes, CoT caption), `src/pipeline-understand.h`, `src/pipeline-*.h` (cancel callbacks), `CMakeLists.txt` (`acestep-core`), `models.sh`; ggml `src/ggml-vulkan/CMakeLists.txt` (glslc and SPIRV-Headers requirements); local configure test with Vulkan, backend DL and CPU variants on Ubuntu 24.04 packages.
 - Hugging Face `Serveurperso/ACE-Step-1.5-GGUF`: model card (MIT) and API tree (sizes, `lfs.oid` SHA-256).
@@ -1254,6 +1276,7 @@ paths:
 - Steinberg VST 3 licensing (MIT since 3.8); REAPER ReaScript API (AudioAccessor and MIDI item functions).
 - Prompt format and guidance (2026-12-18): ACE-Step 1.5 `docs/en/Tutorial.md` (caption dimensions, specific over vague, conflicts, metadata kept out of the caption, metadata ranges, CoT and LM parameters, guidance and shift, seeds), `docs/en/GRADIO_GUIDE.md` (lego, extract and complete inputs; time-signature options), the repository's songwriting skill (caption dimensions and principles), `acestep/constants.py` (task instructions incl. lego, track names, keyscale grammar, time signatures 2/3/4/6, BPM and duration ranges, languages); acestep.cpp `docs/ARCHITECTURE.md` (request fields and defaults, numerator time signature, CoT skipping when metadata is complete, verbatim caption with `use_cot_caption=false`, lego example caption and preset); JUCE forum (JUCE 8 Starter tier: no splash screen).
 - Notes and score (2026-12-18): `spotify/basic-pitch` README (Apache-2.0; 22 050 Hz input; one instrument at a time works best), releases (v0.4.0 latest), `constants.py`, `inference.py` (windowing, defaults), `models.py` (network layers); NeuralNote README (v2 moved to MuScriptor; MuScriptor weights CC BY-NC 4.0; muscriptor.cpp MIT); acestep.cpp README (tasks: text2music, cover, repaint, lego, extract, complete; no MIDI/score output); ACE Music V1 Flash documentation (ABC score written before audio; community licence); MuseScore Studio command-line documentation; `w3c/musicxml` repository (schema location); Ubuntu 26.04 index (`libxml2-utils`).
+- CLAP (2026-12-21): JUCE 9.0.7 `docs/CMake API.md` (`FORMATS`: Standalone, Unity, VST3, AU, AUv3, AAX, VST, LV2; no CLAP); `free-audio/clap-juce-extensions` @ `cacbc07` (MIT; JUCE 9 support; `clap_juce_extensions_plugin` CMake API; `clap_properties`, `clap_juce_audio_processor_capabilities::getExtension`; no public `clap_host` accessor); CLAP SDK 1.2.10 `include/clap/entry.h` (search paths, recursive scanning, single-file plugin on Linux and Windows, bundle on macOS); REAPER SDK `reaper_plugin.h` (REAPER API for CLAP plugins); `free-audio/clap-validator` 0.4.1 release assets (MIT); a local build of Sideman as CLAP against JUCE 9.0.7 with clap-validator runs (Debug and RelWithDebInfo: 44 tests, 0 failed, 2 warnings, 11 skipped).
 
 ## Appendix J: Guidance content (draft copy; final copy in `design/UX_SPEC.md`, P1.1)
 

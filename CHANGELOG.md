@@ -23,3 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   marker; engine launcher and client; the Sideman VST3/AU plugin (main and "Song" sidechain buses, take gain, song
   monitor and take playback parameters, pass-through, versioned state) with a window showing the engine status and
   *Restart engine*; the engine embedded in the plugin bundle; `sideman-testhost`; `tools/ci/run_pluginval.py`.
+
+### Changed
+
+- Development plan revision 6: the CLAP format alongside VST3 and AU (F-18, task P0.9, ADR-029).

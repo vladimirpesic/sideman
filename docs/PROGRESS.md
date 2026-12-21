@@ -10,6 +10,7 @@
 | P0.6 | Fixture corpus (needs owner recordings) | todo | |
 | P0.7 | Model manifest and fetch tool | todo | |
 | P0.8 | CI | todo | |
+| P0.9 | CLAP format | todo | Plan revision 6, ADR-029 |
 | P1.1 | UX spec | todo | |
 | P1.2 | Tokens and assets | todo | |
 | P1.3 | Clickable prototype | todo | |

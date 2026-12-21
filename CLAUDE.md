@@ -6,7 +6,8 @@ Start every session by reading docs/PROGRESS.md, then the plan sections cited by
 ## Identity
 
 Plugin "Sideman", vendor "bass1st", bundle com.bass1st.sideman, manufacturer code B1st, plugin code Sdmn,
-AU aufx/Sdmn/B1st, engine "sideman-engine" (protocol 1). All names come from cmake/Product.cmake.
+AU aufx/Sdmn/B1st, CLAP ID com.bass1st.sideman, engine "sideman-engine" (protocol 1). Formats VST3, AU, CLAP.
+All names come from cmake/Product.cmake.
 
 ## Non-negotiable rules
 
@@ -29,6 +30,7 @@ AU aufx/Sdmn/B1st, engine "sideman-engine" (protocol 1). All names come from cma
 - Score/MIDI checks: python3 tools/ci/validate_musicxml.py && python3 tools/ci/check_smf.py (after the tests)
 - Models for development: python3 tools/models/fetch_models.py --set ace-core --set ace-lm-0.6B --set ace-dit-base-Q8_0
 - Plugin validation: pluginval --strictness-level 10 --validate ~/.vst3/Sideman.vst3
+- CLAP validation: python3 tools/ci/run_clap_validator.py ~/.clap/Sideman/Sideman.clap
 - REAPER acceptance: tools/reaper/run_acceptance.sh   (uses $SIDEMAN_REAPER_BIN)
 - Before a PR: clang-format, python3 tools/ci/check_no_placeholders.py, python3 tools/ci/verify_pins.py,
   python3 tools/ci/check_ui_terms.py, full local tests.
