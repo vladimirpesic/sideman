@@ -1,8 +1,10 @@
 // sideman-testhost: loads the built Sideman plugin the way a DAW does and checks it (plan §10.2, T5).
 //
-// Usage: sideman-testhost [--with-editor] <path to Sideman.vst3>
-//   --with-editor  also opens the plugin window, which must start the engine embedded in the bundle (needs a display;
-//                  the per-user storage folders are moved to a temporary folder for the run)
+// Usage: sideman-testhost [--with-editor] <plugin bundle>
+//   <plugin bundle>  Sideman.vst3, or on macOS an installed Sideman.component (AU plugins must be registered, i.e. in
+//                    ~/Library/Audio/Plug-Ins/Components or /Library/Audio/Plug-Ins/Components)
+//   --with-editor    also opens the plugin window, which must start the engine embedded in the bundle (needs a display;
+//                    the per-user storage folders are moved to a temporary folder for the run)
 // Exit status: 0 when every check passes, 1 when a check fails, 2 when the plugin cannot be loaded.
 
 #include "common/EngineLauncher.h"
@@ -258,7 +260,7 @@ int runChecks(const juce::ArgumentList& arguments)
     const bool withEditor = arguments.containsOption("--with-editor");
     if (arguments.size() != (withEditor ? 2 : 1) || arguments[arguments.size() - 1].isOption())
     {
-        std::cerr << "Usage: sideman-testhost [--with-editor] <path to Sideman.vst3>\n";
+        std::cerr << "Usage: sideman-testhost [--with-editor] <plugin bundle>\n";
         return 2;
     }
     // Set before the plugin loads, so that the plugin and the engine it starts use only temporary storage.
@@ -271,6 +273,9 @@ int runChecks(const juce::ArgumentList& arguments)
 
     juce::AudioPluginFormatManager formats;
     formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
+#if defined(__APPLE__)
+    formats.addFormat(std::make_unique<juce::AudioUnitPluginFormat>());
+#endif
 
     juce::OwnedArray<juce::PluginDescription> found;
     for (auto* format : formats.getFormats())

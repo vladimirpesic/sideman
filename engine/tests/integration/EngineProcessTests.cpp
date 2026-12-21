@@ -257,3 +257,40 @@ TEST_CASE("Unknown command-line arguments are a usage error", "[engine]")
         CHECK(engine.getExitCode() == 2);
     }
 }
+
+TEST_CASE("Waiting for an engine that cannot start can be abandoned", "[engine]")
+{
+    sideman::test::ScopedTestStorage storage;
+    // The engine refuses a relative models folder and exits, so it never becomes healthy.
+    storage.setVariable("SIDEMAN_MODELS_DIR", "relative/models");
+    int polls = 0;
+    const auto connection = makeLauncher(storage.locations()).connect([&] { return ++polls > 5; });
+    REQUIRE_FALSE(connection.ok());
+    CHECK(connection.error().code == "cancelled");
+    CHECK_FALSE(storage.locations().discoveryFile(sideman::product::engineProtocol).existsAsFile());
+}
+
+TEST_CASE("discover() rejects a discovery file that does not describe the running engine", "[engine]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto launcher = makeLauncher(storage.locations());
+    const auto connection = launcher.connect(neverStop);
+    REQUIRE(connection.ok());
+    const auto file = storage.locations().discoveryFile(sideman::product::engineProtocol);
+    auto altered = connection.value().discovery;
+
+    SECTION("another protocol")
+    {
+        altered.protocol = sideman::product::engineProtocol + 1;
+    }
+    SECTION("another process")
+    {
+        altered.pid = connection.value().discovery.pid + 1;
+    }
+    REQUIRE(sideman::writeDiscoveryFile(file, altered).ok());
+    const auto found = launcher.discover();
+    REQUIRE(sideman::writeDiscoveryFile(file, connection.value().discovery).ok()); // let the guard stop the engine
+    REQUIRE_FALSE(found.ok());
+    CHECK(found.error().code == "protocol_mismatch");
+}

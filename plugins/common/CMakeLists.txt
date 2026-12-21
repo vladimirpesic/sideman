@@ -19,7 +19,10 @@ target_include_directories(sideman-common SYSTEM PUBLIC "${SIDEMAN_JUCE_MODULES_
 target_include_directories(sideman-common SYSTEM PRIVATE
     "${SIDEMAN_ACESTEP_DIR}/vendor/cpp-httplib"
     "${SIDEMAN_ACESTEP_DIR}/vendor/yyjson")
-target_compile_definitions(sideman-common PUBLIC $<TARGET_PROPERTY:juce_core,INTERFACE_COMPILE_DEFINITIONS>)
+target_compile_definitions(sideman-common PUBLIC
+    $<TARGET_PROPERTY:juce_core,INTERFACE_COMPILE_DEFINITIONS>
+    # <windows.h> must not define min/max macros (they break std::numeric_limits<T>::max() and std::min).
+    $<$<PLATFORM_ID:Windows>:NOMINMAX>)
 target_link_libraries(sideman-common
     PRIVATE
         httplib

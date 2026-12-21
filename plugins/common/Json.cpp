@@ -187,8 +187,9 @@ std::string Writer::toString() const
     if (text == nullptr)
         throw std::bad_alloc(); // the document holds only finite numbers, so allocation is the only possible failure
     std::string result(text, length);
-    std::free(
-        text); // NOLINT(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): yyjson allocates with malloc
+    // yyjson allocates the text with malloc.
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
+    std::free(text);
     return result;
 }
 } // namespace sideman::json

@@ -448,3 +448,38 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     detected and downloaded again.
 - **Consequences:** Updating the models means a new pin and a new ADR. CI fetches `ace-core` with this tool (P0.8);
   the engine's downloader (P2.3) reads the same manifest.
+
+## ADR-032: Continuous integration
+
+- **Date:** 2026-12-21 · **Status:** accepted · **Task:** P0.8
+- **Context:** Plan §10.6 and §11 define the CI gates and jobs; ADR-023 replaces pull requests with direct pushes to
+  `main`.
+- **Decision:** `.github/workflows/ci.yml` runs on every push to `main`, on pull requests and on demand:
+
+  | Job | Runner | Content |
+  | --- | --- | --- |
+  | `lint` | `ubuntu-26.04` | placeholder scan, Sideman-only UI terms, pins, manifest, shellcheck, markdownlint, clang-format 21, clang-tidy 21 |
+  | `linux` | `ubuntu-24.04` | `ci-linux` build (glibc 2.39 baseline); T1, T2, T5; pluginval (T4); fetch and verify `ace-core` (P0.7); artifact |
+  | `linux-newest` | `ubuntu-26.04` | the `linux` artifact on the newest Ubuntu: T5 (with the editor under Xvfb), pluginval |
+  | `sanitizers` | `ubuntu-26.04` | `asan` and `tsan`: T1, T2, T5 |
+  | `coverage` | `ubuntu-26.04` | `coverage`: T1, T2, T5, then `tools/ci/coverage_gate.py` (≥ 80 % lines per area, plan §10.5) |
+  | `windows` | `windows-2025` | `ci-windows` (Visual Studio 2026); T1, T5; pluginval; artifact |
+  | `macos` | `macos-26` | engine slices (arm64 Metal, x86_64 CPU), `lipo`, universal plugins and test host with the prebuilt engine, ad-hoc signing and verification, auval, T1, T5 (VST3 and AU), pluginval (VST3 and AU); artifact |
+  | `macos-intel` | `macos-15-intel` | native x86_64 engine with T1; auval and pluginval on the x86_64 slice of the universal artifact |
+
+  - The LunarG Vulkan SDK 1.4.370.0 is pinned with LunarG's published SHA-256 (Linux: only `glslc` is extracted, because
+    Ubuntu 24.04's is too old, plan §9.4; Windows: silent install) and cached.
+  - On macOS the AU component is installed in `/Library/Audio/Plug-Ins/Components`: the test host and
+    `run_pluginval.py` point `HOME` at a temporary folder to isolate Sideman's storage, which would hide a component in
+    the user's Library (`SIDEMAN_TEST_AU_COMPONENT` names the installed bundle for the host-load tests).
+  - Actions by major version: `checkout@v7`, `cache@v6`, `upload-artifact@v7`, `download-artifact@v8`; markdownlint-cli2
+    0.25.0; pluginval v1.0.4.
+  - New gate scripts: `tools/ci/check_no_placeholders.py` and `tools/ci/check_ui_terms.py` (plan §10.6; the UI term list
+    is kept in the script) and `tools/ci/coverage_gate.py`. Coverage on 2026-12-21: `engine/src` 86.7 %, `plugins/common`
+    87.9 %. Raising it found a real defect: the engine's log route for ggml messages outlived the log at process exit;
+    it is now a scoped object.
+  - Not yet in CI, because their content does not exist yet: T7 visual regression (P6.5), score and MIDI checks (P8.5),
+    `nightly.yml`, `weekly.yml`, `release.yml` and `transcribe-reference.yml` (with the tasks that need them), and the
+    CLAP steps (P0.9).
+- **Consequences:** Branch protection keeps `main` linear and refuses force pushes, without requiring pull requests or
+  status checks (which would block direct pushes); a red `main` is fixed before new work (plan §0.2 rule 8).

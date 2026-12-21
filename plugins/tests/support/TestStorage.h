@@ -75,6 +75,13 @@ public:
 
     [[nodiscard]] const StorageLocations& locations() const noexcept { return storage; }
 
+    // Sets an environment variable for the rest of the scope (also seen by child processes); restored afterwards.
+    void setVariable(const std::string& name, const std::string& value)
+    {
+        remember(name);
+        apply(name, value);
+    }
+
 private:
     void set(const std::string& name, const juce::File& value)
     {

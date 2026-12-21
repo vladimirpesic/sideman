@@ -45,4 +45,14 @@ if(SIDEMAN_BUILD_PLUGINS)
         add_test(NAME plugin.hostload.vst3.editor COMMAND sideman-testhost --with-editor "${bundle}")
     endif()
     set_tests_properties(plugin.hostload.vst3 plugin.hostload.vst3.editor PROPERTIES LABELS hostload)
+
+    # AU (macOS): the host finds AU plugins through the system's component registry, so these tests use the installed
+    # bundle (development presets install it after every build; CI installs it before testing).
+    if(APPLE)
+        set(SIDEMAN_TEST_AU_COMPONENT "$ENV{HOME}/Library/Audio/Plug-Ins/Components/${SIDEMAN_PRODUCT_NAME}.component"
+            CACHE FILEPATH "Installed AU bundle that the host-load tests load")
+        add_test(NAME plugin.hostload.au COMMAND sideman-testhost "${SIDEMAN_TEST_AU_COMPONENT}")
+        add_test(NAME plugin.hostload.au.editor COMMAND sideman-testhost --with-editor "${SIDEMAN_TEST_AU_COMPONENT}")
+        set_tests_properties(plugin.hostload.au plugin.hostload.au.editor PROPERTIES LABELS hostload)
+    endif()
 endif()

@@ -69,10 +69,10 @@ HttpServer::HttpServer(std::string sessionToken, Routes routes)
     , server(std::make_unique<httplib::Server>())
     , lastActivityTicks(std::chrono::steady_clock::now().time_since_epoch().count())
 {
-    // httplib takes ownership of the queue it receives.
-    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
     server->new_task_queue = []
     {
+        // httplib takes ownership of the queue it receives.
+        // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
         return new httplib::ThreadPool(workerThreads);
     };
     server->set_payload_max_length(maxRequestBytes);

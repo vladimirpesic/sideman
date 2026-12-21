@@ -28,7 +28,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Model manifest and fetch tool (P0.7): `engine/models/manifest.json` (seven model sets pinned to one repository
   commit, with sizes and SHA-256), `tools/models/make_manifest.py` and `tools/models/fetch_models.py` (resumable,
   verified downloads into the per-user models folder).
+- Continuous integration (P0.8): Linux, Windows and macOS builds with unit, integration and host-load tests, sanitizers,
+  coverage, pluginval and auval, and the lint gates (`tools/ci/check_no_placeholders.py`, `check_ui_terms.py`,
+  `coverage_gate.py`); the test host also loads AU plugins on macOS.
 
 ### Changed
 
 - Development plan revision 6: the CLAP format alongside VST3 and AU (F-18, task P0.9, ADR-029).
+- The engine's log route for compute-library messages ends with the log, so messages written at process exit no longer
+  reach a destroyed log.

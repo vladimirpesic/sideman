@@ -62,14 +62,24 @@ void forwardComputeLibraryLog(ggml_log_level level, const char* text, void* /*us
 }
 } // namespace
 
-void routeComputeLibraryLogTo(Log& log)
+ComputeLibraryLogRoute::ComputeLibraryLogRoute(Log& log)
 {
     auto& state = computeLibraryLog();
     {
         const std::scoped_lock lock(state.mutex);
         state.log = &log;
+        state.pending.clear();
     }
     ggml_log_set(forwardComputeLibraryLog, nullptr);
+}
+
+ComputeLibraryLogRoute::~ComputeLibraryLogRoute()
+{
+    ggml_log_set(nullptr, nullptr); // ggml's default: standard error
+    auto& state = computeLibraryLog();
+    const std::scoped_lock lock(state.mutex);
+    state.log = nullptr;
+    state.pending.clear();
 }
 
 std::vector<std::string> loadComputeBackends(const juce::File& directory)

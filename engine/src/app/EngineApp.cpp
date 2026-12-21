@@ -136,7 +136,7 @@ int runEngine(const EngineOptions& options)
     }
     log.info(std::string("Engine ") + product::version + " starting (protocol "
              + std::to_string(product::engineProtocol) + ", pid " + std::to_string(pid) + ")");
-    routeComputeLibraryLogTo(log);
+    const ComputeLibraryLogRoute computeLibraryLog(log); // ends before `log`, also for messages logged at exit
     if (!signalsHandled)
         log.warning("Stop signals could not be handled; the engine stops on request or when idle");
 

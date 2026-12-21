@@ -7,7 +7,12 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
     SOURCES
         unit/EngineUnitTests.cpp
     LIBRARIES
-        sideman-engine-core)
+        sideman-engine-core
+        ggml
+        ggml-base)
+# The unit tests call ggml directly; ggml headers must see the definition acestep.cpp builds ggml with (ADR-024).
+target_include_directories(sideman-engine-unit-tests SYSTEM PRIVATE "${GGML_SOURCE_DIR}/include")
+target_compile_definitions(sideman-engine-unit-tests PRIVATE GGML_MAX_NAME=128)
 
 sideman_add_catch2_tests(sideman-engine-integration-tests
     LABEL integration

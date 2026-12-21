@@ -1,6 +1,6 @@
 # Puts the engine into each plugin bundle (plan §8.3, §9.5):
 #   <bundle>/Contents/Resources/engine/<platform>/sideman-engine[.exe] + ggml libraries and backend modules
-# and, for development presets, installs the VST3 bundle to the per-user VST3 folder afterwards. JUCE's own
+# and, for development presets, installs the bundles to the per-user plugin folders afterwards (VST3; AU on macOS). JUCE's own
 # COPY_PLUGIN_AFTER_BUILD copies before the engine is embedded, so this module performs that copy itself (ADR-026).
 
 option(SIDEMAN_COPY_PLUGIN_AFTER_BUILD "Install the built VST3 bundle to the per-user VST3 folder (development)" OFF)
@@ -74,9 +74,13 @@ function(sideman_embed_engine plugin)
         endif()
 
         set(install_bundle "")
-        if(SIDEMAN_COPY_PLUGIN_AFTER_BUILD AND format STREQUAL "VST3")
-            sideman_user_vst3_folder(vst3_folder)
-            set(installed "${vst3_folder}/${SIDEMAN_PRODUCT_NAME}.vst3")
+        if(SIDEMAN_COPY_PLUGIN_AFTER_BUILD)
+            sideman_user_plugin_folder(${format} plugin_folder)
+            if(format STREQUAL "AU")
+                set(installed "${plugin_folder}/${SIDEMAN_PRODUCT_NAME}.component")
+            else()
+                set(installed "${plugin_folder}/${SIDEMAN_PRODUCT_NAME}.vst3")
+            endif()
             set(install_bundle
                 COMMAND "${CMAKE_COMMAND}" -E rm -rf "${installed}"
                 COMMAND "${CMAKE_COMMAND}" -E copy_directory "${contents}/.." "${installed}")
@@ -95,9 +99,11 @@ function(sideman_embed_engine plugin)
     endforeach()
 endfunction()
 
-# The per-user VST3 folder of the build machine.
-function(sideman_user_vst3_folder out_var)
-    if(WIN32)
+# The per-user plugin folder of the build machine for `format` (VST3 or AU).
+function(sideman_user_plugin_folder format out_var)
+    if(format STREQUAL "AU")
+        set(folder "$ENV{HOME}/Library/Audio/Plug-Ins/Components")
+    elseif(WIN32)
         file(TO_CMAKE_PATH "$ENV{LOCALAPPDATA}/Programs/Common/VST3" folder)
     elseif(APPLE)
         set(folder "$ENV{HOME}/Library/Audio/Plug-Ins/VST3")

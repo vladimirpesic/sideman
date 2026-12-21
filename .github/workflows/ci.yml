@@ -1,0 +1,362 @@
+# Continuous integration (plan §10.6, §11): builds on Linux, Windows and macOS, the test tiers T1 (unit), T2
+# (integration, Linux), T4 (pluginval, auval) and T5 (host-load), sanitizers, coverage and the lint gates, on every
+# push to main (ADR-023) and on pull requests.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PLUGINVAL_VERSION: v1.0.4
+  VULKAN_SDK_VERSION: 1.4.370.0
+  VULKAN_SDK_LINUX_SHA256: bb620dd5874ca198e07aebaff9a5824af6dc15074927dc93c43dc525bf42fdc4
+  VULKAN_SDK_WINDOWS_SHA256: 05b984f7279c82b5e4cee9db326ade1f759230fa07a37f5f1f486f158f3a4102
+  MARKDOWNLINT_CLI2_VERSION: 0.25.0
+  JUCE_LINUX_PACKAGES: >-
+    libasound2-dev libcurl4-openssl-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev
+    libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev
+  CLANG_PACKAGES: clang clang-format clang-tidy lld llvm libclang-rt-21-dev ccache
+
+jobs:
+  lint:
+    name: Lint and gates
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config python3 shellcheck $CLANG_PACKAGES $JUCE_LINUX_PACKAGES
+      - name: Production code only (placeholder scan)
+        run: python3 tools/ci/check_no_placeholders.py
+      - name: Sideman-only UI language
+        run: python3 tools/ci/check_ui_terms.py
+      - name: Submodule pins
+        run: python3 tools/ci/verify_pins.py
+      - name: Model manifest
+        run: python3 tools/models/fetch_models.py --validate
+      - name: Shell scripts
+        run: shellcheck tools/dev/check_prereqs.sh
+      - name: Markdown
+        run: npx --yes "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}" $(git ls-files '*.md')
+      - name: clang-format
+        run: |
+          git ls-files '*.cpp' '*.h' | grep -E '^(engine|notation|plugins)/' \
+            | xargs /usr/lib/llvm-21/bin/clang-format --dry-run --Werror
+      - name: Configure (compile commands for clang-tidy)
+        run: cmake --preset asan
+      - name: clang-tidy
+        run: |
+          git ls-files '*.cpp' | grep -E '^(engine|notation|plugins)/' \
+            | xargs -P "$(nproc)" -n 1 /usr/lib/llvm-21/bin/clang-tidy -p build/asan --quiet
+
+  linux:
+    name: Linux (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config python3 libvulkan-dev spirv-headers \
+            xvfb xauth $JUCE_LINUX_PACKAGES
+      - name: Cache the Vulkan SDK shader compiler
+        id: glslc-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/vulkan-sdk
+          key: vulkan-sdk-glslc-${{ env.VULKAN_SDK_VERSION }}-linux
+      - name: Install the Vulkan SDK shader compiler (Ubuntu 24.04's glslc is too old, plan §9.4)
+        if: steps.glslc-cache.outputs.cache-hit != 'true'
+        run: |
+          archive="vulkansdk-linux-x86_64-${VULKAN_SDK_VERSION}.tar.xz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://sdk.lunarg.com/sdk/download/${VULKAN_SDK_VERSION}/linux/$archive"
+          echo "${VULKAN_SDK_LINUX_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir -p ~/vulkan-sdk
+          tar -xJf "$RUNNER_TEMP/$archive" -C ~/vulkan-sdk --wildcards '*/x86_64/bin/glslc'
+      - name: Configure
+        run: cmake --preset ci-linux -DVulkan_GLSLC_EXECUTABLE="$(find ~/vulkan-sdk -name glslc -type f)"
+      - name: Build
+        run: cmake --build --preset ci-linux
+      - name: Unit, integration and host-load tests (T1, T2, T5)
+        run: ctest --preset ci-linux -L "unit|integration|hostload"
+      - name: Install pluginval
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/pluginval.zip" \
+            "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Linux.zip"
+          unzip -o "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
+          chmod +x "$RUNNER_TEMP/pluginval/pluginval"
+      - name: pluginval, strictness 10 (T4)
+        run: |
+          python3 tools/ci/run_pluginval.py --pluginval "$RUNNER_TEMP/pluginval/pluginval" \
+            build/ci-linux/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3
+      - name: Cache the core model set
+        uses: actions/cache@v6
+        with:
+          path: ~/sideman-models
+          key: models-ace-core-${{ hashFiles('engine/models/manifest.json') }}
+      - name: Fetch and verify the core model set (P0.7)
+        run: python3 tools/models/fetch_models.py --set ace-core --dir ~/sideman-models
+      - name: Collect the plugin and test host
+        run: |
+          mkdir -p artifact
+          cp -R build/ci-linux/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3 artifact/
+          cp build/ci-linux/plugins/tests/sideman-testhost_artefacts/Release/sideman-testhost artifact/
+          tar -czf sideman-linux-x86_64.tar.gz -C artifact .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sideman-linux-x86_64
+          path: sideman-linux-x86_64.tar.gz
+          retention-days: 7
+
+  linux-newest:
+    name: Linux artifact on ubuntu-26.04
+    needs: linux
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: sideman-linux-x86_64
+      - name: Install runtime packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 xvfb xauth libasound2t64 libfreetype6 libfontconfig1 libx11-6 libxext6 \
+            libxinerama1 libxrandr2 libxcursor1 libxrender1 libxcomposite1 libxi6 libvulkan1 mesa-vulkan-drivers
+          mkdir -p artifact && tar -xzf sideman-linux-x86_64.tar.gz -C artifact
+      - name: Host-load tests (T5)
+        run: |
+          artifact/sideman-testhost artifact/Sideman.vst3
+          xvfb-run -a artifact/sideman-testhost --with-editor artifact/Sideman.vst3
+      - name: pluginval, strictness 10 (T4)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/pluginval.zip" \
+            "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Linux.zip"
+          unzip -o "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
+          chmod +x "$RUNNER_TEMP/pluginval/pluginval"
+          python3 tools/ci/run_pluginval.py --pluginval "$RUNNER_TEMP/pluginval/pluginval" artifact/Sideman.vst3
+
+  sanitizers:
+    name: Linux ${{ matrix.preset }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [asan, tsan]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config python3 xvfb xauth $CLANG_PACKAGES $JUCE_LINUX_PACKAGES
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Unit, integration and host-load tests
+        run: ctest --preset ${{ matrix.preset }} -L "unit|integration|hostload"
+
+  coverage:
+    name: Linux coverage
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config python3 xvfb xauth $CLANG_PACKAGES $JUCE_LINUX_PACKAGES
+      - name: Configure
+        run: cmake --preset coverage
+      - name: Build
+        run: cmake --build --preset coverage
+      - name: Tests
+        run: ctest --preset coverage -L "unit|integration|hostload"
+      - name: Line coverage of at least 80 % (plan §10.5)
+        run: python3 tools/ci/coverage_gate.py
+
+  windows:
+    name: Windows (windows-2025)
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Cache the Vulkan SDK
+        id: vulkan-cache
+        uses: actions/cache@v6
+        with:
+          path: C:\VulkanSDK\${{ env.VULKAN_SDK_VERSION }}
+          key: vulkan-sdk-${{ env.VULKAN_SDK_VERSION }}-windows
+      - name: Install the Vulkan SDK
+        if: steps.vulkan-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $installer = "$env:RUNNER_TEMP\vulkansdk-windows-X64-$env:VULKAN_SDK_VERSION.exe"
+          Invoke-WebRequest -Uri "https://sdk.lunarg.com/sdk/download/$env:VULKAN_SDK_VERSION/windows/vulkansdk-windows-X64-$env:VULKAN_SDK_VERSION.exe" -OutFile $installer
+          $hash = (Get-FileHash -Algorithm SHA256 $installer).Hash.ToLower()
+          if ($hash -ne $env:VULKAN_SDK_WINDOWS_SHA256) { throw "Vulkan SDK installer SHA-256 mismatch: $hash" }
+          & $installer --root "C:\VulkanSDK\$env:VULKAN_SDK_VERSION" --accept-licenses --default-answer --confirm-command install
+          if ($LASTEXITCODE -ne 0) { throw "Vulkan SDK installation failed ($LASTEXITCODE)" }
+      - name: Use the Vulkan SDK
+        shell: pwsh
+        run: |
+          "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN_SDK_VERSION" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "C:\VulkanSDK\$env:VULKAN_SDK_VERSION\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Configure
+        run: cmake --preset ci-windows
+      - name: Build
+        run: cmake --build --preset ci-windows
+      - name: Unit and host-load tests (T1, T5)
+        run: ctest --preset ci-windows -L "unit|hostload"
+      - name: pluginval, strictness 10 (T4)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/download/$env:PLUGINVAL_VERSION/pluginval_Windows.zip" -OutFile "$env:RUNNER_TEMP\pluginval.zip"
+          Expand-Archive -Force "$env:RUNNER_TEMP\pluginval.zip" "$env:RUNNER_TEMP\pluginval"
+          python tools/ci/run_pluginval.py --pluginval "$env:RUNNER_TEMP\pluginval\pluginval.exe" `
+            build/ci-windows/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sideman-windows-x64
+          path: build/ci-windows/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3
+          retention-days: 7
+
+  macos:
+    name: macOS universal (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 150
+    env:
+      COMPONENT: /Library/Audio/Plug-Ins/Components/Sideman.component
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Install tools
+        run: brew install ninja
+      - name: Engine, arm64 slice (Metal)
+        run: |
+          cmake --preset ci-macos-engine-arm64
+          cmake --build --preset ci-macos-engine-arm64
+      - name: Unit tests, arm64 (T1)
+        run: ctest --preset ci-macos-engine-arm64 -L unit
+      - name: Engine, x86_64 slice (CPU, x86-64-v2)
+        run: |
+          cmake --preset ci-macos-engine-x86_64 -DSIDEMAN_BUILD_TESTS=OFF
+          cmake --build --preset ci-macos-engine-x86_64
+      - name: Universal engine (lipo)
+        run: |
+          mkdir -p engine-universal
+          lipo -create -output engine-universal/sideman-engine \
+            build/ci-macos-engine-arm64/sideman-engine build/ci-macos-engine-x86_64/sideman-engine
+          lipo -info engine-universal/sideman-engine
+          echo "SIDEMAN_ENGINE_PREBUILT_DIR=$PWD/engine-universal" >> "$GITHUB_ENV"
+      - name: Universal plugins and test host
+        run: |
+          cmake --preset ci-macos-universal -DSIDEMAN_TEST_AU_COMPONENT="$COMPONENT"
+          cmake --build --preset ci-macos-universal
+      - name: Ad-hoc signing and verification
+        run: |
+          for bundle in build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3 \
+                        build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/AU/Sideman.component; do
+            codesign --force --deep --sign - "$bundle"
+            codesign --verify --deep --strict "$bundle"
+            find "$bundle" -type f -perm -u+x -exec lipo -info {} \;
+          done
+      - name: Install the AU component
+        run: |
+          sudo cp -R build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/AU/Sideman.component "$COMPONENT"
+          killall -9 AudioComponentRegistrar || true
+      - name: auval (T4)
+        run: auval -v aufx Sdmn B1st
+      - name: Unit and host-load tests, VST3 and AU (T1, T5)
+        run: ctest --preset ci-macos-universal -L "unit|hostload"
+      - name: pluginval, strictness 10, VST3 and AU (T4)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/pluginval.zip" \
+            "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
+          unzip -o "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
+          pluginval="$RUNNER_TEMP/pluginval/pluginval.app/Contents/MacOS/pluginval"
+          python3 tools/ci/run_pluginval.py --pluginval "$pluginval" \
+            build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3
+          python3 tools/ci/run_pluginval.py --pluginval "$pluginval" "$COMPONENT"
+      - name: Collect the signed plugins
+        run: |
+          mkdir -p artifact
+          cp -R build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3 artifact/
+          cp -R build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/AU/Sideman.component artifact/
+          ditto -c -k --keepParent artifact sideman-macos-universal.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sideman-macos-universal
+          path: sideman-macos-universal.zip
+          retention-days: 7
+
+  macos-intel:
+    name: macOS x86_64 slice (macos-15-intel)
+    needs: macos
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    env:
+      COMPONENT: /Library/Audio/Plug-Ins/Components/Sideman.component
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Install tools
+        run: brew install ninja
+      - name: Engine, x86_64 (native) with unit tests (T1)
+        run: |
+          cmake --preset ci-macos-engine-x86_64
+          cmake --build --preset ci-macos-engine-x86_64
+          ctest --preset ci-macos-engine-x86_64 -L unit
+      - uses: actions/download-artifact@v8
+        with:
+          name: sideman-macos-universal
+      - name: Install the universal plugins
+        run: |
+          ditto -x -k sideman-macos-universal.zip .
+          sudo cp -R artifact/Sideman.component "$COMPONENT"
+          killall -9 AudioComponentRegistrar || true
+      - name: auval on the x86_64 slice (T4)
+        run: auval -v aufx Sdmn B1st
+      - name: pluginval on the x86_64 slice, VST3 and AU (T4)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/pluginval.zip" \
+            "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
+          unzip -o "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
+          pluginval="$RUNNER_TEMP/pluginval/pluginval.app/Contents/MacOS/pluginval"
+          python3 tools/ci/run_pluginval.py --pluginval "$pluginval" artifact/Sideman.vst3
+          python3 tools/ci/run_pluginval.py --pluginval "$pluginval" "$COMPONENT"

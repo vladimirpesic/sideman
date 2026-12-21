@@ -1,3 +1,4 @@
+#include "app/Backends.h"
 #include "app/InstanceLock.h"
 #include "app/Log.h"
 #include "app/SessionToken.h"
@@ -7,9 +8,15 @@
 #include "TestStorage.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <ggml-backend.h>
 
 #include <set>
 #include <string>
+
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 using namespace sideman::engine;
 
@@ -103,3 +110,40 @@ TEST_CASE("Only one holder of the instance lock at a time", "[lock]")
     }
     CHECK(InstanceLock::acquire(file).ok());
 }
+
+TEST_CASE("Compute library messages reach the engine log only while routed", "[log]")
+{
+    const sideman::test::TemporaryFolder folder;
+    const auto logs = folder.path().getChildFile("logs");
+    Log log(logs);
+    REQUIRE(log.open().ok());
+    const auto missing = folder.path().getChildFile("no-such-backend.so").getFullPathName();
+    {
+        const ComputeLibraryLogRoute route(log);
+        CHECK(ggml_backend_load(missing.toRawUTF8()) == nullptr);
+    }
+    const auto logFile = logs.getChildFile("engine.log");
+    const auto routed = logFile.loadFileAsString();
+    CHECK(routed.contains("ERROR compute: "));
+    CHECK(routed.contains("no-such-backend.so"));
+
+    CHECK(ggml_backend_load(missing.toRawUTF8()) == nullptr); // ggml's default logger again
+    CHECK(logFile.loadFileAsString() == routed);
+}
+
+#if !defined(_WIN32)
+TEST_CASE("The instance lock reports an error for a folder it cannot write", "[lock]")
+{
+    if (::geteuid() == 0)
+        SKIP("folder permissions do not apply to the root user");
+    const sideman::test::TemporaryFolder folder;
+    const auto engineFolder = folder.path().getChildFile("engine");
+    REQUIRE(engineFolder.createDirectory().wasOk());
+    REQUIRE(::chmod(engineFolder.getFullPathName().toRawUTF8(), S_IRUSR | S_IXUSR) == 0);
+    const auto lock = InstanceLock::acquire(engineFolder.getChildFile("engine-p1.lock"));
+    const bool restored = ::chmod(engineFolder.getFullPathName().toRawUTF8(), S_IRWXU) == 0;
+    REQUIRE(restored);
+    REQUIRE_FALSE(lock.ok());
+    CHECK(lock.error().code == "io_error");
+}
+#endif
