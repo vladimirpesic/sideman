@@ -382,6 +382,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/clap-validator"
           unzip -o "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/clap-validator"
           tar -xzf "$RUNNER_TEMP"/clap-validator/clap-validator-*-macos-universal.tar.gz -C "$RUNNER_TEMP/clap-validator"
+          # The macOS archive keeps the binary in binaries/.
+          mv "$RUNNER_TEMP/clap-validator/binaries/clap-validator" "$RUNNER_TEMP/clap-validator/clap-validator"
           chmod +x "$RUNNER_TEMP/clap-validator/clap-validator"
       - name: clap-validator (T4)
         run: |
@@ -446,6 +448,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/clap-validator"
           unzip -o "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/clap-validator"
           tar -xzf "$RUNNER_TEMP"/clap-validator/clap-validator-*-macos-universal.tar.gz -C "$RUNNER_TEMP/clap-validator"
+          # The macOS archive keeps the binary in binaries/.
+          mv "$RUNNER_TEMP/clap-validator/binaries/clap-validator" "$RUNNER_TEMP/clap-validator/clap-validator"
           chmod +x "$RUNNER_TEMP/clap-validator/clap-validator"
       - name: clap-validator on the x86_64 slice (T4)
         run: |
