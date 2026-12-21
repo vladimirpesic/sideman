@@ -13,11 +13,17 @@ sideman_add_catch2_tests(sideman-common-tests
 
 # T5 host-load test (plan §10.2): sideman-testhost loads the built plugin bundle like a DAW and checks it.
 if(SIDEMAN_BUILD_PLUGINS)
-    juce_add_console_app(sideman-testhost PRODUCT_NAME "sideman-testhost")
+    # On macOS the host also loads the AU. PLUGINHOST_AU defines JUCE_PLUGINHOST_AU and links the frameworks the AU host
+    # code needs (AudioUnit, CoreAudioKit).
+    if(APPLE)
+        set(host_au TRUE)
+    else()
+        set(host_au FALSE)
+    endif()
+    juce_add_console_app(sideman-testhost PRODUCT_NAME "sideman-testhost" PLUGINHOST_AU ${host_au})
     target_sources(sideman-testhost PRIVATE testhost/Main.cpp)
     target_compile_definitions(sideman-testhost PRIVATE
         JUCE_PLUGINHOST_VST3=1
-        JUCE_PLUGINHOST_AU=$<BOOL:${APPLE}>
         JUCE_JACK=0
         JUCE_MODAL_LOOPS_PERMITTED=1
         JUCE_DISABLE_JUCE_VERSION_PRINTING=1)

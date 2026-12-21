@@ -13,6 +13,15 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
 # The unit tests call ggml directly; ggml headers must see the definition acestep.cpp builds ggml with (ADR-024).
 target_include_directories(sideman-engine-unit-tests SYSTEM PRIVATE "${GGML_SOURCE_DIR}/include")
 target_compile_definitions(sideman-engine-unit-tests PRIVATE GGML_MAX_NAME=128)
+# Windows finds a program's DLLs in its own folder, not through an rpath: when ggml is a shared library, its DLLs go
+# beside the test program.
+if(WIN32 AND GGML_BACKEND_DL)
+    add_custom_command(TARGET sideman-engine-unit-tests POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_RUNTIME_DLLS:sideman-engine-unit-tests>" "$<TARGET_FILE_DIR:sideman-engine-unit-tests>"
+        COMMAND_EXPAND_LISTS
+        VERBATIM)
+endif()
 
 sideman_add_catch2_tests(sideman-engine-integration-tests
     LABEL integration
