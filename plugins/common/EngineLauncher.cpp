@@ -10,8 +10,13 @@
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
+#include <string>
 #include <sys/wait.h>
 #include <unistd.h>
+#if defined(__APPLE__)
+#include <crt_externs.h>
+#include <spawn.h>
+#endif
 #endif
 
 namespace sideman
@@ -42,21 +47,118 @@ Result<void> startDetachedProcess(const juce::File& executable)
     return {};
 }
 #else
-// Closes every descriptor from `first` upwards. Async-signal-safe.
-void closeDescriptorsFrom(int first) noexcept
+// Waits for the intermediate child of startDetachedProcess, which exits as soon as the engine is started.
+Result<void> waitForIntermediateChild(pid_t child, const std::string& path)
 {
-#if defined(__linux__)
-    ::close_range(static_cast<unsigned int>(first), ~0U, 0);
-#else
-    const long limit = ::sysconf(_SC_OPEN_MAX);
-    for (int descriptor = first; descriptor < (limit > 0 ? limit : 1024); ++descriptor)
-        ::close(descriptor);
-#endif
+    int status = 0;
+    while (::waitpid(child, &status, 0) < 0)
+    {
+        if (errno != EINTR)
+            return makeError("engine_launch_failed", "waitpid failed");
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+        return makeError("engine_launch_failed", "Could not start a background process for " + path);
+    return {};
 }
 
-// Starts `executable` in a new session through a double fork, so the engine is adopted by init/launchd at once
-// (no zombie in the host) and keeps running when the host exits. Between fork and exec the children only make
-// async-signal-safe calls; everything they need is prepared beforehand.
+#if defined(__APPLE__)
+// posix_spawn settings for the engine: standard input, output and error read and write /dev/null, and the kernel closes
+// every other descriptor (POSIX_SPAWN_CLOEXEC_DEFAULT). Closing descriptors one by one is not an option on macOS: JUCE
+// raises the descriptor limit to unlimited, so there is no useful upper bound to count to.
+class EngineSpawnSettings
+{
+public:
+    explicit EngineSpawnSettings(int nullDevice) noexcept
+        : actionsReady(::posix_spawn_file_actions_init(&fileActions) == 0)
+        , attributesReady(::posix_spawnattr_init(&spawnAttributes) == 0)
+        , configured(actionsReady && attributesReady && configure(nullDevice))
+    {
+    }
+
+    ~EngineSpawnSettings()
+    {
+        if (actionsReady)
+            ::posix_spawn_file_actions_destroy(&fileActions);
+        if (attributesReady)
+            ::posix_spawnattr_destroy(&spawnAttributes);
+    }
+
+    EngineSpawnSettings(const EngineSpawnSettings&) = delete;
+    EngineSpawnSettings& operator=(const EngineSpawnSettings&) = delete;
+    EngineSpawnSettings(EngineSpawnSettings&&) = delete;
+    EngineSpawnSettings& operator=(EngineSpawnSettings&&) = delete;
+
+    [[nodiscard]] bool ok() const noexcept { return configured; }
+
+    [[nodiscard]] const posix_spawn_file_actions_t* actions() const noexcept { return &fileActions; }
+
+    [[nodiscard]] const posix_spawnattr_t* attributes() const noexcept { return &spawnAttributes; }
+
+private:
+    bool configure(int nullDevice) noexcept
+    {
+        return ::posix_spawn_file_actions_adddup2(&fileActions, nullDevice, STDIN_FILENO) == 0
+               && ::posix_spawn_file_actions_adddup2(&fileActions, nullDevice, STDOUT_FILENO) == 0
+               && ::posix_spawn_file_actions_adddup2(&fileActions, nullDevice, STDERR_FILENO) == 0
+               && ::posix_spawnattr_setflags(&spawnAttributes, static_cast<short>(POSIX_SPAWN_CLOEXEC_DEFAULT)) == 0;
+    }
+
+    posix_spawn_file_actions_t fileActions{};
+    posix_spawnattr_t spawnAttributes{};
+    bool actionsReady = false;
+    bool attributesReady = false;
+    bool configured = false;
+};
+
+// Starts `executable` detached from the host: an intermediate child starts a new session and spawns the engine, then
+// exits at once, so launchd adopts the engine (no zombie in the host) and it keeps running when the host exits. Between
+// fork and exit the intermediate child only calls setsid, chdir and posix_spawn, a system call wrapper that does not
+// allocate; everything it needs is prepared beforehand.
+Result<void> startDetachedProcess(const juce::File& executable)
+{
+    const std::string path = executable.getFullPathName().toStdString();
+    const std::string workingDirectory = executable.getParentDirectory().getFullPathName().toStdString();
+    std::string argument0 = path;
+    std::array<char*, 2> arguments{argument0.data(), nullptr};
+    // A plugin is a bundle, which has no access to `environ`; this is the process environment.
+    char* const* const environment = *::_NSGetEnviron();
+
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,hicpp-vararg): POSIX open
+    const int nullDevice = ::open("/dev/null", O_RDWR | O_CLOEXEC);
+    if (nullDevice < 0)
+        return makeError("engine_launch_failed", "Cannot open /dev/null");
+    const EngineSpawnSettings spawn(nullDevice);
+    if (!spawn.ok())
+    {
+        ::close(nullDevice);
+        return makeError("engine_launch_failed", "Cannot prepare the engine process for " + path);
+    }
+
+    const pid_t child = ::fork();
+    if (child < 0)
+    {
+        ::close(nullDevice);
+        return makeError("engine_launch_failed", "fork failed");
+    }
+
+    if (child == 0)
+    {
+        ::setsid();
+        if (::chdir(workingDirectory.c_str()) != 0)
+            ::_exit(126);
+        pid_t engine = 0;
+        const int spawned =
+            ::posix_spawn(&engine, path.c_str(), spawn.actions(), spawn.attributes(), arguments.data(), environment);
+        ::_exit(spawned == 0 ? 0 : 127);
+    }
+
+    ::close(nullDevice);
+    return waitForIntermediateChild(child, path);
+}
+#else
+// Starts `executable` in a new session through a double fork, so the engine is adopted by init at once (no zombie in
+// the host) and keeps running when the host exits. Between fork and exec the children only make async-signal-safe
+// calls; everything they need is prepared beforehand.
 Result<void> startDetachedProcess(const juce::File& executable)
 {
     const std::string path = executable.getFullPathName().toStdString();
@@ -86,7 +188,7 @@ Result<void> startDetachedProcess(const juce::File& executable)
         ::dup2(nullDevice, STDIN_FILENO);
         ::dup2(nullDevice, STDOUT_FILENO);
         ::dup2(nullDevice, STDERR_FILENO);
-        closeDescriptorsFrom(STDERR_FILENO + 1);
+        ::close_range(STDERR_FILENO + 1, ~0U, 0); // every other descriptor
         if (::chdir(workingDirectory.c_str()) != 0)
             ::_exit(126);
         ::execv(path.c_str(), arguments.data());
@@ -94,16 +196,9 @@ Result<void> startDetachedProcess(const juce::File& executable)
     }
 
     ::close(nullDevice);
-    int status = 0;
-    while (::waitpid(child, &status, 0) < 0)
-    {
-        if (errno != EINTR)
-            return makeError("engine_launch_failed", "waitpid failed");
-    }
-    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
-        return makeError("engine_launch_failed", "Could not start a background process for " + path);
-    return {};
+    return waitForIntermediateChild(child, path);
 }
+#endif
 #endif
 } // namespace
 

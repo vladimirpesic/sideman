@@ -324,9 +324,12 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   that nobody uses (§8.3 idle shutdown).
 - **Decision:**
   - `EngineLauncher` (in `sideman-common`) reads the discovery file and checks `/v1/health` with the token; otherwise it
-    starts `<bundle>/Contents/Resources/engine/<platform>/sideman-engine` fully detached (double fork with a new
-    session and no inherited descriptors on POSIX; `DETACHED_PROCESS` on Windows) and polls every 100 ms for up to
-    20 s. Platform folders: `x86_64-linux`, `x86_64-win`, `macos` (from `cmake/Product.cmake`).
+    starts `<bundle>/Contents/Resources/engine/<platform>/sideman-engine` fully detached (an intermediate child with a
+    new session; no inherited descriptors besides standard input, output and error on `/dev/null`;
+    `DETACHED_PROCESS` on Windows) and polls every 100 ms for up to 20 s. Linux uses a double fork and `close_range`;
+    macOS uses `posix_spawn` with `POSIX_SPAWN_CLOEXEC_DEFAULT` from the intermediate child, because JUCE raises the
+    descriptor limit to unlimited there, so closing descriptors up to the limit never ends (amended in P0.8, see
+    ADR-032). Platform folders: `x86_64-linux`, `x86_64-win`, `macos` (from `cmake/Product.cmake`).
   - `SidemanCore` connects on a background thread when the editor opens and checks health every 2 s only while the
     editor is open; an unwatched engine therefore reaches its idle shutdown, and the next watch finds or starts it
     again. *Restart engine* asks the engine to shut down, waits for its discovery file to disappear and connects again.
@@ -483,6 +486,9 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   - The macOS job found that ggml's Metal backend compiles its shader library when it registers, which took 22 s on
     the arm64 runner. The engine loaded its compute backends before it wrote its discovery file, so it missed the
     plugin's 20 s launch timeout (plan §8.3). It now loads them on a background thread (ADR-026).
+  - The same job found that the launcher never started the engine on macOS: the detached child closed descriptors one
+    by one up to `sysconf(_SC_OPEN_MAX)`, which is unbounded once JUCE has raised the limit to unlimited. macOS now
+    launches through `posix_spawn` and lets the kernel close the descriptors (ADR-027).
   - Actions by major version: `checkout@v7`, `cache@v6`, `upload-artifact@v7`, `download-artifact@v8`; markdownlint-cli2
     0.25.0; pluginval v1.0.4.
   - New gate scripts: `tools/ci/check_no_placeholders.py` and `tools/ci/check_ui_terms.py` (plan §10.6; the UI term list

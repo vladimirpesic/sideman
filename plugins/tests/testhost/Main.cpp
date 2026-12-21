@@ -195,17 +195,18 @@ void checkState(juce::AudioPluginFormatManager& formats, const juce::PluginDescr
     songMonitor->setValueNotifyingHost(1.0f);
 }
 
-// Prints what is known about an engine that did not report ready: the last discovery result and every file in the
-// app data folder, with the content of the engine's logs. The folder is temporary and gone when the test host exits.
+// Prints what is known about an engine that did not report ready: the last discovery result and every folder and file
+// in the app data folder, with the content of the engine's logs. The folder is temporary and gone when the test host
+// exits.
 void reportEngineStartFailure(const sideman::Error& lastResult, const sideman::StorageLocations& storage)
 {
     std::cout << "  last discovery result: " << lastResult.code << ": " << lastResult.message << '\n';
-    const auto files = storage.appData.findChildFiles(juce::File::findFiles, true);
-    if (files.isEmpty())
-        std::cout << "  no files in " << storage.appData.getFullPathName() << '\n';
-    for (const auto& file : files)
+    const auto entries = storage.appData.findChildFiles(juce::File::findFilesAndDirectories, true);
+    if (entries.isEmpty())
+        std::cout << "  " << storage.appData.getFullPathName() << " is empty or missing\n";
+    for (const auto& file : entries)
     {
-        std::cout << "  " << file.getRelativePathFrom(storage.appData) << '\n';
+        std::cout << "  " << file.getRelativePathFrom(storage.appData) << (file.isDirectory() ? "/" : "") << '\n';
         if (file.getParentDirectory() == storage.logsDirectory())
         {
             juce::StringArray lines;
