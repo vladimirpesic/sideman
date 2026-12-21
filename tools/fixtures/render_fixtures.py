@@ -197,7 +197,8 @@ def main(argv: list[str]) -> int:
                          "mix_peak_dbfs": MIX_PEAK_DBFS},
             "songs": results,
         }
-        (args.songs / "render_info.json").write_text(json.dumps(info, indent=1) + "\n", encoding="utf-8")
+        info_text = json.dumps(info, indent=1) + "\n"
+        (args.songs / "render_info.json").write_text(info_text, encoding="utf-8", newline="\n")
     print(f"render_fixtures: rendered {len(results)} song(s)")
     return 0
 

@@ -167,7 +167,7 @@ def main(argv: list[str]) -> int:
         print(f"make_manifest: {error}", file=sys.stderr)
         return 1
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
+    args.out.write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8", newline="\n")
     total = sum(f["size"] for s in manifest["sets"] for f in s["files"])
     print(f"make_manifest: {len(manifest['sets'])} sets, {total / 1e9:.2f} GB, commit {commit} -> {args.out}")
     return 0

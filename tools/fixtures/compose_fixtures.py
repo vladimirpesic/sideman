@@ -848,7 +848,7 @@ def write_corpus(out: pathlib.Path) -> None:
         folder = out / spec.id
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "song.mid").write_bytes(midi)
-        (folder / "truth.json").write_text(truth_text(truth), encoding="utf-8")
+        (folder / "truth.json").write_text(truth_text(truth), encoding="utf-8", newline="\n")
 
 
 def check_corpus(committed: pathlib.Path) -> int:
