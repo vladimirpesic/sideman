@@ -6,6 +6,8 @@ namespace sideman::product
 inline constexpr const char* name = "@SIDEMAN_PRODUCT_NAME@";
 inline constexpr const char* company = "@SIDEMAN_COMPANY_NAME@";
 inline constexpr const char* bundleId = "@SIDEMAN_BUNDLE_ID@";
+inline constexpr const char* manufacturerCode = "@SIDEMAN_MANUFACTURER_CODE@";
+inline constexpr const char* pluginCode = "@SIDEMAN_PLUGIN_CODE@";
 inline constexpr const char* copyright = "@SIDEMAN_COPYRIGHT@";
 inline constexpr const char* version = "@SIDEMAN_VERSION_STRING@";
 inline constexpr const char* versionNumeric = "@SIDEMAN_VERSION@";

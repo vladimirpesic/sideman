@@ -472,6 +472,12 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   - On macOS the AU component is installed in `/Library/Audio/Plug-Ins/Components`: the test host and
     `run_pluginval.py` point `HOME` at a temporary folder to isolate Sideman's storage, which would hide a component in
     the user's Library (`SIDEMAN_TEST_AU_COMPONENT` names the installed bundle for the host-load tests).
+  - The AU's song input is checked through the Audio Unit API (`plugins/tests/testhost/AudioUnitChecks.cpp`), the way
+    AU hosts configure it: Audio Unit version 2 has no disabled buses (a host leaves the input unconnected), and each
+    input has its own stream format. JUCE's AU hosting cannot ask for either, because it applies the AU's in/out
+    channel pairs to every bus, so through JUCE the AU is asked only for the layouts it can express.
+  - When the editor check cannot reach the engine, the test host prints the last discovery result and the files and
+    logs in its temporary storage folder; on macOS a failed job prints the engine's crash reports.
   - Actions by major version: `checkout@v7`, `cache@v6`, `upload-artifact@v7`, `download-artifact@v8`; markdownlint-cli2
     0.25.0; pluginval v1.0.4.
   - New gate scripts: `tools/ci/check_no_placeholders.py` and `tools/ci/check_ui_terms.py` (plan §10.6; the UI term list

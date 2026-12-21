@@ -7,61 +7,34 @@
 //                    the per-user storage folders are moved to a temporary folder for the run)
 // Exit status: 0 when every check passes, 1 when a check fails, 2 when the plugin cannot be loaded.
 
+#include "Checks.h"
 #include "common/EngineLauncher.h"
 
 #include "TestStorage.h"
+
+#if defined(__APPLE__)
+#include "AudioUnitChecks.h"
+#endif
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_events/juce_events.h>
 #include <sideman/Product.h>
 
+#include <algorithm>
 #include <array>
-#include <cstdint>
+#include <cstddef>
 #include <cstring>
 #include <iostream>
 #include <memory>
 #include <optional>
-#include <string>
-#include <vector>
 
 namespace
 {
-constexpr double sampleRate = 48000.0;
-constexpr int maximumBlockSize = 512;
-
-class Checks
-{
-public:
-    void expect(bool condition, const std::string& what)
-    {
-        std::cout << (condition ? "PASS " : "FAIL ") << what << '\n';
-        failures += condition ? 0 : 1;
-    }
-
-    [[nodiscard]] bool passed() const noexcept { return failures == 0; }
-
-private:
-    int failures = 0;
-};
-
-// Deterministic white noise in [-1, 1): every run feeds the plugin the same samples.
-class Noise
-{
-public:
-    explicit Noise(std::uint32_t seed)
-        : state(seed)
-    {
-    }
-
-    float next() noexcept
-    {
-        state = (state * 1664525U) + 1013904223U;
-        return (static_cast<float>(state >> 8U) / static_cast<float>(1U << 23U)) - 1.0f;
-    }
-
-private:
-    std::uint32_t state;
-};
+using sideman::testhost::blockSizes;
+using sideman::testhost::Checks;
+using sideman::testhost::maximumBlockSize;
+using sideman::testhost::Noise;
+using sideman::testhost::sampleRate;
 
 using BusesLayout = juce::AudioProcessor::BusesLayout;
 
@@ -93,7 +66,10 @@ std::unique_ptr<juce::AudioPluginInstance> load(juce::AudioPluginFormatManager& 
     return instance;
 }
 
-void checkLayouts(juce::AudioPluginInstance& plugin, Checks& checks)
+// Audio Unit version 2 has no disabled buses, and JUCE's AU hosting applies the AU's in/out channel pairs to every
+// bus, so an AU is asked through JUCE only for layouts that AU hosts can express that way; the AU's song input is
+// checked through the Audio Unit API (AudioUnitChecks.h).
+void checkLayouts(juce::AudioPluginInstance& plugin, bool audioUnit, Checks& checks)
 {
     const auto mono = juce::AudioChannelSet::mono();
     const auto stereo = juce::AudioChannelSet::stereo();
@@ -105,8 +81,11 @@ void checkLayouts(juce::AudioPluginInstance& plugin, Checks& checks)
                   "the second input bus is the sidechain \"Song\"");
     checks.expect(plugin.checkBusesLayoutSupported(layout(stereo, stereo, stereo)), "stereo with stereo song");
     checks.expect(plugin.checkBusesLayoutSupported(layout(mono, mono, mono)), "mono with mono song");
-    checks.expect(plugin.checkBusesLayoutSupported(layout(stereo, stereo, mono)), "stereo with mono song");
-    checks.expect(plugin.checkBusesLayoutSupported(layout(stereo, stereo, disabled)), "stereo without song");
+    if (!audioUnit)
+    {
+        checks.expect(plugin.checkBusesLayoutSupported(layout(stereo, stereo, mono)), "stereo with mono song");
+        checks.expect(plugin.checkBusesLayoutSupported(layout(stereo, stereo, disabled)), "stereo without song");
+    }
     checks.expect(!plugin.checkBusesLayoutSupported(layout(mono, stereo, stereo)), "mono in, stereo out rejected");
     checks.expect(!plugin.checkBusesLayoutSupported(
                       layout(juce::AudioChannelSet::create5point1(), juce::AudioChannelSet::create5point1(), stereo)),
@@ -127,7 +106,6 @@ bool processNoise(juce::AudioPluginInstance& plugin, bool expectSilence)
     juce::AudioBuffer<float> expected(mainChannels, maximumBlockSize);
     juce::MidiBuffer midi;
 
-    constexpr std::array<int, 6> blockSizes{maximumBlockSize, 1, 64, 511, 128, 333};
     for (int block = 0; block < 600; ++block)
     {
         const int samples = blockSizes[static_cast<std::size_t>(block) % blockSizes.size()];
@@ -160,7 +138,7 @@ bool processNoise(juce::AudioPluginInstance& plugin, bool expectSilence)
     return true;
 }
 
-void checkPassThrough(juce::AudioPluginInstance& plugin, Checks& checks)
+void checkPassThrough(juce::AudioPluginInstance& plugin, bool audioUnit, Checks& checks)
 {
     const auto stereo = juce::AudioChannelSet::stereo();
     checks.expect(plugin.setBusesLayout(layout(stereo, stereo, stereo)), "set stereo layout with stereo song");
@@ -180,9 +158,10 @@ void checkPassThrough(juce::AudioPluginInstance& plugin, Checks& checks)
     }
     plugin.releaseResources();
 
-    checks.expect(plugin.setBusesLayout(layout(juce::AudioChannelSet::mono(), juce::AudioChannelSet::mono(),
-                                               juce::AudioChannelSet::disabled())),
-                  "set mono layout without song");
+    // An AU cannot disable its song input (see checkLayouts).
+    const auto mono = juce::AudioChannelSet::mono();
+    checks.expect(plugin.setBusesLayout(layout(mono, mono, audioUnit ? mono : juce::AudioChannelSet::disabled())),
+                  audioUnit ? "set mono layout with mono song" : "set mono layout without song");
     plugin.prepareToPlay(sampleRate, maximumBlockSize);
     checks.expect(processNoise(plugin, false), "mono input passes through bit-exact");
     plugin.releaseResources();
@@ -216,6 +195,28 @@ void checkState(juce::AudioPluginFormatManager& formats, const juce::PluginDescr
     songMonitor->setValueNotifyingHost(1.0f);
 }
 
+// Prints what is known about an engine that did not report ready: the last discovery result and every file in the
+// app data folder, with the content of the engine's logs. The folder is temporary and gone when the test host exits.
+void reportEngineStartFailure(const sideman::Error& lastResult, const sideman::StorageLocations& storage)
+{
+    std::cout << "  last discovery result: " << lastResult.code << ": " << lastResult.message << '\n';
+    const auto files = storage.appData.findChildFiles(juce::File::findFiles, true);
+    if (files.isEmpty())
+        std::cout << "  no files in " << storage.appData.getFullPathName() << '\n';
+    for (const auto& file : files)
+    {
+        std::cout << "  " << file.getRelativePathFrom(storage.appData) << '\n';
+        if (file.getParentDirectory() == storage.logsDirectory())
+        {
+            juce::StringArray lines;
+            file.readLines(lines);
+            for (const auto& line : lines)
+                if (line.isNotEmpty())
+                    std::cout << "    " << line << '\n';
+        }
+    }
+}
+
 // Opening the editor must start the engine from the plugin's own bundle (plan §8.3) and the engine must be healthy.
 void checkEditorStartsEngine(juce::AudioPluginInstance& plugin, const juce::File& bundle,
                              const sideman::StorageLocations& storage, Checks& checks)
@@ -241,7 +242,10 @@ void checkEditorStartsEngine(juce::AudioPluginInstance& plugin, const juce::File
     }
     checks.expect(connection.ok(), "opening the editor starts a healthy engine");
     if (!connection.ok())
+    {
+        reportEngineStartFailure(connection.error(), storage);
         return;
+    }
     checks.expect(connection.value().health.version == sideman::product::version,
                   "the engine has the plugin's version");
 
@@ -297,8 +301,13 @@ int runChecks(const juce::ArgumentList& arguments)
     checks.expect(description.name == "Sideman" && description.manufacturerName == "bass1st",
                   "product and vendor names");
     checks.expect(!description.isInstrument, "audio effect, not an instrument");
-    checkLayouts(*plugin, checks);
-    checkPassThrough(*plugin, checks);
+    const bool audioUnit = description.pluginFormatName == "AudioUnit";
+    checkLayouts(*plugin, audioUnit, checks);
+#if defined(__APPLE__)
+    if (audioUnit)
+        sideman::testhost::checkAudioUnitSongInput(checks);
+#endif
+    checkPassThrough(*plugin, audioUnit, checks);
     checkState(formats, description, *plugin, checks);
     if (storage.has_value())
         checkEditorStartsEngine(*plugin, pluginPath, storage->locations(), checks);

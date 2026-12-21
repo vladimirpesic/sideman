@@ -22,6 +22,9 @@ if(SIDEMAN_BUILD_PLUGINS)
     endif()
     juce_add_console_app(sideman-testhost PRODUCT_NAME "sideman-testhost" PLUGINHOST_AU ${host_au})
     target_sources(sideman-testhost PRIVATE testhost/Main.cpp)
+    if(APPLE)
+        target_sources(sideman-testhost PRIVATE testhost/AudioUnitChecks.cpp)
+    endif()
     target_compile_definitions(sideman-testhost PRIVATE
         JUCE_PLUGINHOST_VST3=1
         JUCE_JACK=0
