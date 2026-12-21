@@ -6,8 +6,9 @@
 #include <string_view>
 
 #if defined(_WIN32)
-#include <bcrypt.h>
 #include <windows.h>
+
+#include <bcrypt.h> // needs <windows.h> first
 #elif defined(__APPLE__)
 #include <cstdlib>
 #else
