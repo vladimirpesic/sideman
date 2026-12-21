@@ -7,7 +7,7 @@
 | P0.3 | Prerequisite checker | done | 59a50cc; ADR-022; passed on the owner's machine 2026-12-18 |
 | P0.4 | CMake skeleton and presets | done | 41f47df, c69bbf0; ADR-024, ADR-025. dev-linux and asan built and tested; all Linux presets configure cleanly; macOS and Windows presets are checked by CI (P0.8). OpenMP for shipped engines decided in P3.1 |
 | P0.5 | Minimal real functionality | done | 4637a63; ADR-026…ADR-028. Unit, integration and host-load tests pass in dev-linux, asan and tsan; pluginval strictness 10 passes; owner confirmed "Engine ready" in REAPER on Ubuntu (2026-12-18) |
-| P0.6 | Fixture corpus (needs owner recordings) | todo | |
+| P0.6 | Fixture corpus (needs owner recordings) | done | ADR-030. 24 composed songs (two per family, 370 s, 81 stems, 179 MB without LFS); `compose_fixtures.py`, `render_fixtures.py`, `verify_fixtures.py` (T1, `ctest -L unit`) |
 | P0.7 | Model manifest and fetch tool | todo | |
 | P0.8 | CI | todo | |
 | P0.9 | CLAP format | todo | Plan revision 6, ADR-029 |

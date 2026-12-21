@@ -1,0 +1,101 @@
+{
+ "format": 1,
+ "id": "pop_02",
+ "family": "pop",
+ "title": "Late Letters",
+ "bpm": 92,
+ "tempo_us_per_quarter": 652174,
+ "time_signature": "4/4",
+ "keyscale": "A major",
+ "swing": false,
+ "start_bar": 1,
+ "start_beat_offset": 2.0,
+ "bars": 6,
+ "duration_s": 14.347828,
+ "chords": [
+  "I",
+  "vi",
+  "IV",
+  "V",
+  "I",
+  "vi"
+ ],
+ "instruments": [
+  {
+   "track": "keyboard",
+   "name": "Piano",
+   "program": 0,
+   "channel": 1,
+   "notes": [
+    {"pitch": 69, "onset": 0.326087, "offset": 0.951087, "velocity": 65},
+    {"pitch": 61, "onset": 0.978261, "offset": 1.603261, "velocity": 62},
+    {"pitch": 42, "onset": 1.304348, "offset": 3.892664, "velocity": 70},
+    {"pitch": 61, "onset": 1.630435, "offset": 2.255435, "velocity": 67},
+    {"pitch": 66, "onset": 2.282609, "offset": 2.907609, "velocity": 69},
+    {"pitch": 69, "onset": 2.934783, "offset": 3.559783, "velocity": 61},
+    {"pitch": 61, "onset": 3.586957, "offset": 4.211957, "velocity": 69},
+    {"pitch": 38, "onset": 3.913044, "offset": 6.50136, "velocity": 68},
+    {"pitch": 62, "onset": 4.239131, "offset": 4.864131, "velocity": 64},
+    {"pitch": 66, "onset": 4.891305, "offset": 5.516305, "velocity": 69},
+    {"pitch": 69, "onset": 5.543479, "offset": 6.168479, "velocity": 69},
+    {"pitch": 62, "onset": 6.195653, "offset": 6.820653, "velocity": 69},
+    {"pitch": 40, "onset": 6.52174, "offset": 9.110056, "velocity": 75},
+    {"pitch": 64, "onset": 6.847827, "offset": 7.472827, "velocity": 61},
+    {"pitch": 68, "onset": 7.500001, "offset": 8.125001, "velocity": 65},
+    {"pitch": 71, "onset": 8.152175, "offset": 8.777175, "velocity": 67},
+    {"pitch": 64, "onset": 8.804349, "offset": 9.429349, "velocity": 64},
+    {"pitch": 45, "onset": 9.130436, "offset": 11.718752, "velocity": 67},
+    {"pitch": 61, "onset": 9.456523, "offset": 10.081523, "velocity": 61},
+    {"pitch": 64, "onset": 10.108697, "offset": 10.733697, "velocity": 71},
+    {"pitch": 69, "onset": 10.760871, "offset": 11.385871, "velocity": 67},
+    {"pitch": 61, "onset": 11.413045, "offset": 12.038045, "velocity": 62},
+    {"pitch": 42, "onset": 11.739132, "offset": 14.327448, "velocity": 74},
+    {"pitch": 61, "onset": 12.065219, "offset": 12.690219, "velocity": 66},
+    {"pitch": 66, "onset": 12.717393, "offset": 13.342393, "velocity": 60},
+    {"pitch": 69, "onset": 13.369567, "offset": 13.994567, "velocity": 61},
+    {"pitch": 61, "onset": 14.021741, "offset": 14.347828, "velocity": 72}
+   ]
+  },
+  {
+   "track": "strings",
+   "name": "String ensemble",
+   "program": 48,
+   "channel": 2,
+   "notes": [
+    {"pitch": 57, "onset": 1.304348, "offset": 3.892664, "velocity": 70},
+    {"pitch": 61, "onset": 1.304348, "offset": 3.892664, "velocity": 77},
+    {"pitch": 66, "onset": 1.304348, "offset": 3.892664, "velocity": 72},
+    {"pitch": 69, "onset": 1.304348, "offset": 3.892664, "velocity": 79},
+    {"pitch": 57, "onset": 3.913044, "offset": 6.50136, "velocity": 76},
+    {"pitch": 62, "onset": 3.913044, "offset": 6.50136, "velocity": 80},
+    {"pitch": 66, "onset": 3.913044, "offset": 6.50136, "velocity": 69},
+    {"pitch": 69, "onset": 3.913044, "offset": 6.50136, "velocity": 73},
+    {"pitch": 56, "onset": 6.52174, "offset": 9.110056, "velocity": 69},
+    {"pitch": 59, "onset": 6.52174, "offset": 9.110056, "velocity": 74},
+    {"pitch": 64, "onset": 6.52174, "offset": 9.110056, "velocity": 71},
+    {"pitch": 68, "onset": 6.52174, "offset": 9.110056, "velocity": 68},
+    {"pitch": 57, "onset": 9.130436, "offset": 11.718752, "velocity": 69},
+    {"pitch": 61, "onset": 9.130436, "offset": 11.718752, "velocity": 72},
+    {"pitch": 64, "onset": 9.130436, "offset": 11.718752, "velocity": 77},
+    {"pitch": 69, "onset": 9.130436, "offset": 11.718752, "velocity": 68},
+    {"pitch": 57, "onset": 11.739132, "offset": 14.327448, "velocity": 77},
+    {"pitch": 61, "onset": 11.739132, "offset": 14.327448, "velocity": 70},
+    {"pitch": 66, "onset": 11.739132, "offset": 14.327448, "velocity": 69},
+    {"pitch": 69, "onset": 11.739132, "offset": 14.327448, "velocity": 72}
+   ]
+  },
+  {
+   "track": "bass",
+   "name": "Finger bass",
+   "program": 33,
+   "channel": 3,
+   "notes": [
+    {"pitch": 30, "onset": 1.304348, "offset": 3.872283, "velocity": 95},
+    {"pitch": 38, "onset": 3.913044, "offset": 6.480979, "velocity": 91},
+    {"pitch": 28, "onset": 6.52174, "offset": 9.089675, "velocity": 85},
+    {"pitch": 33, "onset": 9.130436, "offset": 11.698371, "velocity": 85},
+    {"pitch": 30, "onset": 11.739132, "offset": 14.307067, "velocity": 96}
+   ]
+  }
+ ]
+}

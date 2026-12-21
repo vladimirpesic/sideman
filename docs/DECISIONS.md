@@ -385,3 +385,33 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences:** One more submodule (with two nested ones) and one more validation tool; each format bundle carries
   its own engine copy (larger macOS package with VST3, AU and CLAP); the wrapper is unofficial, so it is pinned and gated
   (plan §15).
+
+## ADR-030: Synthetic fixture corpus
+
+- **Date:** 2026-12-21 · **Status:** accepted · **Task:** P0.6
+- **Context:** Plan §10.3 asks for at least 24 composed songs (two per genre family) rendered with FluidSynth and
+  FluidR3_GM as mixes and per-instrument stems with exact ground truth, committed to the repository, with Git LFS and an
+  ADR if the audio exceeds 200 MB.
+- **Decision:**
+  - 24 songs, two per family, 12.6–20 s long (every song at least the engine's 10 s minimum), 370 s in total with 81
+    stems. Coverage: every pitched track (bass, guitar, keyboard, strings, synth, brass, woodwinds) plus drums and
+    percussion; swing jazz (`jazz_01`) and swing blues shuffle (`blues_01`); 6/8 (`folk_01`); 3/4 (`ambient_02`,
+    `jazz_02`, `folk_02`); a mid-bar start (`pop_02`, audio from beat 3 of bar 1); two-instrument songs (`indie_02`,
+    `jazz_02`, `folk_02`).
+  - Audio: 48 kHz, 16-bit; the mix stereo, the stems mono (the mid signal of each instrument's stereo render;
+    transcription and alignment work on mono). Total 179 MB, so the corpus is committed **without Git LFS**.
+  - Each instrument is rendered alone (FluidSynth 2.4.8, FluidR3_GM, reverb and chorus off so onsets stay sharp); the
+    mix is the sum of the renders; one gain per song puts the mix peak at −1 dBFS, so the mix's mid signal equals the
+    sum of the stems up to rounding. Renders are byte-identical on the same FluidSynth version; the renderer and the
+    SoundFont's SHA-256 are recorded in `fixtures/songs/render_info.json`. Another FluidSynth version may change the
+    audio, so the committed audio is the reference and re-rendering is a deliberate change (new ADR).
+  - Composition is deterministic on every machine and Python version (only `random.Random.random()` with integer
+    seeds); `ctest -L unit` checks that a fresh composition reproduces the committed MIDI and ground truth byte for byte.
+  - Ground truth conventions: times in seconds from the start of the audio, computed from the MIDI tempo; `bpm` in
+    quarter notes per minute also for 6/8 (`folk_01`: 96, i.e. 64 dotted quarters); swing places off-beat eighths on
+    the third triplet; `start_beat_offset` gives the audio's start inside bar 1 in quarter notes; drums and percussion
+    are separate stems on MIDI channel 10.
+  - `tools/fixtures/verify_fixtures.py` (T1) checks the corpus, the ground truth, MIDI against ground truth and the audio
+    (format, exact length, mix peak, non-silent stems, mix equal to the sum of the stems, stem onsets within
+    −5…+50 ms of the first note; measured 1.6–29 ms).
+- **Consequences:** The repository grows by 179 MB once; tests read `fixtures/songs/` directly on every OS.

@@ -1,0 +1,134 @@
+{
+ "renderer": "FluidSynth runtime version 2.4.8",
+ "soundfont": "FluidR3_GM.sf2",
+ "soundfont_sha256": "74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0",
+ "sample_rate": 48000,
+ "settings": {
+  "reverb": false,
+  "chorus": false,
+  "fluidsynth_gain": 0.5,
+  "mix_peak_dbfs": -1.0
+ },
+ "songs": [
+  {
+   "song": "ambient_01",
+   "frames": 658286,
+   "gain": 2.53362
+  },
+  {
+   "song": "ambient_02",
+   "frames": 768000,
+   "gain": 2.447465
+  },
+  {
+   "song": "blues_01",
+   "frames": 960001,
+   "gain": 2.355888
+  },
+  {
+   "song": "blues_02",
+   "frames": 720000,
+   "gain": 3.151775
+  },
+  {
+   "song": "electronic_01",
+   "frames": 743226,
+   "gain": 1.974348
+  },
+  {
+   "song": "electronic_02",
+   "frames": 708922,
+   "gain": 2.796063
+  },
+  {
+   "song": "folk_01",
+   "frames": 720000,
+   "gain": 2.882678
+  },
+  {
+   "song": "folk_02",
+   "frames": 640001,
+   "gain": 3.114465
+  },
+  {
+   "song": "funk_01",
+   "frames": 691200,
+   "gain": 2.168885
+  },
+  {
+   "song": "funk_02",
+   "frames": 606316,
+   "gain": 1.791037
+  },
+  {
+   "song": "hiphop_01",
+   "frames": 768000,
+   "gain": 2.131108
+  },
+  {
+   "song": "hiphop_02",
+   "frames": 658285,
+   "gain": 2.690886
+  },
+  {
+   "song": "indie_01",
+   "frames": 743226,
+   "gain": 2.340663
+  },
+  {
+   "song": "indie_02",
+   "frames": 822857,
+   "gain": 1.448539
+  },
+  {
+   "song": "jazz_01",
+   "frames": 864000,
+   "gain": 3.042875
+  },
+  {
+   "song": "jazz_02",
+   "frames": 785454,
+   "gain": 4.434
+  },
+  {
+   "song": "latin_01",
+   "frames": 698181,
+   "gain": 2.276966
+  },
+  {
+   "song": "latin_02",
+   "frames": 767999,
+   "gain": 1.854263
+  },
+  {
+   "song": "metal_01",
+   "frames": 720000,
+   "gain": 1.738701
+  },
+  {
+   "song": "metal_02",
+   "frames": 691200,
+   "gain": 1.730971
+  },
+  {
+   "song": "pop_01",
+   "frames": 794482,
+   "gain": 1.822395
+  },
+  {
+   "song": "pop_02",
+   "frames": 688696,
+   "gain": 3.444967
+  },
+  {
+   "song": "rock_01",
+   "frames": 677646,
+   "gain": 1.986532
+  },
+  {
+   "song": "rock_02",
+   "frames": 886154,
+   "gain": 2.244055
+  }
+ ]
+}

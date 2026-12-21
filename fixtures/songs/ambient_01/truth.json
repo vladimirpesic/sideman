@@ -1,0 +1,89 @@
+{
+ "format": 1,
+ "id": "ambient_01",
+ "family": "ambient_cinematic",
+ "title": "Low Tide",
+ "bpm": 70,
+ "tempo_us_per_quarter": 857143,
+ "time_signature": "4/4",
+ "keyscale": "D major",
+ "swing": false,
+ "start_bar": 1,
+ "start_beat_offset": 0.0,
+ "bars": 4,
+ "duration_s": 13.714288,
+ "chords": [
+  "Imaj7",
+  "IVmaj7",
+  "vi7",
+  "IVmaj7"
+ ],
+ "instruments": [
+  {
+   "track": "keyboard",
+   "name": "Piano",
+   "program": 0,
+   "channel": 1,
+   "notes": [
+    {"pitch": 69, "onset": 0.0, "offset": 1.232143, "velocity": 63},
+    {"pitch": 85, "onset": 1.285715, "offset": 2.517858, "velocity": 72},
+    {"pitch": 66, "onset": 2.142857, "offset": 3.375001, "velocity": 66},
+    {"pitch": 83, "onset": 3.857143, "offset": 5.089287, "velocity": 66},
+    {"pitch": 62, "onset": 5.142858, "offset": 6.375001, "velocity": 63},
+    {"pitch": 69, "onset": 6.857144, "offset": 8.089287, "velocity": 64},
+    {"pitch": 78, "onset": 8.142858, "offset": 9.375002, "velocity": 69},
+    {"pitch": 66, "onset": 9.000001, "offset": 10.232145, "velocity": 74},
+    {"pitch": 79, "onset": 10.714288, "offset": 11.946431, "velocity": 61},
+    {"pitch": 83, "onset": 12.000002, "offset": 13.232145, "velocity": 73}
+   ]
+  },
+  {
+   "track": "strings",
+   "name": "Slow strings",
+   "program": 49,
+   "channel": 2,
+   "notes": [
+    {"pitch": 57, "onset": 0.0, "offset": 3.401786, "velocity": 75},
+    {"pitch": 61, "onset": 0.0, "offset": 3.401786, "velocity": 68},
+    {"pitch": 62, "onset": 0.0, "offset": 3.401786, "velocity": 73},
+    {"pitch": 66, "onset": 0.0, "offset": 3.401786, "velocity": 72},
+    {"pitch": 55, "onset": 3.428572, "offset": 6.830358, "velocity": 78},
+    {"pitch": 59, "onset": 3.428572, "offset": 6.830358, "velocity": 74},
+    {"pitch": 62, "onset": 3.428572, "offset": 6.830358, "velocity": 69},
+    {"pitch": 66, "onset": 3.428572, "offset": 6.830358, "velocity": 78},
+    {"pitch": 57, "onset": 6.857144, "offset": 10.25893, "velocity": 73},
+    {"pitch": 59, "onset": 6.857144, "offset": 10.25893, "velocity": 75},
+    {"pitch": 62, "onset": 6.857144, "offset": 10.25893, "velocity": 78},
+    {"pitch": 66, "onset": 6.857144, "offset": 10.25893, "velocity": 76},
+    {"pitch": 55, "onset": 10.285716, "offset": 13.687502, "velocity": 77},
+    {"pitch": 59, "onset": 10.285716, "offset": 13.687502, "velocity": 76},
+    {"pitch": 62, "onset": 10.285716, "offset": 13.687502, "velocity": 71},
+    {"pitch": 66, "onset": 10.285716, "offset": 13.687502, "velocity": 73}
+   ]
+  },
+  {
+   "track": "synth",
+   "name": "Warm pad",
+   "program": 89,
+   "channel": 3,
+   "notes": [
+    {"pitch": 45, "onset": 0.0, "offset": 3.401786, "velocity": 73},
+    {"pitch": 49, "onset": 0.0, "offset": 3.401786, "velocity": 71},
+    {"pitch": 50, "onset": 0.0, "offset": 3.401786, "velocity": 70},
+    {"pitch": 54, "onset": 0.0, "offset": 3.401786, "velocity": 72},
+    {"pitch": 43, "onset": 3.428572, "offset": 6.830358, "velocity": 74},
+    {"pitch": 47, "onset": 3.428572, "offset": 6.830358, "velocity": 66},
+    {"pitch": 50, "onset": 3.428572, "offset": 6.830358, "velocity": 65},
+    {"pitch": 54, "onset": 3.428572, "offset": 6.830358, "velocity": 75},
+    {"pitch": 45, "onset": 6.857144, "offset": 10.25893, "velocity": 72},
+    {"pitch": 47, "onset": 6.857144, "offset": 10.25893, "velocity": 64},
+    {"pitch": 50, "onset": 6.857144, "offset": 10.25893, "velocity": 71},
+    {"pitch": 54, "onset": 6.857144, "offset": 10.25893, "velocity": 72},
+    {"pitch": 43, "onset": 10.285716, "offset": 13.687502, "velocity": 64},
+    {"pitch": 47, "onset": 10.285716, "offset": 13.687502, "velocity": 72},
+    {"pitch": 50, "onset": 10.285716, "offset": 13.687502, "velocity": 70},
+    {"pitch": 54, "onset": 10.285716, "offset": 13.687502, "velocity": 73}
+   ]
+  }
+ ]
+}

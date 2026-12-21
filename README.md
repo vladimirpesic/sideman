@@ -27,6 +27,7 @@ cmake --preset dev-linux                   # configure (Debug, Vulkan, ccache)
 cmake --build --preset dev-linux           # build into build/dev-linux/
 ctest --preset dev-linux -L unit           # tests by label: unit, integration, hostload (plan §9.3)
 python3 tools/ci/run_pluginval.py ~/.vst3/Sideman.vst3   # pluginval, strictness 10
+python3 tools/fixtures/verify_fixtures.py  # check the fixture corpus (fixtures/FIXTURES_LICENSES.md)
 ```
 
 The `dev-linux` build installs the plugin, with the engine inside its bundle, to `~/.vst3/Sideman.vst3`.

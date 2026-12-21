@@ -23,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   marker; engine launcher and client; the Sideman VST3/AU plugin (main and "Song" sidechain buses, take gain, song
   monitor and take playback parameters, pass-through, versioned state) with a window showing the engine status and
   *Restart engine*; the engine embedded in the plugin bundle; `sideman-testhost`; `tools/ci/run_pluginval.py`.
+- Fixture corpus (P0.6): 24 composed test songs, two per genre family, with mixes, per-instrument stems and exact
+  note-level ground truth; tools to compose, render and verify them (`tools/fixtures/`).
 
 ### Changed
 
