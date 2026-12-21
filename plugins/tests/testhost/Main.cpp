@@ -1,13 +1,17 @@
 // sideman-testhost: loads the built Sideman plugin the way a DAW does and checks it (plan §10.2, T5).
 //
-// Usage: sideman-testhost [--with-editor] <plugin bundle>
-//   <plugin bundle>  Sideman.vst3, or on macOS an installed Sideman.component (AU plugins must be registered, i.e. in
-//                    ~/Library/Audio/Plug-Ins/Components or /Library/Audio/Plug-Ins/Components)
+// Usage: sideman-testhost [--with-editor] <plugin>
+//   <plugin>         Sideman.vst3; Sideman.clap (the file in its Sideman/ folder, or the bundle on macOS; hosted
+//   through
+//                    the CLAP C API, ClapChecks.h); or on macOS an installed Sideman.component (AU plugins must be
+//                    registered, i.e. in ~/Library/Audio/Plug-Ins/Components or /Library/Audio/Plug-Ins/Components)
 //   --with-editor    also opens the plugin window, which must start the engine embedded in the bundle (needs a display;
 //                    the per-user storage folders are moved to a temporary folder for the run)
 // Exit status: 0 when every check passes, 1 when a check fails, 2 when the plugin cannot be loaded.
 
 #include "Checks.h"
+#include "ClapChecks.h"
+#include "EngineChecks.h"
 #include "common/EngineLauncher.h"
 
 #include "TestStorage.h"
@@ -195,69 +199,25 @@ void checkState(juce::AudioPluginFormatManager& formats, const juce::PluginDescr
     songMonitor->setValueNotifyingHost(1.0f);
 }
 
-// Prints what is known about an engine that did not report ready: the last discovery result and every folder and file
-// in the app data folder, with the content of the engine's logs. The folder is temporary and gone when the test host
-// exits.
-void reportEngineStartFailure(const sideman::Error& lastResult, const sideman::StorageLocations& storage)
-{
-    std::cout << "  last discovery result: " << lastResult.code << ": " << lastResult.message << '\n';
-    const auto entries = storage.appData.findChildFiles(juce::File::findFilesAndDirectories, true);
-    if (entries.isEmpty())
-        std::cout << "  " << storage.appData.getFullPathName() << " is empty or missing\n";
-    for (const auto& file : entries)
-    {
-        std::cout << "  " << file.getRelativePathFrom(storage.appData) << (file.isDirectory() ? "/" : "") << '\n';
-        if (file.getParentDirectory() == storage.logsDirectory())
-        {
-            juce::StringArray lines;
-            file.readLines(lines);
-            for (const auto& line : lines)
-                if (line.isNotEmpty())
-                    std::cout << "    " << line << '\n';
-        }
-    }
-}
-
-// Opening the editor must start the engine from the plugin's own bundle (plan §8.3) and the engine must be healthy.
+// Opening the editor must start the engine from the plugin's own bundle (plan §8.3, §9.5).
 void checkEditorStartsEngine(juce::AudioPluginInstance& plugin, const juce::File& bundle,
                              const sideman::StorageLocations& storage, Checks& checks)
 {
     const auto engine = bundle.getChildFile("Contents/Resources/engine")
                             .getChildFile(sideman::product::enginePlatformFolder)
                             .getChildFile(sideman::product::engineExecutableName);
-    checks.expect(engine.existsAsFile(), "the bundle contains the engine");
-    const sideman::EngineLauncher launcher(engine, storage, sideman::product::engineProtocol);
-    checks.expect(!launcher.discover().ok(), "no engine runs before the editor opens");
-
-    std::unique_ptr<juce::AudioProcessorEditor> editor(plugin.createEditorAndMakeActive());
-    checks.expect(editor != nullptr, "the plugin has an editor");
-    if (editor == nullptr)
-        return;
-
-    auto connection = launcher.discover();
-    const auto deadline = juce::Time::getMillisecondCounter() + 30000;
-    while (!connection.ok() && juce::Time::getMillisecondCounter() < deadline)
-    {
-        juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
-        connection = launcher.discover();
-    }
-    checks.expect(connection.ok(), "opening the editor starts a healthy engine");
-    if (!connection.ok())
-    {
-        reportEngineStartFailure(connection.error(), storage);
-        return;
-    }
-    checks.expect(connection.value().health.version == sideman::product::version,
-                  "the engine has the plugin's version");
-
-    editor.reset(); // the editor's destructor tells the plugin it is gone
-    checks.expect(connection.value().client.shutdown().ok(), "the engine shuts down on request");
-    // The engine stops listening first and removes its discovery file when it has finished shutting down.
-    const auto discoveryFile = storage.discoveryFile(sideman::product::engineProtocol);
-    const auto stopDeadline = juce::Time::getMillisecondCounter() + 10000;
-    while (discoveryFile.existsAsFile() && juce::Time::getMillisecondCounter() < stopDeadline)
-        juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
-    checks.expect(!discoveryFile.existsAsFile(), "the engine removed its discovery file");
+    std::unique_ptr<juce::AudioProcessorEditor> editor;
+    const sideman::testhost::EditorControl control{
+        .open =
+            [&]
+        {
+            editor.reset(plugin.createEditorAndMakeActive());
+            return editor != nullptr;
+        },
+        .close = [&] { editor.reset(); }, // the editor's destructor tells the plugin it is gone
+        .wait = [](std::chrono::milliseconds time)
+        { juce::MessageManager::getInstance()->runDispatchLoopUntil(static_cast<int>(time.count())); }};
+    sideman::testhost::checkEditorStartsEngine(engine, storage, control, checks);
 }
 
 int runChecks(const juce::ArgumentList& arguments)
@@ -265,7 +225,7 @@ int runChecks(const juce::ArgumentList& arguments)
     const bool withEditor = arguments.containsOption("--with-editor");
     if (arguments.size() != (withEditor ? 2 : 1) || arguments[arguments.size() - 1].isOption())
     {
-        std::cerr << "Usage: sideman-testhost [--with-editor] <plugin bundle>\n";
+        std::cerr << "Usage: sideman-testhost [--with-editor] <plugin>\n";
         return 2;
     }
     // Set before the plugin loads, so that the plugin and the engine it starts use only temporary storage.
@@ -275,6 +235,8 @@ int runChecks(const juce::ArgumentList& arguments)
 
     const juce::ScopedJuceInitialiser_GUI juce;
     const auto pluginPath = arguments[arguments.size() - 1].resolveAsFile();
+    if (pluginPath.hasFileExtension(".clap"))
+        return sideman::testhost::runClapChecks(pluginPath, storage.has_value() ? &storage->locations() : nullptr);
 
     juce::AudioPluginFormatManager formats;
     formats.addFormat(std::make_unique<juce::VST3PluginFormat>());

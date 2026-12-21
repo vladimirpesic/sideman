@@ -1,0 +1,64 @@
+# Third-party components compiled into Sideman's shipped binaries (plan §7), with the licence text from each pinned
+# source. docs/THIRD_PARTY_NOTICES.md is generated from this file:
+#   python3 tools/licenses/generate_notices.py           (writes it)
+#   python3 tools/licenses/generate_notices.py --check   (CI: fails when it is out of date)
+# Keys: name, version, licence, copyright, website, used_in, licence_file (relative to the repository root) and
+# optionally licence_lines (first-last, 1-based) when the licence is part of a larger file.
+components:
+  - name: JUCE
+    version: 9.0.7
+    licence: JUCE 9 licence, Starter tier
+    copyright: Copyright (c) Raw Material Software Limited
+    website: https://juce.com
+    used_in: plugin, sound engine
+    licence_file: external/JUCE/LICENSE.md
+  - name: VST3 SDK (part of JUCE)
+    version: 3.8.0
+    licence: MIT
+    copyright: Copyright (c) 2025, Steinberg Media Technologies GmbH
+    website: https://github.com/steinbergmedia/vst3sdk
+    used_in: plugin (VST3)
+    licence_file: external/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt
+  - name: ggml
+    version: 9b044a1
+    licence: MIT
+    copyright: Copyright (c) 2023-2026 The ggml authors
+    website: https://github.com/ServeurpersoCom/ggml (fork of ggml-org/ggml used by acestep.cpp)
+    used_in: sound engine
+    licence_file: external/acestep.cpp/ggml/LICENSE
+  - name: cpp-httplib
+    version: as vendored in acestep.cpp dea01b4
+    licence: MIT
+    copyright: Copyright (c) 2017 yhirose
+    website: https://github.com/yhirose/cpp-httplib
+    used_in: plugin, sound engine
+    licence_file: external/acestep.cpp/vendor/cpp-httplib/LICENSE
+  - name: yyjson
+    version: as vendored in acestep.cpp dea01b4
+    licence: MIT
+    copyright: Copyright (c) 2020 YaoYuan
+    website: https://github.com/ibireme/yyjson
+    used_in: plugin, sound engine
+    licence_file: external/acestep.cpp/vendor/yyjson/yyjson.h
+    licence_lines: 2-20
+  - name: clap-juce-extensions
+    version: cacbc07
+    licence: MIT
+    copyright: Copyright 2019-2020, Paul Walker
+    website: https://github.com/free-audio/clap-juce-extensions
+    used_in: plugin (CLAP)
+    licence_file: external/clap-juce-extensions/LICENSE.md
+  - name: CLAP SDK
+    version: 1.2.10
+    licence: MIT
+    copyright: Copyright (c) 2021 Alexandre BIQUE
+    website: https://github.com/free-audio/clap
+    used_in: plugin (CLAP)
+    licence_file: external/clap-juce-extensions/clap-libs/clap/LICENSE
+  - name: clap-helpers
+    version: a380c97
+    licence: MIT
+    copyright: Copyright (c) 2021 Alexandre BIQUE
+    website: https://github.com/free-audio/clap-helpers
+    used_in: plugin (CLAP)
+    licence_file: external/clap-juce-extensions/clap-libs/clap-helpers/LICENSE

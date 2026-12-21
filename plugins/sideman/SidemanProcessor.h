@@ -4,13 +4,22 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <clap-juce-extensions/clap-juce-extensions.h>
+
 #include <atomic>
 
 namespace sideman
 {
 // The Sideman audio effect (plan §8.2, F-06, F-07): main bus mono or stereo in and out, plus the sidechain bus "Song"
 // (disabled, mono or stereo). The main input passes through while songMonitor is on; latency is 0.
-class SidemanProcessor final : public juce::AudioProcessor
+//
+// One processor serves VST3, AU and CLAP (F-18). The CLAP base classes are inert in VST3 and AU: clap_properties tells
+// the CLAP instance apart (is_clap), and clap_juce_audio_processor_capabilities reaches CLAP host extensions through
+// getExtension() (REAPER's API, P6.2); its defaults describe Sideman's ports (input 0 is the main input).
+class SidemanProcessor final
+    : public juce::AudioProcessor
+    , public clap_juce_extensions::clap_properties
+    , public clap_juce_extensions::clap_juce_audio_processor_capabilities
 {
 public:
     // Plugin state format version; setStateInformation() accepts versions 1…stateVersion (plan §13).

@@ -19,3 +19,6 @@
 [submodule "external/Catch2"]
 	path = external/Catch2
 	url = https://github.com/catchorg/Catch2.git
+[submodule "external/clap-juce-extensions"]
+	path = external/clap-juce-extensions
+	url = https://github.com/free-audio/clap-juce-extensions.git

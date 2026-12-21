@@ -20,6 +20,11 @@ struct EngineConnection
     EngineClient client;
 };
 
+// The engine executable inside the plugin package whose binary is `pluginBinary` (plan §8.3, §9.5). If the binary's
+// grandparent folder is `Contents` (a bundle: VST3 on every platform, AU, CLAP on macOS), the engine is under
+// Contents/Resources; otherwise (a single-file CLAP on Windows and Linux) it is under Resources beside the binary.
+[[nodiscard]] juce::File engineInPluginPackage(const juce::File& pluginBinary);
+
 // Finds the running engine of this protocol, or starts one and waits until it is healthy (plan §8.3).
 class EngineLauncher
 {

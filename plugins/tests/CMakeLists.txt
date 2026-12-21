@@ -6,6 +6,7 @@ sideman_add_catch2_tests(sideman-common-tests
     SOURCES
         unit/DiscoveryFileTests.cpp
         unit/EngineClientTests.cpp
+        unit/EnginePackageTests.cpp
         unit/JsonTests.cpp
         unit/StorageLocationsTests.cpp
     LIBRARIES
@@ -21,7 +22,11 @@ if(SIDEMAN_BUILD_PLUGINS)
         set(host_au FALSE)
     endif()
     juce_add_console_app(sideman-testhost PRODUCT_NAME "sideman-testhost" PLUGINHOST_AU ${host_au})
-    target_sources(sideman-testhost PRIVATE testhost/Main.cpp)
+    target_sources(sideman-testhost PRIVATE
+        testhost/ClapChecks.cpp
+        testhost/ClapHost.cpp
+        testhost/EngineChecks.cpp
+        testhost/Main.cpp)
     if(APPLE)
         target_sources(sideman-testhost PRIVATE testhost/AudioUnitChecks.cpp)
     endif()
@@ -38,30 +43,41 @@ if(SIDEMAN_BUILD_PLUGINS)
     target_link_libraries(sideman-testhost
         PRIVATE
             sideman-common
+            clap
             juce::juce_audio_processors
         PUBLIC
             juce::juce_recommended_config_flags)
     sideman_enable_warnings(sideman-testhost)
-    add_dependencies(sideman-testhost Sideman_VST3_engine)
+    add_dependencies(sideman-testhost Sideman_VST3_engine Sideman_CLAP_engine)
 
-    set(bundle "$<TARGET_FILE_DIR:Sideman_VST3>/../..")
-    add_test(NAME plugin.hostload.vst3 COMMAND sideman-testhost "${bundle}")
-    # The editor needs a display; on Linux CI it runs under Xvfb.
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT DEFINED ENV{DISPLAY})
-        find_program(SIDEMAN_XVFB_RUN xvfb-run REQUIRED)
-        add_test(NAME plugin.hostload.vst3.editor COMMAND "${SIDEMAN_XVFB_RUN}" -a $<TARGET_FILE:sideman-testhost> --with-editor "${bundle}")
+    # plugin.hostload.<name> loads `plugin`; plugin.hostload.<name>.editor also opens its editor, which needs a display:
+    # on Linux without one (CI) it runs under Xvfb.
+    function(sideman_add_hostload_tests name plugin)
+        add_test(NAME plugin.hostload.${name} COMMAND sideman-testhost "${plugin}")
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT DEFINED ENV{DISPLAY})
+            find_program(SIDEMAN_XVFB_RUN xvfb-run REQUIRED)
+            add_test(NAME plugin.hostload.${name}.editor
+                COMMAND "${SIDEMAN_XVFB_RUN}" -a $<TARGET_FILE:sideman-testhost> --with-editor "${plugin}")
+        else()
+            add_test(NAME plugin.hostload.${name}.editor COMMAND sideman-testhost --with-editor "${plugin}")
+        endif()
+        set_tests_properties(plugin.hostload.${name} plugin.hostload.${name}.editor PROPERTIES LABELS hostload)
+    endfunction()
+
+    sideman_add_hostload_tests(vst3 "$<TARGET_FILE_DIR:Sideman_VST3>/../..")
+
+    # CLAP, hosted through the CLAP C API: the bundle on macOS, the single file in its Sideman/ folder elsewhere.
+    if(APPLE)
+        sideman_add_hostload_tests(clap "$<TARGET_FILE_DIR:Sideman_CLAP>/../..")
     else()
-        add_test(NAME plugin.hostload.vst3.editor COMMAND sideman-testhost --with-editor "${bundle}")
+        sideman_add_hostload_tests(clap "$<TARGET_FILE:Sideman_CLAP>")
     endif()
-    set_tests_properties(plugin.hostload.vst3 plugin.hostload.vst3.editor PROPERTIES LABELS hostload)
 
     # AU (macOS): the host finds AU plugins through the system's component registry, so these tests use the installed
     # bundle (development presets install it after every build; CI installs it before testing).
     if(APPLE)
         set(SIDEMAN_TEST_AU_COMPONENT "$ENV{HOME}/Library/Audio/Plug-Ins/Components/${SIDEMAN_PRODUCT_NAME}.component"
             CACHE FILEPATH "Installed AU bundle that the host-load tests load")
-        add_test(NAME plugin.hostload.au COMMAND sideman-testhost "${SIDEMAN_TEST_AU_COMPONENT}")
-        add_test(NAME plugin.hostload.au.editor COMMAND sideman-testhost --with-editor "${SIDEMAN_TEST_AU_COMPONENT}")
-        set_tests_properties(plugin.hostload.au plugin.hostload.au.editor PROPERTIES LABELS hostload)
+        sideman_add_hostload_tests(au "${SIDEMAN_TEST_AU_COMPONENT}")
     endif()
 endif()

@@ -58,7 +58,7 @@ public:
     // Sends a change message (on the message thread) whenever engineStatus() changes.
     [[nodiscard]] juce::ChangeBroadcaster& statusBroadcaster() noexcept { return broadcaster; }
 
-    // The engine executable inside the bundle that contains this plugin binary (plan §8.3, §9.5).
+    // The engine executable inside the plugin package that contains this plugin binary (plan §8.3, §9.5).
     static juce::File bundledEngineExecutable();
 
 private:

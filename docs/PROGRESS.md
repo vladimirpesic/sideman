@@ -10,7 +10,7 @@
 | P0.6 | Fixture corpus (needs owner recordings) | done | e9ecdee; ADR-030. 24 composed songs (two per family, 370 s, 81 stems, 179 MB without LFS); `compose_fixtures.py`, `render_fixtures.py`, `verify_fixtures.py` (T1, `ctest -L unit`) |
 | P0.7 | Model manifest and fetch tool | done | ADR-031. Manifest pinned to `666ac70` (7 sets, 11.80 GB); `fetch_models.py --set ace-core` succeeded locally (interrupted and resumed); CI fetch of `ace-core` in P0.8 |
 | P0.8 | CI | done | 8269b7f, 26614ea, 93da4a8, 2b42276, 31df319, cc89c87, 99c42a5; ADR-032. First green run of all nine jobs: 50826983758 (Linux, newest Ubuntu, asan, tsan, coverage, Windows, macOS universal and x86_64: T1, T2 on Linux, T5 VST3 and AU, pluginval 10, auval). CI found and fixed: engine never launched on macOS (descriptor loop), engine ready only after Metal shader compilation, CRLF fixtures on Windows. Branch protection: owner check |
-| P0.9 | CLAP format | todo | Plan revision 6 (2e522ed), ADR-029 |
+| P0.9 | CLAP format | in-progress | ADR-029 (amended: denormal warning accepted), ADR-033. CLAP built, embedded and installed to `~/.clap/Sideman/`; clap-validator 0 failures, 2 accepted warnings; T5 CLAP passes (also asan, tsan); waiting for CI on all OSes |
 | P1.1 | UX spec | todo | |
 | P1.2 | Tokens and assets | todo | |
 | P1.3 | Clickable prototype | todo | |
@@ -78,3 +78,5 @@
 
 - P0.8: branch protection on `main` (linear history, no force pushes, no required pull requests or status checks;
   ADR-032).
+- P0.9: REAPER on Ubuntu lists "CLAP: Sideman (bass1st)" after a re-scan of `~/.clap`, and its window shows "Engine
+  ready".

@@ -32,6 +32,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   coverage, pluginval and auval, and the lint gates (`tools/ci/check_no_placeholders.py`, `check_ui_terms.py`,
   `coverage_gate.py`); the test host also loads AU plugins on macOS and checks the AU's song input through the Audio
   Unit API (mono or stereo song with a mono or stereo part, and the song input left unconnected).
+- CLAP format (P0.9): `Sideman.clap` on Windows, macOS and Linux from the same plugin, with the engine embedded (a
+  bundle on macOS; on Windows and Linux a single file in its own `Sideman/` folder with `Resources/` beside it); the
+  test host hosts CLAP through the CLAP C API; `tools/ci/run_clap_validator.py` and clap-validator on every OS in CI.
+- Licence notices: `docs/THIRD_PARTY_NOTICES.md`, generated from `tools/licenses/notices.yaml` and shipped in every
+  plugin package.
 
 ### Changed
 

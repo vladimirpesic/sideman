@@ -379,6 +379,14 @@ Status values: proposed | accepted | superseded by ADR-NNN.
      this). **Accepted.**
   2. `process-audio-denormals`: denormal input processed 3–6× slower, also in RelWithDebInfo. **Not accepted:** P0.9
      finds where the time is spent and fixes it in Sideman or upstream.
+     **Amended in P0.9 (2026-12-21): accepted by the owner.** The time is spent in clap-validator 0.4.1, not in Sideman.
+     Its test times 50 blocks per phase including its own input fill, and in the denormal phase that fill computes
+     random values in ±`f32::MIN_POSITIVE` without flush-to-zero, so the validator's own arithmetic is what slows
+     down. Measured with a host that times only the plugin's `process()` (CLAP C API, 20,000 blocks of 512 samples,
+     Debug): Sideman 0.67 µs per block with normal input and 0.71 µs with denormal input (ratio 1.06); the
+     validator-style fill 10.4 µs and 95.4 µs (ratio 9.2). Sideman's pass-through costs so little that the fill
+     dominates the ratio. `tools/ci/run_clap_validator.py` accepts exactly these two warnings; any other warning fails
+     the gate. A clap-validator release that times only `process()` removes this exception.
 - **Decision:** Plan revision 6 adds CLAP on Windows, macOS and Linux as F-18 with task P0.9, built from the same JUCE
   plugin target. On macOS a `.clap` is a bundle with the engine in `Contents/Resources/engine/macos/`; on Windows and
   Linux it is a single file installed in its own folder (`<CLAP folder>/Sideman/Sideman.clap`) with the engine in
@@ -496,7 +504,55 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     87.9 %. Raising it found a real defect: the engine's log route for ggml messages outlived the log at process exit;
     it is now a scoped object.
   - Not yet in CI, because their content does not exist yet: T7 visual regression (P6.5), score and MIDI checks (P8.5),
-    `nightly.yml`, `weekly.yml`, `release.yml` and `transcribe-reference.yml` (with the tasks that need them), and the
-    CLAP steps (P0.9).
+    `nightly.yml`, `weekly.yml`, `release.yml` and `transcribe-reference.yml` (with the tasks that need them). The
+    CLAP steps followed in P0.9 (ADR-033).
 - **Consequences:** Branch protection keeps `main` linear and refuses force pushes, without requiring pull requests or
   status checks (which would block direct pushes); a red `main` is fixed before new work (plan §0.2 rule 8).
+
+## ADR-033: CLAP implementation
+
+- **Date:** 2026-12-21 · **Status:** accepted · **Task:** P0.9
+- **Context:** Plan revision 6 (F-18, ADR-029) adds CLAP through clap-juce-extensions; P0.9 implements it with the
+  engine embedded, a CLAP path in the test host, clap-validator in CI and licence notices.
+- **Decision:**
+  - `external/clap-juce-extensions` at `cacbc07` with the CLAP SDK 1.2.10 (`195b42a`) and clap-helpers (`a380c97`),
+    all pinned in `verify_pins.py`. `Dependencies.cmake` adds it when plugins are built and marks the include folders
+    of `clap`, `clap-helpers`, `clap_juce_extensions` and `clap_juce_sources` as system headers, so Sideman's strict
+    warnings do not apply to them.
+  - `clap_juce_extensions_plugin(TARGET Sideman CLAP_ID com.bass1st.sideman CLAP_FEATURES audio-effect stereo mono)`
+    with the wrapper's defaults (normalised parameter values, events applied per block). On Windows and Linux
+    `Sideman_CLAP` is built into `CLAP/Sideman/` with `Resources/` beside the file, the installed layout of plan §9.5;
+    on macOS it is a bundle. `EmbedEngine.cmake` embeds the engine and the licence notices into every package (VST3,
+    AU, CLAP); the development presets install the CLAP to `~/.clap/Sideman/` (macOS `~/Library/Audio/Plug-Ins/CLAP`,
+    Windows `%LOCALAPPDATA%\Programs\Common\CLAP`).
+  - The engine location rule of plan §8.3 is `engineInPluginPackage()` in `sideman-common`, with unit tests for every
+    package layout; `SidemanCore::bundledEngineExecutable()` applies it to the plugin's own binary.
+  - `SidemanProcessor` also derives from `clap_properties` and `clap_juce_audio_processor_capabilities` without
+    overrides: the defaults describe Sideman's ports (input 0 is the main input), and `getExtension()` is there for
+    REAPER's API in P6.2.
+  - The wrapper exposes stereo ports only (main in and out as an in-place pair, "Song" as a second input) and no audio
+    port configurations; mono tracks get the stereo ports from the host. Its `FIXME` macro builds a message once per
+    call site, including on the first processed block, even in Release builds: one allocation on the audio thread
+    per process lifetime, inside the wrapper rather than in `processBlock`.
+  - `sideman-testhost` hosts CLAP through the CLAP C API (`ClapHost.h`, `ClapChecks.h`): it loads the library with
+    `juce::DynamicLibrary`, provides thread-check, log, params, state, latency, audio-ports, GUI, timer and (POSIX)
+    file-descriptor support, and processes on a separate audio thread. It checks the descriptor, the ports including
+    "Song", latency and tail, the parameters, bit-exact pass-through and the song monitor over 600 blocks of varying
+    size, a state round trip with unreadable data ignored, and, with `--with-editor`, that creating the GUI starts the
+    engine (the shared check in `EngineChecks.h`, also used for VST3 and AU).
+  - `tools/ci/run_clap_validator.py` runs `clap-validator validate --json --hide-output` with temporary storage folders
+    (shared with `run_pluginval.py` in `tools/ci/engine_storage.py`), stops any engine the plugin started, and fails on
+    any failed or crashed test and on every warning except the two accepted in ADR-029. `check_prereqs.sh` checks
+    clap-validator 0.4.1.
+  - CI downloads the clap-validator 0.4.1 release assets (Linux, Windows, macOS universal) and checks them against the
+    SHA-256 digests GitHub publishes. clap-validator runs in the `linux`, `linux-newest`, `windows`, `macos` and
+    `macos-intel` jobs; the CLAP host-load tests run wherever ctest runs host-load tests and on the Linux artifact;
+    the macOS job signs the `.clap` bundle; the artifacts contain the CLAP.
+  - Licence notices: `tools/licenses/notices.yaml` lists the components compiled into shipped binaries (JUCE, the VST3
+    SDK, ggml, cpp-httplib, yyjson, clap-juce-extensions, the CLAP SDK, clap-helpers) with the licence text read from
+    each pinned source; `generate_notices.py` writes `docs/THIRD_PARTY_NOTICES.md`, and the lint job checks that it is
+    up to date. Each package ships it in `Resources/licenses/`. The components vendored inside JUCE's modules (listed in
+    JUCE's `JUCE.spdx.json`) and the components later tasks add are entered by those tasks and checked by the licence
+    audit (P11.3).
+- **Consequences:** Every push validates CLAP on all OSes; the test host covers VST3, AU and CLAP with the same checks.
+  The acceptance in REAPER on Ubuntu ("CLAP: Sideman (bass1st)", "Engine ready") is an owner check.

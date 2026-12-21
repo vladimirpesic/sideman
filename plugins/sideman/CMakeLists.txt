@@ -1,4 +1,4 @@
-# The Sideman plugin (plan §8.2, §9.2): VST3 on all platforms, AU on macOS.
+# The Sideman plugin (plan §8.2, §9.2): VST3 and CLAP on all platforms, AU on macOS.
 
 set(sideman_formats VST3)
 if(APPLE)
@@ -49,6 +49,21 @@ target_link_libraries(Sideman
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags)
+
+# CLAP (F-18): clap-juce-extensions adds Sideman_CLAP, built from the same processor and editor.
+clap_juce_extensions_plugin(TARGET Sideman
+    CLAP_ID "${SIDEMAN_BUNDLE_ID}"
+    CLAP_FEATURES audio-effect stereo mono)
+# On Windows and Linux a CLAP is a single file, installed in its own folder with the engine in Resources/ beside it; it is
+# built into a Sideman/ folder with that layout (plan §9.5). On macOS it is a bundle like the VST3 and the AU.
+if(NOT APPLE)
+    set(clap_folder "$<GENEX_EVAL:$<TARGET_PROPERTY:Sideman,LIBRARY_OUTPUT_DIRECTORY>>/CLAP/${SIDEMAN_PRODUCT_NAME}")
+    set_target_properties(Sideman_CLAP PROPERTIES
+        LIBRARY_OUTPUT_DIRECTORY "${clap_folder}"
+        RUNTIME_OUTPUT_DIRECTORY "${clap_folder}"
+        ARCHIVE_OUTPUT_DIRECTORY "${clap_folder}"
+        JUCE_PLUGIN_ARTEFACT_FILE "${clap_folder}/${SIDEMAN_PRODUCT_NAME}.clap")
+endif()
 
 sideman_enable_warnings(Sideman)
 sideman_embed_engine(Sideman)

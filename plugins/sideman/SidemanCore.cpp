@@ -39,13 +39,7 @@ SidemanCore::~SidemanCore()
 
 juce::File SidemanCore::bundledEngineExecutable()
 {
-    // <bundle>/Contents/<binary folder>/<plugin binary> → <bundle>/Contents/Resources/engine/<platform>/<engine>
-    const auto contents =
-        juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory().getParentDirectory();
-    return contents.getChildFile("Resources")
-        .getChildFile("engine")
-        .getChildFile(product::enginePlatformFolder)
-        .getChildFile(product::engineExecutableName);
+    return engineInPluginPackage(juce::File::getSpecialLocation(juce::File::currentExecutableFile));
 }
 
 void SidemanCore::setEngineWatched(bool shouldWatch)

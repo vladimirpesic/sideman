@@ -1,5 +1,7 @@
 #include "common/EngineLauncher.h"
 
+#include <sideman/Product.h>
+
 #include <array>
 #include <thread>
 #include <utility>
@@ -201,6 +203,17 @@ Result<void> startDetachedProcess(const juce::File& executable)
 #endif
 #endif
 } // namespace
+
+juce::File engineInPluginPackage(const juce::File& pluginBinary)
+{
+    const auto binaryFolder = pluginBinary.getParentDirectory();
+    const auto grandparent = binaryFolder.getParentDirectory();
+    const auto resourcesParent = grandparent.getFileName() == "Contents" ? grandparent : binaryFolder;
+    return resourcesParent.getChildFile("Resources")
+        .getChildFile("engine")
+        .getChildFile(product::enginePlatformFolder)
+        .getChildFile(product::engineExecutableName);
+}
 
 EngineLauncher::EngineLauncher(juce::File engineExecutable, StorageLocations locations, int protocol)
     : engine(std::move(engineExecutable))

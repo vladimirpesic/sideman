@@ -1,7 +1,7 @@
 # Sideman
 
-**Sideman** by **bass1st** is an AI "session player" plugin for audio tracks: VST3 on Windows, macOS and Linux, and AU
-on macOS. It listens to the song (or reads it directly in REAPER), suggests fitting descriptions, and generates a new
+**Sideman** by **bass1st** is an AI "session player" plugin for audio tracks: VST3 and CLAP on Windows, macOS and Linux,
+and AU on macOS. It listens to the song (or reads it directly in REAPER), suggests fitting descriptions, and generates a new
 instrument part as audio (drums, bass, guitar, keys, strings…) with ACE-Step 1.5 through `acestep.cpp`, locked to the
 project's tempo, metre and key. Pitched takes also come with their notes, as a MIDI file and a MusicXML score.
 
@@ -16,7 +16,7 @@ every decision in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Development
 
-- **Machine setup:** plan §1 (Ubuntu 26.04 LTS x64 with the packages of §1.1, pluginval and REAPER).
+- **Machine setup:** plan §1 (Ubuntu 26.04 LTS x64 with the packages of §1.1, pluginval, clap-validator and REAPER).
 - **Rules for contributors and coding agents:** plan §0.2, [CLAUDE.md](CLAUDE.md) and `.claude/rules/`.
 - **Changes:** [CHANGELOG.md](CHANGELOG.md).
 
@@ -27,10 +27,13 @@ cmake --preset dev-linux                   # configure (Debug, Vulkan, ccache)
 cmake --build --preset dev-linux           # build into build/dev-linux/
 ctest --preset dev-linux -L unit           # tests by label: unit, integration, hostload (plan §9.3)
 python3 tools/ci/run_pluginval.py ~/.vst3/Sideman.vst3   # pluginval, strictness 10
+python3 tools/ci/run_clap_validator.py ~/.clap/Sideman/Sideman.clap   # clap-validator
+python3 tools/licenses/generate_notices.py   # regenerate docs/THIRD_PARTY_NOTICES.md
 python3 tools/fixtures/verify_fixtures.py  # check the fixture corpus (fixtures/FIXTURES_LICENSES.md)
 ```
 
-The `dev-linux` build installs the plugin, with the engine inside its bundle, to `~/.vst3/Sideman.vst3`.
+The `dev-linux` build installs the plugin, with the engine and the licence notices inside, to `~/.vst3/Sideman.vst3`
+(VST3) and `~/.clap/Sideman/` (CLAP: `Sideman.clap` with `Resources/` beside it).
 
 Other presets: `dev-linux-release`, `ci-linux`, `ci-windows`, `ci-macos-engine-arm64`, `ci-macos-engine-x86_64`, and the
 Clang variants `asan`, `tsan`, `coverage` and `fuzz` (`cmake --list-presets`).

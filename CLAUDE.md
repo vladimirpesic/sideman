@@ -33,7 +33,7 @@ All names come from cmake/Product.cmake.
 - CLAP validation: python3 tools/ci/run_clap_validator.py ~/.clap/Sideman/Sideman.clap
 - REAPER acceptance: tools/reaper/run_acceptance.sh   (uses $SIDEMAN_REAPER_BIN)
 - Before a PR: clang-format, python3 tools/ci/check_no_placeholders.py, python3 tools/ci/verify_pins.py,
-  python3 tools/ci/check_ui_terms.py, full local tests.
+  python3 tools/ci/check_ui_terms.py, python3 tools/licenses/generate_notices.py --check, full local tests.
 
 ## Where things are
 

@@ -14,6 +14,8 @@ readonly MIN_PYTHON="3.12"
 readonly MIN_VSCODE="1.94.0"       # plan §1.2: needed by the Claude Code extension
 readonly MIN_FREE_GB=40            # plan §1.6
 readonly PLUGINVAL_VERSION="1.0.4" # plan F-10
+readonly CLAP_VALIDATOR_VERSION="0.4.1" # plan F-10
+readonly CLAP_VALIDATOR_URL="https://github.com/free-audio/clap-validator/releases/download/${CLAP_VALIDATOR_VERSION}/clap-validator-${CLAP_VALIDATOR_VERSION}-127-g152b982-ubuntu-22.04.zip"
 
 readonly REQUIRED_PACKAGES=(
   build-essential cmake ninja-build git git-lfs pkg-config ccache gdb
@@ -188,6 +190,18 @@ check_pluginval() {
   fi
 }
 
+check_clap_validator() {
+  local version install
+  install="rm -rf /tmp/clap-validator && mkdir -p /tmp/clap-validator ~/.local/bin && curl -L -o /tmp/clap-validator/clap-validator.zip ${CLAP_VALIDATOR_URL} && unzip -o /tmp/clap-validator/clap-validator.zip -d /tmp/clap-validator && tar -xzf /tmp/clap-validator/clap-validator-*-ubuntu-22.04.tar.gz -C ~/.local/bin && chmod +x ~/.local/bin/clap-validator"
+  if ! version="$(clap-validator --version 2>/dev/null | first_version)" || [[ -z "${version}" ]]; then
+    fail "clap-validator not found (plan §1.3)" "${install}"
+  elif [[ "${version}" == "${CLAP_VALIDATOR_VERSION}" ]]; then
+    ok "clap-validator ${version}"
+  else
+    fail "clap-validator ${version} found, plan pins ${CLAP_VALIDATOR_VERSION} (plan §1.3)" "${install}"
+  fi
+}
+
 check_tools() {
   section "Tools and versions (plan §1.2, §1.3, §1.5, §1.6)"
   check_cmake
@@ -196,6 +210,7 @@ check_tools() {
   check_python
   check_git
   check_pluginval
+  check_clap_validator
 }
 
 check_vulkan() {

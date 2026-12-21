@@ -49,6 +49,12 @@ PINS: tuple[Pin, ...] = (
         "3c930bf6825c0cfea4a813210c83b1a650c820b5"),
     Pin("external/Catch2", "", "https://github.com/catchorg/Catch2.git", "v3.16.1",
         "08092139210881f01a34e60c5f2fd6afa0ea4024"),
+    Pin("external/clap-juce-extensions", "", "https://github.com/free-audio/clap-juce-extensions.git", "cacbc07",
+        "cacbc07d54a86f35c2c4430ab37cdb57b6b746da"),
+    Pin("clap-libs/clap", "external/clap-juce-extensions", "https://github.com/free-audio/clap.git", "1.2.10",
+        "195b42a004144fab0b3cf95e9c067187d15365b7"),
+    Pin("clap-libs/clap-helpers", "external/clap-juce-extensions", "https://github.com/free-audio/clap-helpers.git",
+        "a380c97", "a380c978f429103e08afc1d17e9efbf3e3c96ee2"),
 )
 
 GITLINK_MODE = "160000"

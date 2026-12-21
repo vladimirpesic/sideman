@@ -3,7 +3,8 @@
 
 set(SIDEMAN_EXTERNAL_DIR "${PROJECT_SOURCE_DIR}/external")
 
-foreach(submodule JUCE acestep.cpp acestep.cpp/ggml Catch2)
+foreach(submodule JUCE acestep.cpp acestep.cpp/ggml Catch2 clap-juce-extensions clap-juce-extensions/clap-libs/clap
+                  clap-juce-extensions/clap-libs/clap-helpers)
     if(NOT EXISTS "${SIDEMAN_EXTERNAL_DIR}/${submodule}/CMakeLists.txt")
         message(FATAL_ERROR "Submodule external/${submodule} is missing. Run: git submodule update --init --recursive")
     endif()
@@ -12,6 +13,19 @@ endforeach()
 # --- JUCE 9 (F-02) -----------------------------------------------------------------------------------------------------
 add_subdirectory("${SIDEMAN_EXTERNAL_DIR}/JUCE" "${PROJECT_BINARY_DIR}/external/JUCE" EXCLUDE_FROM_ALL)
 set(SIDEMAN_JUCE_MODULES_DIR "${SIDEMAN_EXTERNAL_DIR}/JUCE/modules")
+
+# --- CLAP: clap-juce-extensions with the CLAP SDK and clap-helpers (F-18) -------------------------------------------------
+# The plugin's CLAP format and the test host's CLAP path (plan §9.2). JUCE must exist first.
+if(SIDEMAN_BUILD_PLUGINS)
+    set(CLAP_JUCE_EXTENSIONS_BUILD_EXAMPLES OFF CACHE BOOL "clap-juce-extensions: build the example plugins")
+    add_subdirectory("${SIDEMAN_EXTERNAL_DIR}/clap-juce-extensions" "${PROJECT_BINARY_DIR}/external/clap-juce-extensions"
+        EXCLUDE_FROM_ALL)
+    # Third-party headers: code that includes them sees them as system headers, as with JUCE and ggml.
+    foreach(target clap clap-helpers clap_juce_extensions clap_juce_sources)
+        get_target_property(directories ${target} INTERFACE_INCLUDE_DIRECTORIES)
+        set_property(TARGET ${target} APPEND PROPERTY INTERFACE_SYSTEM_INCLUDE_DIRECTORIES ${directories})
+    endforeach()
+endif()
 
 # --- acestep.cpp and ggml (F-04, plan §9.4) ------------------------------------------------------------------------------
 set(SIDEMAN_ACESTEP_DIR "${SIDEMAN_EXTERNAL_DIR}/acestep.cpp")

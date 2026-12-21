@@ -1,6 +1,6 @@
 # Continuous integration (plan §10.6, §11): builds on Linux, Windows and macOS, the test tiers T1 (unit), T2
-# (integration, Linux), T4 (pluginval, auval) and T5 (host-load), sanitizers, coverage and the lint gates, on every
-# push to main (ADR-023) and on pull requests.
+# (integration, Linux), T4 (pluginval, auval, clap-validator) and T5 (host-load: VST3, AU, CLAP), sanitizers, coverage
+# and the lint gates, on every push to main (ADR-023) and on pull requests.
 
 name: CI
 
@@ -19,6 +19,12 @@ permissions:
 
 env:
   PLUGINVAL_VERSION: v1.0.4
+  # clap-validator release assets with the SHA-256 digests GitHub publishes for them.
+  CLAP_VALIDATOR_VERSION: 0.4.1
+  CLAP_VALIDATOR_BUILD: 0.4.1-127-g152b982
+  CLAP_VALIDATOR_LINUX_SHA256: 49edadcfb407ea0dd946ce418300e853fbd2660fa4b0d00e4f19ff8eef24ad90
+  CLAP_VALIDATOR_WINDOWS_SHA256: d935c3af0a45c3911ea2e900f4aa5d6709dac82bb485f0c4ce28648ab2cd0c10
+  CLAP_VALIDATOR_MACOS_SHA256: bbec8cd7d18274e549d5d8c12ece3cec54be966129388dd2e742b9957f2ba9f1
   VULKAN_SDK_VERSION: 1.4.370.0
   VULKAN_SDK_LINUX_SHA256: bb620dd5874ca198e07aebaff9a5824af6dc15074927dc93c43dc525bf42fdc4
   VULKAN_SDK_WINDOWS_SHA256: 05b984f7279c82b5e4cee9db326ade1f759230fa07a37f5f1f486f158f3a4102
@@ -50,6 +56,8 @@ jobs:
         run: python3 tools/ci/verify_pins.py
       - name: Model manifest
         run: python3 tools/models/fetch_models.py --validate
+      - name: Licence notices up to date
+        run: python3 tools/licenses/generate_notices.py --check
       - name: Shell scripts
         run: shellcheck tools/dev/check_prereqs.sh
       - name: Markdown
@@ -109,6 +117,20 @@ jobs:
         run: |
           python3 tools/ci/run_pluginval.py --pluginval "$RUNNER_TEMP/pluginval/pluginval" \
             build/ci-linux/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3
+      - name: Install clap-validator
+        run: |
+          archive="clap-validator-${CLAP_VALIDATOR_BUILD}-ubuntu-22.04.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/free-audio/clap-validator/releases/download/${CLAP_VALIDATOR_VERSION}/$archive"
+          echo "${CLAP_VALIDATOR_LINUX_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/clap-validator"
+          unzip -o "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/clap-validator"
+          tar -xzf "$RUNNER_TEMP"/clap-validator/clap-validator-*-ubuntu-22.04.tar.gz -C "$RUNNER_TEMP/clap-validator"
+          chmod +x "$RUNNER_TEMP/clap-validator/clap-validator"
+      - name: clap-validator (T4)
+        run: |
+          python3 tools/ci/run_clap_validator.py --clap-validator "$RUNNER_TEMP/clap-validator/clap-validator" \
+            build/ci-linux/plugins/sideman/Sideman_artefacts/Release/CLAP/Sideman/Sideman.clap
       - name: Cache the core model set
         uses: actions/cache@v6
         with:
@@ -120,6 +142,7 @@ jobs:
         run: |
           mkdir -p artifact
           cp -R build/ci-linux/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3 artifact/
+          cp -R build/ci-linux/plugins/sideman/Sideman_artefacts/Release/CLAP/Sideman artifact/
           cp build/ci-linux/plugins/tests/sideman-testhost_artefacts/Release/sideman-testhost artifact/
           tar -czf sideman-linux-x86_64.tar.gz -C artifact .
       - uses: actions/upload-artifact@v7
@@ -148,6 +171,8 @@ jobs:
         run: |
           artifact/sideman-testhost artifact/Sideman.vst3
           xvfb-run -a artifact/sideman-testhost --with-editor artifact/Sideman.vst3
+          artifact/sideman-testhost artifact/Sideman/Sideman.clap
+          xvfb-run -a artifact/sideman-testhost --with-editor artifact/Sideman/Sideman.clap
       - name: pluginval, strictness 10 (T4)
         run: |
           curl -fsSL -o "$RUNNER_TEMP/pluginval.zip" \
@@ -155,6 +180,20 @@ jobs:
           unzip -o "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
           chmod +x "$RUNNER_TEMP/pluginval/pluginval"
           python3 tools/ci/run_pluginval.py --pluginval "$RUNNER_TEMP/pluginval/pluginval" artifact/Sideman.vst3
+      - name: Install clap-validator
+        run: |
+          archive="clap-validator-${CLAP_VALIDATOR_BUILD}-ubuntu-22.04.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/free-audio/clap-validator/releases/download/${CLAP_VALIDATOR_VERSION}/$archive"
+          echo "${CLAP_VALIDATOR_LINUX_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/clap-validator"
+          unzip -o "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/clap-validator"
+          tar -xzf "$RUNNER_TEMP"/clap-validator/clap-validator-*-ubuntu-22.04.tar.gz -C "$RUNNER_TEMP/clap-validator"
+          chmod +x "$RUNNER_TEMP/clap-validator/clap-validator"
+      - name: clap-validator (T4)
+        run: |
+          python3 tools/ci/run_clap_validator.py --clap-validator "$RUNNER_TEMP/clap-validator/clap-validator" \
+            artifact/Sideman/Sideman.clap
 
   sanitizers:
     name: Linux ${{ matrix.preset }}
@@ -246,10 +285,23 @@ jobs:
           python tools/ci/run_pluginval.py --pluginval "$env:RUNNER_TEMP\pluginval\pluginval.exe" `
             build/ci-windows/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: clap-validator (T4)
+        shell: pwsh
+        run: |
+          $archive = "$env:RUNNER_TEMP\clap-validator.zip"
+          Invoke-WebRequest -Uri "https://github.com/free-audio/clap-validator/releases/download/$env:CLAP_VALIDATOR_VERSION/clap-validator-$env:CLAP_VALIDATOR_BUILD-windows.zip" -OutFile $archive
+          $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLower()
+          if ($hash -ne $env:CLAP_VALIDATOR_WINDOWS_SHA256) { throw "clap-validator SHA-256 mismatch: $hash" }
+          Expand-Archive -Force $archive "$env:RUNNER_TEMP\clap-validator"
+          python tools/ci/run_clap_validator.py --clap-validator "$env:RUNNER_TEMP\clap-validator\clap-validator.exe" `
+            build/ci-windows/plugins/sideman/Sideman_artefacts/Release/CLAP/Sideman/Sideman.clap
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
         with:
           name: sideman-windows-x64
-          path: build/ci-windows/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3
+          path: |
+            build/ci-windows/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3
+            build/ci-windows/plugins/sideman/Sideman_artefacts/Release/CLAP/Sideman
           retention-days: 7
 
   macos:
@@ -289,7 +341,8 @@ jobs:
       - name: Ad-hoc signing and verification
         run: |
           for bundle in build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3 \
-                        build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/AU/Sideman.component; do
+                        build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/AU/Sideman.component \
+                        build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/CLAP/Sideman.clap; do
             codesign --force --deep --sign - "$bundle"
             codesign --verify --deep --strict "$bundle"
             find "$bundle" -type f -perm -u+x -exec lipo -info {} \;
@@ -300,7 +353,7 @@ jobs:
           killall -9 AudioComponentRegistrar || true
       - name: auval (T4)
         run: auval -v aufx Sdmn B1st
-      - name: Unit and host-load tests, VST3 and AU (T1, T5)
+      - name: Unit and host-load tests, VST3, AU and CLAP (T1, T5)
         run: ctest --preset ci-macos-universal -L "unit|hostload"
       - name: Engine crash reports
         if: failure()
@@ -320,11 +373,26 @@ jobs:
           python3 tools/ci/run_pluginval.py --pluginval "$pluginval" \
             build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3
           python3 tools/ci/run_pluginval.py --pluginval "$pluginval" "$COMPONENT"
+      - name: Install clap-validator
+        run: |
+          archive="clap-validator-${CLAP_VALIDATOR_BUILD}-macos-universal.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/free-audio/clap-validator/releases/download/${CLAP_VALIDATOR_VERSION}/$archive"
+          echo "${CLAP_VALIDATOR_MACOS_SHA256}  $RUNNER_TEMP/$archive" | shasum -a 256 --check
+          mkdir -p "$RUNNER_TEMP/clap-validator"
+          unzip -o "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/clap-validator"
+          tar -xzf "$RUNNER_TEMP"/clap-validator/clap-validator-*-macos-universal.tar.gz -C "$RUNNER_TEMP/clap-validator"
+          chmod +x "$RUNNER_TEMP/clap-validator/clap-validator"
+      - name: clap-validator (T4)
+        run: |
+          python3 tools/ci/run_clap_validator.py --clap-validator "$RUNNER_TEMP/clap-validator/clap-validator" \
+            build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/CLAP/Sideman.clap
       - name: Collect the signed plugins
         run: |
           mkdir -p artifact
           cp -R build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3 artifact/
           cp -R build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/AU/Sideman.component artifact/
+          cp -R build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/CLAP/Sideman.clap artifact/
           ditto -c -k --keepParent artifact sideman-macos-universal.zip
       - uses: actions/upload-artifact@v7
         with:
@@ -369,3 +437,17 @@ jobs:
           pluginval="$RUNNER_TEMP/pluginval/pluginval.app/Contents/MacOS/pluginval"
           python3 tools/ci/run_pluginval.py --pluginval "$pluginval" artifact/Sideman.vst3
           python3 tools/ci/run_pluginval.py --pluginval "$pluginval" "$COMPONENT"
+      - name: Install clap-validator
+        run: |
+          archive="clap-validator-${CLAP_VALIDATOR_BUILD}-macos-universal.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/free-audio/clap-validator/releases/download/${CLAP_VALIDATOR_VERSION}/$archive"
+          echo "${CLAP_VALIDATOR_MACOS_SHA256}  $RUNNER_TEMP/$archive" | shasum -a 256 --check
+          mkdir -p "$RUNNER_TEMP/clap-validator"
+          unzip -o "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/clap-validator"
+          tar -xzf "$RUNNER_TEMP"/clap-validator/clap-validator-*-macos-universal.tar.gz -C "$RUNNER_TEMP/clap-validator"
+          chmod +x "$RUNNER_TEMP/clap-validator/clap-validator"
+      - name: clap-validator on the x86_64 slice (T4)
+        run: |
+          python3 tools/ci/run_clap_validator.py --clap-validator "$RUNNER_TEMP/clap-validator/clap-validator" \
+            artifact/Sideman.clap
