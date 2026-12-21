@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <chrono>
 #include <thread>
+#include <utility>
 
 #if !defined(_WIN32)
 #include <sys/stat.h>
@@ -112,6 +113,21 @@ const auto neverStop = []
 {
     return false;
 };
+
+// The engine reports ready before its compute backends have loaded: they load in the background, and health lists
+// none until then.
+sideman::EngineHealth healthOnceBackendsLoaded(const sideman::EngineClient& client, sideman::EngineHealth health)
+{
+    const auto deadline = std::chrono::steady_clock::now() + 2min;
+    while (health.backends.empty() && std::chrono::steady_clock::now() < deadline)
+    {
+        std::this_thread::sleep_for(20ms);
+        auto next = client.health();
+        REQUIRE(next.ok());
+        health = std::move(next).value();
+    }
+    return health;
+}
 } // namespace
 
 TEST_CASE("The launcher starts an engine on demand and the engine reports its health", "[engine]")
@@ -129,8 +145,9 @@ TEST_CASE("The launcher starts an engine on demand and the engine reports its he
     CHECK(health.protocol == sideman::product::engineProtocol);
     CHECK(health.pid == connection.value().discovery.pid);
     CHECK(health.uptimeSeconds >= 0.0);
-    CHECK(std::ranges::find(health.backends, "CPU") != health.backends.end());
     CHECK_FALSE(health.activeDevice.has_value());
+    const auto loaded = healthOnceBackendsLoaded(connection.value().client, health);
+    CHECK(std::ranges::find(loaded.backends, "CPU") != loaded.backends.end());
 
 #if !defined(_WIN32)
     struct stat status{};

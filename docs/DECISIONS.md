@@ -306,6 +306,8 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     compared in constant time; every route requires it (401 with `{"error":{"code":"unauthorized",…}}` otherwise).
   - `GET /v1/health` reports `backends` as the names of the compute backends the engine loaded from its own folder
     (e.g. `["Vulkan","CPU"]`) and `active_device: null` while no models are loaded (device selection is P2.2/P3.1).
+    The backends load on a background thread while the engine starts up and serves, so `backends` is empty until
+    loading has finished (amended in P0.8, see ADR-032).
     `POST /v1/shutdown` stops the engine gracefully (used by *Restart engine*).
   - The engine stops on `/v1/shutdown`, SIGINT/SIGTERM (console control events on Windows) or after the idle timeout
     (`--idle-timeout <seconds>`, default 600); SIGPIPE is ignored. ggml's diagnostics go to the engine log.
@@ -478,6 +480,9 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     channel pairs to every bus, so through JUCE the AU is asked only for the layouts it can express.
   - When the editor check cannot reach the engine, the test host prints the last discovery result and the files and
     logs in its temporary storage folder; on macOS a failed job prints the engine's crash reports.
+  - The macOS job found that ggml's Metal backend compiles its shader library when it registers, which took 22 s on
+    the arm64 runner. The engine loaded its compute backends before it wrote its discovery file, so it missed the
+    plugin's 20 s launch timeout (plan §8.3). It now loads them on a background thread (ADR-026).
   - Actions by major version: `checkout@v7`, `cache@v6`, `upload-artifact@v7`, `download-artifact@v8`; markdownlint-cli2
     0.25.0; pluginval v1.0.4.
   - New gate scripts: `tools/ci/check_no_placeholders.py` and `tools/ci/check_ui_terms.py` (plan §10.6; the UI term list

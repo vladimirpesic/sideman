@@ -10,8 +10,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <ggml-backend.h>
 
+#include <algorithm>
+#include <chrono>
+#include <optional>
 #include <set>
 #include <string>
+#include <thread>
+#include <vector>
 
 #if !defined(_WIN32)
 #include <sys/stat.h>
@@ -129,6 +134,53 @@ TEST_CASE("Compute library messages reach the engine log only while routed", "[l
 
     CHECK(ggml_backend_load(missing.toRawUTF8()) == nullptr); // ggml's default logger again
     CHECK(logFile.loadFileAsString() == routed);
+}
+
+namespace
+{
+// The folder the engine is built in, where ggml's backend modules are when they are loaded at run time.
+juce::File engineDirectory()
+{
+    return {SIDEMAN_TEST_ENGINE_DIRECTORY};
+}
+} // namespace
+
+TEST_CASE("Compute backends load in the background and are logged", "[backends]")
+{
+    const sideman::test::TemporaryFolder folder;
+    const auto logs = folder.path().getChildFile("logs");
+    Log log(logs);
+    REQUIRE(log.open().ok());
+    std::optional<std::vector<std::string>> names;
+    {
+        const ComputeLibraryLogRoute route(log);
+        const ComputeBackendLoader loader(engineDirectory(), log);
+        // Loading can take many seconds: ggml's Metal backend compiles its shaders when it registers.
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes(2);
+        names = loader.names();
+        while (!names.has_value() && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            names = loader.names();
+        }
+    }
+    REQUIRE(names.has_value());
+    const auto loaded = names.value_or(std::vector<std::string>{});
+    CHECK(std::ranges::find(loaded, "CPU") != loaded.end());
+    CHECK(logs.getChildFile("engine.log").loadFileAsString().contains("Compute backends: "));
+}
+
+TEST_CASE("The compute backend loader finishes loading before it is destroyed", "[backends]")
+{
+    const sideman::test::TemporaryFolder folder;
+    const auto logs = folder.path().getChildFile("logs");
+    Log log(logs);
+    REQUIRE(log.open().ok());
+    {
+        const ComputeLibraryLogRoute route(log);
+        const ComputeBackendLoader loader(engineDirectory(), log);
+    }
+    CHECK(logs.getChildFile("engine.log").loadFileAsString().contains("Compute backends: "));
 }
 
 #if !defined(_WIN32)

@@ -5,6 +5,7 @@
 
 #include <mutex>
 #include <string_view>
+#include <utility>
 
 namespace sideman::engine
 {
@@ -41,6 +42,14 @@ Log::Level levelFor(ggml_log_level level, Log::Level previous) noexcept
         return Log::Level::info;
     }
     return Log::Level::info;
+}
+
+std::string joined(const std::vector<std::string>& names)
+{
+    std::string text;
+    for (const auto& name : names)
+        text += (text.empty() ? "" : ", ") + name;
+    return text.empty() ? "none" : text;
 }
 
 void forwardComputeLibraryLog(ggml_log_level level, const char* text, void* /*userData*/)
@@ -92,5 +101,29 @@ std::vector<std::string> loadComputeBackends(const juce::File& directory)
     for (std::size_t index = 0; index < count; ++index)
         names.emplace_back(ggml_backend_reg_name(ggml_backend_reg_get(index)));
     return names;
+}
+
+ComputeBackendLoader::ComputeBackendLoader(juce::File directory, Log& log)
+    : loader(
+          [this, folder = std::move(directory), &log]
+          {
+              auto names = loadComputeBackends(folder);
+              log.info("Compute backends: " + joined(names));
+              const std::scoped_lock lock(mutex);
+              loaded = std::move(names);
+          })
+{
+}
+
+ComputeBackendLoader::~ComputeBackendLoader()
+{
+    if (loader.joinable())
+        loader.join();
+}
+
+std::optional<std::vector<std::string>> ComputeBackendLoader::names() const
+{
+    const std::scoped_lock lock(mutex);
+    return loaded;
 }
 } // namespace sideman::engine

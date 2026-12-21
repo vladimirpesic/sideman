@@ -71,6 +71,7 @@ std::int64_t currentProcessId()
 }
 #endif
 
+// `backends` lists the compute backends loaded so far: none while they are still loading.
 std::string healthJson(std::int64_t pid, std::chrono::steady_clock::time_point started,
                        const std::vector<std::string>& backends)
 {
@@ -86,14 +87,6 @@ std::string healthJson(std::int64_t pid, std::chrono::steady_clock::time_point s
         names.append(name);
     root.setNull("active_device");
     return writer.toString();
-}
-
-std::string joined(const std::vector<std::string>& names)
-{
-    std::string text;
-    for (const auto& name : names)
-        text += (text.empty() ? "" : ", ") + name;
-    return text.empty() ? "none" : text;
 }
 
 // Removes the discovery file if it still describes this engine.
@@ -137,6 +130,9 @@ int runEngine(const EngineOptions& options)
     log.info(std::string("Engine ") + product::version + " starting (protocol "
              + std::to_string(product::engineProtocol) + ", pid " + std::to_string(pid) + ")");
     const ComputeLibraryLogRoute computeLibraryLog(log); // ends before `log`, also for messages logged at exit
+    // Ends before the route: the backends load while the engine starts up and serves (plan §8.3).
+    const ComputeBackendLoader backends(
+        juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory(), log);
     if (!signalsHandled)
         log.warning("Stop signals could not be handled; the engine stops on request or when idle");
 
@@ -158,15 +154,13 @@ int runEngine(const EngineOptions& options)
         return exitFailure;
     }
 
-    const auto executableDirectory =
-        juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
-    const auto backends = loadComputeBackends(executableDirectory);
-    log.info("Compute backends: " + joined(backends));
-
     std::atomic<bool> shutdownRequested{false};
-    HttpServer server(token.value(),
-                      HttpServer::Routes{.health = [&] { return healthJson(pid, startedSteady, backends); },
-                                         .shutdown = [&] { shutdownRequested = true; }});
+    HttpServer server(
+        token.value(),
+        HttpServer::Routes{
+            .health = [&]
+            { return healthJson(pid, startedSteady, backends.names().value_or(std::vector<std::string>{})); },
+            .shutdown = [&] { shutdownRequested = true; }});
 
     const auto port = server.bind();
     if (!port.ok())
