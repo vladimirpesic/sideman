@@ -25,6 +25,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   *Restart engine*; the engine embedded in the plugin bundle; `sideman-testhost`; `tools/ci/run_pluginval.py`.
 - Fixture corpus (P0.6): 24 composed test songs, two per genre family, with mixes, per-instrument stems and exact
   note-level ground truth; tools to compose, render and verify them (`tools/fixtures/`).
+- Model manifest and fetch tool (P0.7): `engine/models/manifest.json` (seven model sets pinned to one repository
+  commit, with sizes and SHA-256), `tools/models/make_manifest.py` and `tools/models/fetch_models.py` (resumable,
+  verified downloads into the per-user models folder).
 
 ### Changed
 

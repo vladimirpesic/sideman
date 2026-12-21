@@ -415,3 +415,36 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     (format, exact length, mix peak, non-silent stems, mix equal to the sum of the stems, stem onsets within
     −5…+50 ms of the first note; measured 1.6–29 ms).
 - **Consequences:** The repository grows by 179 MB once; tests read `fixtures/songs/` directly on every OS.
+
+## ADR-031: Model manifest pinned to commit 666ac70
+
+- **Date:** 2026-12-21 · **Status:** accepted · **Task:** P0.7
+- **Context:** Plan F-12 and P0.7: the engine downloads model sets listed in a manifest with sizes and SHA-256 from a
+  pinned commit of `Serveurperso/ACE-Step-1.5-GGUF`.
+- **Decision:**
+  - `engine/models/manifest.json` pins commit `666ac70204440867d8c01ba4b119cc79c95b370a` (the repository's commit on
+    2026-12-21; MIT, not gated). Seven sets, eight files, 11.80 GB in total; file names as acestep.cpp's `models.sh`
+    uses them:
+
+    | Set | Display name | Files | Size |
+    | --- | --- | --- | --- |
+    | `ace-core` | Core | `vae-BF16.gguf`, `Qwen3-Embedding-0.6B-Q8_0.gguf` | 1.12 GB |
+    | `ace-lm-0.6B` | Arranger | `acestep-5Hz-lm-0.6B-Q8_0.gguf` | 0.71 GB |
+    | `ace-lm-1.7B` | Arranger | `acestep-5Hz-lm-1.7B-Q8_0.gguf` | 1.98 GB |
+    | `ace-dit-base-Q4_K_M` | Performer | `acestep-v15-base-Q4_K_M.gguf` | 1.45 GB |
+    | `ace-dit-base-Q8_0` | Performer | `acestep-v15-base-Q8_0.gguf` | 2.55 GB |
+    | `ace-dit-turbo-Q4_K_M` | Sketch performer | `acestep-v15-turbo-Q4_K_M.gguf` | 1.45 GB |
+    | `ace-dit-turbo-Q8_0` | Sketch performer | `acestep-v15-turbo-Q8_0.gguf` | 2.55 GB |
+
+    Sizes and SHA-256 come from the API tree (`lfs.oid`); URLs are `resolve/<commit>/<file>` and redirect once to the
+    file store, which honours range requests. The pinned URL's headers (`x-linked-size`, `x-linked-etag`) repeat size
+    and SHA-256, so `make_manifest.py --check` (weekly CI, plan §11) verifies the pins without downloading.
+  - Licence fields: MIT for every set; the text encoder derives from Qwen3-Embedding-0.6B (Apache-2.0), confirmed for
+    the notices in P11.3.
+  - `fetch_models.py` resolves the models folder exactly like the engine (plan §8.9, `SIDEMAN_MODELS_DIR`), verifies
+    present files by SHA-256, downloads missing ones to `<file>.part` with range resume and retries, checks free space,
+    verifies size and SHA-256 and renames atomically; on macOS it excludes the folder from Time Machine (`tmutil`).
+    Verified on 2026-12-21: download of `ace-core` interrupted and resumed; a present file with one changed byte is
+    detected and downloaded again.
+- **Consequences:** Updating the models means a new pin and a new ADR. CI fetches `ace-core` with this tool (P0.8);
+  the engine's downloader (P2.3) reads the same manifest.

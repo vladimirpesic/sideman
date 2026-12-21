@@ -1,0 +1,139 @@
+{
+ "format": 1,
+ "repository": "Serveurperso/ACE-Step-1.5-GGUF",
+ "commit": "666ac70204440867d8c01ba4b119cc79c95b370a",
+ "sets": [
+  {
+   "id": "ace-core",
+   "display_name": "Core",
+   "description": "VAE (BF16) and text encoder (Qwen3-Embedding-0.6B, Q8_0); needed by every audio task.",
+   "licence": "MIT (repository); the text encoder derives from Qwen3-Embedding-0.6B, Apache-2.0",
+   "used_by": [
+    "audio.analyze",
+    "audio.generate"
+   ],
+   "files": [
+    {
+     "name": "vae-BF16.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/vae-BF16.gguf",
+     "size": 337420928,
+     "sha256": "0599862ac5d15cd308e1d2e368373aea6c02e25ebd1737ad4a4562a0901b0ef8"
+    },
+    {
+     "name": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/Qwen3-Embedding-0.6B-Q8_0.gguf",
+     "size": 784144960,
+     "sha256": "972f23255e46adfe744a0eb9a0039f3c63988f65753b0968d776e8b27168c321"
+    }
+   ]
+  },
+  {
+   "id": "ace-lm-0.6B",
+   "display_name": "Arranger",
+   "description": "5 Hz language model, 0.6B parameters, Q8_0: song understanding, audio codes for lego, description polish. CPU tiers and GPUs with less than 12 GB.",
+   "licence": "MIT",
+   "used_by": [
+    "audio.analyze",
+    "audio.generate",
+    "prompt.polish"
+   ],
+   "files": [
+    {
+     "name": "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/acestep-5Hz-lm-0.6B-Q8_0.gguf",
+     "size": 709846656,
+     "sha256": "bdaf9e292d4470f31c19cafeaca1b74936a114667e3a85e5d33b65247e9908ec"
+    }
+   ]
+  },
+  {
+   "id": "ace-lm-1.7B",
+   "display_name": "Arranger",
+   "description": "5 Hz language model, 1.7B parameters, Q8_0: as ace-lm-0.6B, for GPUs with at least 12 GB.",
+   "licence": "MIT",
+   "used_by": [
+    "audio.analyze",
+    "audio.generate",
+    "prompt.polish"
+   ],
+   "files": [
+    {
+     "name": "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/acestep-5Hz-lm-1.7B-Q8_0.gguf",
+     "size": 1975837568,
+     "sha256": "726f99a82f050b32ebc5c5e36acaa9d7acd06bfe5e579a62b00e0d0d6d0b7ec6"
+    }
+   ]
+  },
+  {
+   "id": "ace-dit-base-Q4_K_M",
+   "display_name": "Performer",
+   "description": "Base DiT, Q4_K_M: lego and extract, and the FSQ codebook for understand. Tiers below 12 GB of VRAM or 24 GB of RAM.",
+   "licence": "MIT",
+   "used_by": [
+    "audio.analyze",
+    "audio.generate"
+   ],
+   "files": [
+    {
+     "name": "acestep-v15-base-Q4_K_M.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/acestep-v15-base-Q4_K_M.gguf",
+     "size": 1445710208,
+     "sha256": "942ec6a7bc11a40809af5f337063f2af2acc63e4fcd4a92b0cb42dc2bc7c41e8"
+    }
+   ]
+  },
+  {
+   "id": "ace-dit-base-Q8_0",
+   "display_name": "Performer",
+   "description": "Base DiT, Q8_0: as ace-dit-base-Q4_K_M, for GPUs with at least 12 GB of VRAM and CPUs with at least 24 GB of RAM.",
+   "licence": "MIT",
+   "used_by": [
+    "audio.analyze",
+    "audio.generate"
+   ],
+   "files": [
+    {
+     "name": "acestep-v15-base-Q8_0.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/acestep-v15-base-Q8_0.gguf",
+     "size": 2549527936,
+     "sha256": "10329f321010cedc3571c24b6371d002ce49238f48be47def4a1c76bf27ee150"
+    }
+   ]
+  },
+  {
+   "id": "ace-dit-turbo-Q4_K_M",
+   "display_name": "Sketch performer",
+   "description": "Turbo DiT, Q4_K_M: text2music in 8 steps when there is no song (text_then_extract).",
+   "licence": "MIT",
+   "used_by": [
+    "audio.generate"
+   ],
+   "files": [
+    {
+     "name": "acestep-v15-turbo-Q4_K_M.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/acestep-v15-turbo-Q4_K_M.gguf",
+     "size": 1445710272,
+     "sha256": "55b4d8514850f3d0f82536f37e99673aaf48df802b5ae5b153eea32a2e2daa5e"
+    }
+   ]
+  },
+  {
+   "id": "ace-dit-turbo-Q8_0",
+   "display_name": "Sketch performer",
+   "description": "Turbo DiT, Q8_0: as ace-dit-turbo-Q4_K_M, for the tiers that use Q8_0.",
+   "licence": "MIT",
+   "used_by": [
+    "audio.generate"
+   ],
+   "files": [
+    {
+     "name": "acestep-v15-turbo-Q8_0.gguf",
+     "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/acestep-v15-turbo-Q8_0.gguf",
+     "size": 2549528000,
+     "sha256": "288f708a61cfc241013a98a62f98ba331f83fe34d0d3559acdd9b0f6a2f7cd6b"
+    }
+   ]
+  }
+ ]
+}
