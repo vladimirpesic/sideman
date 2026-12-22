@@ -19,7 +19,7 @@ function toggle(app, { labelId, tip, value, onChange, note, badge }) {
 
 function choice(app, { labelId, tip, options, value, onChange }) {
   const current = options.find((option) => option.value === value) ?? options[0];
-  const element = h("button", { type: "button", class: "option-button wide" }, h("span", { class: "option-value" }, current.label), icon("chevronDown"));
+  const element = h("button", { type: "button", class: "option-button" }, h("span", { class: "option-value" }, current.label), icon("chevronDown"));
   element.addEventListener("click", () => {
     app.popovers.menu({
       anchor: element,

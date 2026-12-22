@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "metal_01",
+ "heard": {
+  "caption": "An explosive burst of high-energy Japanese rock, driven by a hyper-fast, distorted electric guitar riff playing a frantic melodic line. A powerful, driving drum beat with crashing cymbals propels the track forward relentlessly. Underneath, a solid bass guitar locks in with the drums, providing a thick, propulsive foundation. The production is dense and aggressive, capturing the raw intensity of a live performance before cutting off abruptly.",
+  "bpm": 188,
+  "keyscale": "D major",
+  "timesignature": "4",
+  "duration": 16.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 160,
+  "keyscale": "E minor",
+  "time_signature": "4/4",
+  "duration_s": 15.0
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 25.8
+ }
+}

@@ -1,7 +1,7 @@
 # Sideman UX specification
 
-Status: task P1.1 of the development plan. The open choices were decided by the owner on 2026-12-22 (§14); the
-specification as a whole is approved with the prototype in P1.4.
+Status: task P1.1 of the development plan. The open choices were decided by the owner on 2026-12-22 (§14), and two
+layouts after the prototype (P1.3, D22 and D23); the specification as a whole is approved with the prototype in P1.4.
 
 This document turns plan §5 (user experience), §6.8–§6.9 (description guidance) and Appendix J (guidance content) into
 a complete specification of the plugin's screens, states, flows and copy. It also draws on plan §2 (product), §6.7
@@ -110,7 +110,7 @@ Some controls exist only if a later task confirms that they work. They are marke
 | --- | --- | --- |
 | Header | 48 | Sideman mark and name, engine status chip, Settings button |
 | Listen | 120 | Step heading, Listen actions or song card |
-| Describe | 268 | Step heading with ⓘ guide, instrument tiles, suggestion carousel, description editor, balance dots and check line |
+| Describe | 268 | Step heading with ⓘ guide, instrument tiles, suggestion carousel, description editor, guidance strip (balance dots and dimension menus) and check line |
 | Generate | 76 | Step heading, Quality, Takes, *More options*, *Generate*; progress replaces the controls while generating |
 | Takes | 128 | Takes tray (empty-state text until the first takes exist) |
 
@@ -126,11 +126,12 @@ Some controls exist only if a later task confirms that they work. They are marke
   project, and the song chips (tempo, time signature, key, style). A small "Replace" text button at the right edge of
   the card returns to the three ways in without removing the current song until a new one is captured.
 - **Describe:** the instrument tiles (one row of ten), the suggestion carousel (cards, ‹ ›, ↻), the description editor
-  (text with chips and the *Polish* button), and under it the guidance strip: four balance dots on the left, the check
-  line to their right, the dimension menus ("+ Sound", "+ Playing", "+ Feel", "+ Style") at the right end. The guidance
-  strip always has its height reserved.
-- **Generate:** Quality (Draft, Good, Best), Takes (1, 2, 3), the *More options* row toggle and the *Generate* button
-  with its shortcut. While generating, the controls cross-fade into the progress ring, the phase list, the time
+  (text with chips and the *Polish* button), and under it the guidance strip: four balance dots on the left and the
+  dimension menus ("+ Sound", "+ Playing", "+ Feel", "+ Style") at the right end. The check line has its own line under
+  the strip (D22); in short windows it moves into the strip, between the dots and the menus (§3.4). The strip and the
+  check line always have their height reserved.
+- **Generate:** Quality (Draft, Good, Best), Takes (1, 2, 3), the *More options* toggle (it opens the More options
+  popover, D23) and the *Generate* button with its shortcut. While generating, the controls cross-fade into the progress ring, the phase list, the time
   estimate and *Cancel*.
 - **Takes:** the tray header ("Takes" with a count, *With song* / *Alone*, the take level slider, *Compare*, and the
   "Takes muted" badge when take playback is off) and a horizontally scrolling row of take cards. The tray footer holds *Place on track* (REAPER) or the drag hint (other
@@ -141,7 +142,7 @@ Some controls exist only if a later task confirms that they work. They are marke
 | Overlay | Used for | Placement and behaviour |
 | --- | --- | --- |
 | Slide-over panel | Settings, *How to describe a part* guide | Slides in from the right edge (360 px wide, full height under the header); glass surface; Esc or the close button closes; focus moves into the panel and returns to the opening control afterwards. Only one slide-over at a time. |
-| Popover | Engine status, key chooser, take details, variations, Grab track picker, drop position | Anchored to its control with a small arrow; glass surface at elevation 2; closes on Esc, on outside click and when its control scrolls away. |
+| Popover | Engine status, key chooser, take details, variations, More options, Grab track picker, drop position | Anchored to its control with a small arrow; glass surface at elevation 2; closes on Esc, on outside click and when its control scrolls away. |
 | Menu | Take card ⋯, chip alternatives, dimension menus | Like a popover; arrow keys move, Enter chooses, typing filters menus with a search field. |
 | Banner | Errors and warnings that need an action | Inline at the top of the region the problem belongs to (header for engine problems); pushes nothing: it overlays the region's top edge inside reserved space and has a fix button and ×. |
 | Toast | Confirmations with an optional action (*Undo*, *Show in folder*) | Bottom centre above the tray; 6 s (10 s when it carries *Undo*); hover pauses the timer; at most one at a time, a new one replaces the old one. |
@@ -159,8 +160,9 @@ image. A slide-over closes open popovers and menus. Tooltips never appear while 
   "Quality" and "Takes" labels (the labels remain the accessible names); the tray shows about three cards.
 - **Short (520–599 px):** the description editor shows two lines and scrolls; the tray height drops to 112 px; the
   song card's waveform height drops from 40 to 28 px, so the Listen region drops from 120 to 100 px; the Describe
-  region tightens its spacing and the suggestion cards show their title and description on one line (measured in the
-  prototype, P1.3: without these the editor gets less than two lines at 760 × 520).
+  region tightens its spacing, the suggestion cards show their title and description on one line, and the check line
+  moves into the guidance strip (measured in the prototype, P1.3: without these the editor gets less than two lines at
+  760 × 520).
 - **Large (≥ 1280 px wide):** the carousel shows up to six cards; the tray shows more cards; nothing else grows.
 - No region ever disappears; nothing reflows into a second column.
 
@@ -526,8 +528,8 @@ changes nothing; the user's choice is stored with the project.
   The time estimate under it ("{eta} per take") comes from measurements on this computer.
 - **Takes:** 1, 2 or 3. Default 1 when the engine runs on the processor, 2 on a graphics card; stored with the
   project. Each take is a different performance of the same description.
-- **More options:** a collapsed row under the controls ("More options", `ui.generate.moreOptions`; open or closed is
-  stored with the project). Contents (§7.7): *Follow description* (conditional (P5.6)), *Variation* (conditional
+- **More options:** the toggle "More options" (`ui.generate.moreOptions`) opens a popover above it (D23); the values
+  are stored with the project. Contents (§7.7): *Follow description* (conditional (P5.6)), *Variation* (conditional
   (P5.6)), *Performance* (New each time or Keep), *Avoid* (conditional (P5.6)), *Reset to defaults*.
 - **Generate** (Ctrl/Cmd+Enter): checks the reasons of §5.5, then submits one generation with the chosen number of
   takes. The button morphs into the progress ring and the phase list (§9.2). Take cards appear in the tray as each take
@@ -664,7 +666,7 @@ A slide-over from the header's Settings button. Sections in this order; every co
 ### 6.14 Reopening a project
 
 - The window opens with what was there: the song card (from the stored capture) with its chips, the instrument, the
-  description, Quality, Takes, *More options*, the takes in their order and the selected take. Suggestions are fetched
+  description, Quality, Takes, the *More options* values, the takes in their order and the selected take. Suggestions are fetched
   again when the engine is ready.
 - Takes kept with the project are found in Sideman's kept-takes folder (plan §8.9); missing ones show "Audio missing"
   (§5.6). Embedded takes are restored from the project, and their notes are written out again.
@@ -882,9 +884,12 @@ show the amber icon; a tempo outside 30–300 BPM shows how it is generated.
 | Avoid | empty text field, up to 100 characters; placeholder "e.g. distortion, reverb" | Avoid | `ui.options.avoid` | Conditional (P5.6) |
 | Reset to defaults | text button | Reset to defaults | `ui.options.reset` | always |
 
+- The popover (D23) has a title ("More options") and one control per line: its label at the left, a segmented control
+  at the right (*Avoid*: a text field), and *Reset to defaults* at the bottom. Controls removed after P5.6 leave no
+  gap.
 - *Keep* reuses the performance number of the selected take, or of the last take when none is selected, and shows it
   ("Keep #48213"). With no takes yet, *Keep* picks a new number and keeps it.
-- The row's open or closed state and its values are stored with the project.
+- The values are stored with the project; the popover always opens from its toggle and closes like every popover.
 
 ### 7.8 Take details
 
@@ -1356,8 +1361,9 @@ With REAPER's functions available (VST3 now; CLAP after P6.2; AU after verificat
 
 ## 14. Decisions
 
-Choices the plan left open, decided by the owner on 2026-12-22 (each the recommended option of the decision
-questionnaire). The sections named in the last column carry the details.
+Choices the plan left open, decided by the owner on 2026-12-22 (D1–D21: each the recommended option of the decision
+questionnaire; D22 and D23: the layouts the prototype proposed, P1.3). The sections named in the last column carry the
+details.
 
 | # | Topic | Decision | Plan reference | Details |
 | --- | --- | --- | --- | --- |
@@ -1382,6 +1388,8 @@ questionnaire). The sections named in the last column carry the details.
 | D19 | Esc while generating | Esc cancels a generation only while the progress ring or *Cancel* has keyboard focus; elsewhere it only closes tooltips, menus, popovers and panels. | §5.7 | §6.8, §10 |
 | D20 | Engine chip wording | "Engine ready · CPU" or "· GPU"; the tooltip and popover spell out the processor or graphics card. | §5.3 | §5.1 |
 | D21 | Smaller defaults | Newest takes enter at the left of the tray. Theme: Dark (default), Light, Match system. *Reduce motion & effects* follows the system by default. The empty Listen area's animated hints play at most three times per project; the tour runs once after the first download. Delete undo lasts 10 s, other toasts 6 s, paused while hovered. | §5.3, §5.5, §6.8 | §3.3, §5.6, §6.13, §6.16, §12 |
+| D22 | Check line placement | The check line has its own reserved line under the guidance strip; in short windows it sits in the strip between the balance dots and the dimension menus. In the strip at 960 px it had about 250 px, and two hints shrank to a few letters. | §6.8 | §3.2, §3.4 |
+| D23 | More options | A popover opened from the *More options* toggle, with segmented controls; the values are stored with the project. A row under the controls left the description editor less than two lines at 640 px. | §6.7 | §6.8, §7.7 |
 
 ## 15. Traceability
 

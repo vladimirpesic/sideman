@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "electronic_01",
+ "heard": {
+  "caption": "An energetic and driving electronic dance loop. A punchy four-on-the-floor drum machine beat provides a solid foundation for a bright, plucky synth lead playing a catchy, repetitive melody. Underneath, a rhythmic synth bassline propels the track forward, creating an upbeat and vibrant club-ready atmosphere.",
+  "bpm": 125,
+  "keyscale": "G major",
+  "timesignature": "4",
+  "duration": 11.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 124,
+  "keyscale": "A minor",
+  "time_signature": "4/4",
+  "duration_s": 15.483872
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 37.3
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "ambient_02",
+ "heard": {
+  "caption": "A short, looping instrumental piece with a strong nostalgic, video game soundtrack quality. A bright, bell-like synth carries a wistful and memorable melody over a bed of warm, sustained synth pads. A simple, clean synth bass provides a foundational harmony. The overall mood is contemplative and slightly melancholic, reminiscent of music from a classic RPG or a dreamy anime scene.",
+  "bpm": 120,
+  "keyscale": "C# minor",
+  "timesignature": "2",
+  "duration": 17.0,
+  "vocal_language": "tr"
+ },
+ "truth": {
+  "bpm": 90,
+  "keyscale": "C minor",
+  "time_signature": "3/4",
+  "duration_s": 16.000008
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 25.3
+ }
+}

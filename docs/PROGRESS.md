@@ -13,8 +13,8 @@
 | P0.9 | CLAP format | done | dc93d87, 44d2780; ADR-029 (amended: denormal warning accepted), ADR-033. CI run 50847361484 green on all nine jobs: clap-validator 0 problems on Linux, Windows, macOS arm64 and x86_64 (only warnings accepted by ADR-029); T5 CLAP on every OS and on the Linux artifact; licence notices generated and checked. Owner loaded the CLAP in REAPER on Ubuntu and saw "Engine ready" (2026-12-21) |
 | P1.1 | UX spec | done | 240a152; ADR-034. `design/UX_SPEC.md`: layout, components, all states and flows with final copy, description guidance, tooltip catalogue (§8), message and error catalogue (§9), keyboard, accessibility, motion, host variations. Open choices decided by the owner 2026-12-22 (§14, D1–D21); the specification as a whole is approved with the prototype in P1.4 |
 | P1.2 | Tokens and assets | done | ADR-035. `design/tokens.json` (both themes at WCAG AA, checked), `tools/design/generate_tokens.py` → `plugins/sideman/ui/DesignTokens.h` (CI `--check`, unit tests), Inter 4.1 variable font, Lucide 1.95.0 subset (50 icons) and three Sideman instrument icons, with licences; values approved with the prototype in P1.4 |
-| P1.3 | Clickable prototype | done | ADR-036. `design/prototype/` (run: `python3 -m http.server` from the repository root, open `/design/prototype/`): every region, state, flow and overlay of the specification with its copy read from `UX_SPEC.md` at run time, design values from `tokens.json` (`tokens.css` generated and checked), a simulated DAW built from the fixture songs, 74 jumps to states; checked in headless Chrome (all states, interactions, both themes, all window sizes, no console errors). Captions of the 24 fixture songs recorded with `ace-understand` (`tools/fixtures/record_captions.py`, `fixtures/captions/`). Two layout choices for P1.4 (check line, More options); `UX_SPEC.md` §3.4 amended for short windows |
-| P1.4 | Owner review | todo | |
+| P1.3 | Clickable prototype | done | ADR-036. `design/prototype/` (run: `python3 -m http.server` from the repository root, open `/design/prototype/`): every region, state, flow and overlay of the specification with its copy read from `UX_SPEC.md` at run time, design values from `tokens.json` (`tokens.css` generated and checked), a simulated DAW built from the fixture songs, 74 jumps to states; checked in headless Chrome (all states, interactions, both themes, all window sizes, no console errors). Captions of the 24 fixture songs recorded with `ace-understand` and both Arrangers, 0.6B and 1.7B (`tools/fixtures/record_captions.py`, `fixtures/captions/<arranger>/`). The owner kept both proposed layouts (2026-12-22, UX_SPEC D22, D23); `UX_SPEC.md` §3.4 amended for short windows |
+| P1.4 | Owner review | in-progress | Layouts decided 2026-12-22 (D22 check line on its own line, D23 More options in a popover); approval of the specification and the design values with the prototype pending |
 | P2.1 | Job system | todo | |
 | P2.2 | Hardware probe and tiers | todo | |
 | P2.3 | Model manager and downloader | todo | |
@@ -76,5 +76,5 @@
 
 ## Pending owner checks
 
-- P1.4: review the prototype with the specification and the design values; decide the two layout choices in
-  `design/prototype/README.md` ("For the owner's review").
+- P1.4: approve the specification (`design/UX_SPEC.md`) and the design values (`design/tokens.json`) with the
+  prototype (`design/prototype/README.md`).

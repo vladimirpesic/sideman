@@ -564,7 +564,7 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 
 ## ADR-034: UX specification
 
-- **Date:** 2026-12-22 · **Status:** accepted (decisions D1–D21 by the owner, 2026-12-22; the whole specification is
+- **Date:** 2026-12-22 · **Status:** accepted (decisions D1–D23 by the owner, 2026-12-22; the whole specification is
   approved with the prototype in P1.4) · **Task:** P1.1
 - **Context:** Plan §5, §6.8–§6.9 and Appendix J describe the user experience and draft its copy; P1.1 asks for a
   complete specification with final copy, which the prototype (P1.3) and the UI tasks (P6.5, Phase 7, P8.7) follow.
@@ -586,6 +586,9 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     installation; the engine chip says "CPU" or "GPU".
   - Copy corrections to the plan's drafts: the G1 hint and the guide footer say the key comes from the song, not the
     project; the *Embed takes* warning avoids a word the UI-terms gate forbids.
+  - After the prototype (P1.3, ADR-036) the owner kept its two layouts (D22, D23): the check line has its own line
+    under the guidance strip (in the strip in short windows), and More options opens in a popover with segmented
+    controls instead of a row under the Generate controls.
 - **Consequences:** The prototype (P1.3) is built from the specification; changes the owner asks for in P1.4 are made
   in the specification first. Plan Appendix B lists the three REAPER transport functions for P6.2.
 
@@ -625,8 +628,8 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 
 ## ADR-036: Clickable prototype and recorded captions
 
-- **Date:** 2026-12-22 · **Status:** accepted (the owner reviews the prototype and its two layout choices in P1.4) ·
-  **Task:** P1.3
+- **Date:** 2026-12-22 · **Status:** accepted (the owner kept both proposed layouts on 2026-12-22; the prototype is
+  reviewed with the specification in P1.4) · **Task:** P1.3
 - **Context:** P1.3 asks for a clickable prototype of the whole UX specification in plain HTML, CSS and JavaScript,
   with real copy and with real captions recorded by running `ace-understand` on the fixture songs.
 - **Decision:**
@@ -641,16 +644,18 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     screen-reader announcements are logged.
   - Suggestion cards and the description check's word lists are prototype content (`design/prototype/content/`)
     written from the specification's vocabulary; the engine's template library and vocabulary replace them in P5.1.
-  - `tools/fixtures/record_captions.py` runs `ace-understand` on every fixture mix with seed 42 on the processor and
-    writes `fixtures/captions/<song>.json` (what was heard, the known values, how it was recorded). On these General
-    MIDI renders the 0.6B Arranger got the key right in 3 of 24 songs (2 more as the relative key), the tempo in 10
-    (3 more at half or double), and described 10 songs as video-game music; the prototype shows this as it is.
-  - Two layouts differ from the specification for the owner's review, each with a switch in the harness: the check line
-    gets its own line under the guidance strip (in the strip it gets about 250 px at 960 px wide; it stays there in
-    short windows), and More options opens in a popover with segmented controls (the row leaves the editor less than
-    two lines at 640 px). Short windows needed a 100 px Listen region and tighter Describe spacing; `UX_SPEC.md` §3.4
-    says so.
+  - `tools/fixtures/record_captions.py` runs `ace-understand` on every fixture mix with a named Arranger and Performer
+    (files taken from the manifest), seed 42, on the processor, and writes `fixtures/captions/<arranger>/<song>.json`
+    (what was heard, the known values, how it was recorded). Both Arrangers are recorded. On these General MIDI
+    renders the 0.6B got the key right in 3 of 24 songs and the 1.7B in 4 (each 2 more as the relative key), the tempo
+    in 10 and 9, and both described about 10 songs as video-game music; the larger model is not clearly better here.
+    The prototype shows the 1.7B captions on its graphics-card computer and the 0.6B elsewhere, as they are.
+  - The prototype proposed two layouts that differ from the first version of the specification, and the owner kept
+    both (UX_SPEC D22, D23): the check line gets its own line under the guidance strip (in the strip it got about
+    250 px at 960 px wide; it stays there in short windows), and More options opens in a popover with segmented
+    controls (the row left the editor less than two lines at 640 px). Short windows needed a 100 px Listen region and
+    tighter Describe spacing (§3.4).
 - **Consequences:** P6.5 and Phase 7 build against the specification and this prototype, and P7.10 compares the plugin
   with it. Tempo and time signature come from the DAW, so unreliable listening affects only the key chip and the
-  suggestion ranking: P3.3 measures listening on real recordings and with the 1.7B Arranger, and P5.3 should not rank
-  on genre words from the caption alone.
+  suggestion ranking: P3.3 measures listening on real recordings, and P5.3 should not rank on genre words from the
+  caption alone.

@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "latin_01",
+ "heard": {
+  "caption": "An explosive burst of high-energy J-pop, kicking off with a triumphant synth brass fanfare and a driving, fast-tempo rock beat. The track is propelled by a punchy bassline and crunchy, distorted rhythm guitars. A powerful, high-pitched female vocal delivers an infectiously cheerful and energetic melody, characteristic of anime theme songs. The arrangement is dense and dynamic, packed with melodic synth leads and powerful fills, maintaining a constant state of exhilarating forward momentum from start to finish.",
+  "bpm": 150,
+  "keyscale": "D major",
+  "timesignature": "4",
+  "duration": 15.0,
+  "vocal_language": "ja"
+ },
+ "truth": {
+  "bpm": 132,
+  "keyscale": "D minor",
+  "time_signature": "4/4",
+  "duration_s": 14.54544
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 28.3
+ }
+}

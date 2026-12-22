@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "jazz_02",
+ "heard": {
+  "caption": "A clean, dry electric bass guitar plays a groovy, repeating riff. The tone is round and punchy, suggesting a direct input recording with minimal processing. The performance is tight and rhythmic, establishing a solid funk-rock foundation in a loop.",
+  "bpm": 176,
+  "keyscale": "A♭ major",
+  "timesignature": "4",
+  "duration": 14.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 132,
+  "keyscale": "G major",
+  "time_signature": "3/4",
+  "duration_s": 16.36362
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 32.8
+ }
+}

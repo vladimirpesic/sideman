@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "funk_01",
+ "heard": {
+  "caption": "A short, looping melodic phrase played on a bright, plucked synthesizer with a timbre reminiscent of a digital harpsichord or koto. The melody consists of a series of arpeggiated chords, creating a whimsical and slightly baroque or classical-inspired atmosphere. The track is purely instrumental and ends abruptly after the phrase completes.",
+  "bpm": 100,
+  "keyscale": "D minor",
+  "timesignature": "4",
+  "duration": 15.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 100,
+  "keyscale": "E minor",
+  "time_signature": "4/4",
+  "duration_s": 14.4
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 24.3
+ }
+}

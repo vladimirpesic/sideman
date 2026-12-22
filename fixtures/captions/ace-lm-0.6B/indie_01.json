@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "indie_01",
+ "heard": {
+  "caption": "A short, looping instrumental piece with a strong nostalgic, video game soundtrack quality. A bright, bell-like synth carries a gentle, arpeggiated melody over a bed of warm, sustained synth pads. A simple, clean drum machine provides a steady, unobtrusive beat, while a round synth bass anchors the chord progression. The overall mood is calm, dreamy, and slightly wistful, reminiscent of menu or town music from a classic JRPG.",
+  "bpm": 125,
+  "keyscale": "A major",
+  "timesignature": "4",
+  "duration": 16.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 124,
+  "keyscale": "F# minor",
+  "time_signature": "4/4",
+  "duration_s": 15.483872
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 27.7
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "blues_01",
+ "heard": {
+  "caption": "A clean, dry acoustic guitar plays a repeating, intricate fingerpicked chord progression. The performance has a steady, flowing quality with a slightly melancholic and introspective mood, characteristic of indie folk or a singer-songwriter intro. The recording is direct and unadorned, emphasizing the raw, natural tone of the instrument.",
+  "bpm": 143,
+  "keyscale": "C major",
+  "timesignature": "4",
+  "duration": 14.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 144,
+  "keyscale": "A major",
+  "time_signature": "4/4",
+  "duration_s": 20.000016
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 38.4
+ }
+}

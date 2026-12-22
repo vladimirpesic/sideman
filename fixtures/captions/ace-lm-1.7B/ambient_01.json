@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "ambient_01",
+ "heard": {
+  "caption": "A grand, sweeping orchestral piece driven by lush, layered string sections. The music unfolds with a powerful, cinematic theme, with soaring violin melodies soaring over rich, harmonic pads from the violas and cellos. The arrangement is majestic and emotionally resonant, building in intensity to create a heroic and inspiring atmosphere suitable for a film score or epic trailer music.",
+  "bpm": 136,
+  "keyscale": "G major",
+  "timesignature": "3",
+  "duration": 14.0,
+  "vocal_language": "zh"
+ },
+ "truth": {
+  "bpm": 70,
+  "keyscale": "D major",
+  "time_signature": "4/4",
+  "duration_s": 13.714288
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 128.7
+ }
+}

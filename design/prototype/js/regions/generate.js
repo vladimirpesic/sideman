@@ -45,14 +45,7 @@ export class Generate {
     this.lengthLabel = h("span", { class: "length-label" });
     this.moreToggle = h("button", { type: "button", class: "text-button more-toggle", "aria-expanded": "false" },
       icon("moreOptions"), h("span", {}, spec.text("ui.generate.moreOptions")), icon("chevronDown", "chevron"));
-    this.moreToggle.addEventListener("click", () => {
-      if (app.state.env.moreOptionsLayout === "popover") {
-        this.openOptionsPopover();
-        return;
-      }
-      app.state.generate.moreOpen = !app.state.generate.moreOpen;
-      app.update();
-    });
+    this.moreToggle.addEventListener("click", () => this.openOptionsPopover());
     app.tooltips.bind(this.moreToggle, "tip.generate.moreOptions");
     this.button = button(app, { label: spec.text("ui.generate.generate"), kind: "primary generate-button", shortcut: spec.osText("Ctrl/Cmd+Enter"),
       onClick: () => app.generate(this.button) });
@@ -70,64 +63,14 @@ export class Generate {
       h("span", { class: "spacer" }), h("div", { class: "progress-side" }, this.takeOf, this.left), this.cancel);
     app.tooltips.bind(this.progress.querySelector(".ring-wrap"), "tip.generate.cancel");
 
-    this.options = this.buildOptions();
     this.bannerSlot = h("div", { class: "banner-slot" });
-    this.body = h("div", { class: "region-body" }, h("div", { class: "generate-stage" }, this.controls, this.progress), this.options, this.bannerSlot);
+    this.body = h("div", { class: "region-body" }, h("div", { class: "generate-stage" }, this.controls, this.progress), this.bannerSlot);
     this.element = h("section", { class: "region generate", "aria-label": spec.text("ui.step.generate") },
       h("div", { class: "gutter" }, h("h2", { class: "step-heading" }, spec.text("ui.step.generate"))), this.body);
     this.bannerKey = "";
   }
 
-  // More options (§7.7) as compact menu buttons, so the row fits one line at every window width.
-  buildOptions() {
-    const app = this.app;
-    const spec = app.spec;
-    const option = (key, labelId, values, tip) => {
-      const value = h("span", { class: "option-value" });
-      const element = h("button", { type: "button", class: "option-button" }, h("span", { class: "option-label" }, spec.text(labelId)), value, icon("chevronDown"));
-      app.tooltips.bind(element, tip);
-      element.addEventListener("click", () => {
-        app.popovers.menu({
-          anchor: element,
-          label: spec.text(labelId),
-          width: 200,
-          placement: "above",
-          items: values.map(([choice, id]) => ({
-            label: spec.text(id),
-            checked: app.state.generate[key] === choice,
-            run: () => {
-              app.state.generate[key] = choice;
-              if (key === "performance" && choice === "keep" && !app.state.generate.keepSeed) {
-                const take = app.selectedTake() ?? app.state.takes[0];
-                app.state.generate.keepSeed = take ? take.seed : Math.floor(10000 + Math.random() * 89999);
-              }
-              app.update();
-            },
-          })),
-        });
-      });
-      return { element, value };
-    };
-    this.follow = option("follow", "ui.options.follow", [["balanced", "ui.options.balanced"], ["loose", "ui.options.loose"], ["strict", "ui.options.strict"]], "tip.generate.follow");
-    this.variation = option("variation", "ui.options.variation", [["balanced", "ui.options.balanced"], ["steady", "ui.options.steady"], ["adventurous", "ui.options.adventurous"]], "tip.generate.variation");
-    this.performance = option("performance", "ui.options.performance", [["new", "ui.options.newEachTime"], ["keep", "ui.options.keep"]], "tip.generate.performance");
-    const example = /placeholder "([^"]+)"/.exec(spec.table("7.7").rows.find((row) => row[0] === "Avoid")[1])[1];
-    this.avoid = h("input", { type: "text", class: "avoid-field", maxlength: "100", placeholder: example });
-    this.avoid.addEventListener("input", () => {
-      app.state.generate.avoid = this.avoid.value;
-    });
-    app.tooltips.bind(this.avoid, "tip.generate.avoid");
-    this.avoidGroup = h("label", { class: "avoid-group" }, h("span", { class: "option-label" }, spec.text("ui.options.avoid")), this.avoid);
-    const reset = textButton(app, { label: spec.text("ui.options.reset"), tip: "tip.generate.reset", onClick: () => {
-      Object.assign(app.state.generate, { follow: "balanced", variation: "balanced", performance: "new", keepSeed: null, avoid: "" });
-      this.avoid.value = "";
-      app.update();
-    } });
-    return h("div", { class: "options-row" }, this.follow.element, this.variation.element, this.performance.element, this.avoidGroup, reset);
-  }
-
-  // Review choice for P1.4: More options in a popover anchored to its toggle, so the editor keeps its lines at 640 px.
-  // Inside the popover the choices are segmented controls (§4); the row of the specification uses compact menus.
+  // More options (§6.8, §7.7, D23): a popover above its toggle, one segmented control per line.
   openOptionsPopover() {
     const app = this.app;
     const spec = app.spec;
@@ -165,7 +108,8 @@ export class Generate {
         const follow = segmented("follow", "ui.options.follow", [["loose", "ui.options.loose"], ["balanced", "ui.options.balanced"], ["strict", "ui.options.strict"]], "tip.generate.follow");
         const variation = segmented("variation", "ui.options.variation", [["steady", "ui.options.steady"], ["balanced", "ui.options.balanced"], ["adventurous", "ui.options.adventurous"]], "tip.generate.variation");
         const performance = segmented("performance", "ui.options.performance", [["new", "ui.options.newEachTime"], ["keep", null]], "tip.generate.performance");
-        const avoid = h("input", { type: "text", class: "avoid-field", maxlength: "100", placeholder: this.avoid.placeholder });
+        const example = /placeholder "([^"]+)"/.exec(spec.table("7.7").rows.find((row) => row[0] === "Avoid")[1])[1];
+        const avoid = h("input", { type: "text", class: "avoid-field", maxlength: "100", placeholder: example });
         avoid.value = generate.avoid;
         avoid.addEventListener("input", () => {
           generate.avoid = avoid.value;
@@ -248,21 +192,8 @@ export class Generate {
         : eta ? spec.text("msg.generate.etaPerTake", { eta }) : spec.text("msg.generate.etaUnknown");
     setDisabled(app, this.button, reason ? spec.text(reason) : null, "tip.generate.generate");
 
-    const inRow = app.state.env.moreOptionsLayout === "row";
-    const expanded = inRow ? generate.moreOpen : Boolean(this.optionsInPopover);
-    this.moreToggle.setAttribute("aria-expanded", String(expanded));
-    this.moreToggle.classList.toggle("open", expanded);
-    this.options.hidden = !(inRow && generate.moreOpen);
-    const conditional = app.state.env.conditional;
-    this.follow.element.hidden = !conditional;
-    this.variation.element.hidden = !conditional;
-    this.avoidGroup.hidden = !conditional;
-    this.follow.value.textContent = spec.text(`ui.options.${generate.follow}`);
-    this.variation.value.textContent = spec.text(`ui.options.${generate.variation}`);
-    this.performance.value.textContent = generate.performance === "keep"
-      ? spec.text("ui.options.keepSeed", { seed: generate.keepSeed })
-      : spec.text("ui.options.newEachTime");
-    if (document.activeElement !== this.avoid) this.avoid.value = generate.avoid;
+    this.moreToggle.setAttribute("aria-expanded", String(Boolean(this.optionsInPopover)));
+    this.moreToggle.classList.toggle("open", Boolean(this.optionsInPopover));
 
     // Below 900 px, or whenever the row would not fit, Quality, Takes and Length show their segments without labels (§3.4).
     const labels = [this.quality.labelElement, this.takes.labelElement, this.length.labelElement];

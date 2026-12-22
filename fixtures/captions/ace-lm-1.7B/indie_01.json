@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "indie_01",
+ "heard": {
+  "caption": "An energetic and driving electronic loop built on a foundation of a punchy drum machine beat and a pulsing synth bassline. A bright, arpeggiated synthesizer melody with a slightly retro, chiptune-like quality carries the main theme, while atmospheric synth pads fill out the background, creating a full and dynamic soundscape.",
+  "bpm": 125,
+  "keyscale": "D major",
+  "timesignature": "3",
+  "duration": 14.0,
+  "vocal_language": "ar"
+ },
+ "truth": {
+  "bpm": 124,
+  "keyscale": "F# minor",
+  "time_signature": "4/4",
+  "duration_s": 15.483872
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 30.3
+ }
+}

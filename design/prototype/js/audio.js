@@ -35,13 +35,15 @@ export class Fixtures {
     return truth;
   }
 
-  // What ace-understand heard in the song (fixtures/captions/, recorded by tools/fixtures/record_captions.py).
-  async caption(id) {
-    if (!this.captions.has(id)) {
-      const response = await fetch(new URL(`captions/${id}.json`, this.base));
-      this.captions.set(id, response.ok ? await response.json() : null);
+  // What ace-understand heard in the song with an Arranger set (fixtures/captions/<arranger>/, recorded by
+  // tools/fixtures/record_captions.py).
+  async caption(id, arranger) {
+    const key = `${arranger}/${id}`;
+    if (!this.captions.has(key)) {
+      const response = await fetch(new URL(`captions/${key}.json`, this.base));
+      this.captions.set(key, response.ok ? await response.json() : null);
     }
-    return this.captions.get(id);
+    return this.captions.get(key);
   }
 
   async buffer(context, id, track) {

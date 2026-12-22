@@ -78,7 +78,7 @@ export class App {
     return {
       env: {
         host: "reaper", os: "mac", computer: "cpu", systemReduceMotion: prefersReducedMotion(), systemDark: true,
-        conditional: true, speed: 10, checkLineLayout: "row", moreOptionsLayout: "popover", sidechain: "receiving", otherInstance: false, failNext: null,
+        conditional: true, speed: 10, sidechain: "receiving", otherInstance: false, failNext: null,
         notesFail: false, grabFails: false, analysisFails: false, polishFails: false, lowSpace: false,
         tempoChangesInSong: false, metreOverride: null,
       },
@@ -94,7 +94,7 @@ export class App {
       song: null,
       describe: { instrument: null, text: "", chips: [], loaded: null, page: 0, set: 0, polish: null, dismissed: new Set(),
         history: [], future: [], banner: null, checkFailed: null },
-      generate: { quality: "good", takes: 1, moreOpen: false, follow: "balanced", variation: "balanced",
+      generate: { quality: "good", takes: 1, follow: "balanced", variation: "balanced",
         performance: "new", keepSeed: null, avoid: "", length: null, job: null, banner: null },
       takes: [], selectedId: null, compare: { on: false, a: null, b: null }, monitor: "song", level: 0, playback: true,
       notesShown: new Set(), placing: null, pressPlay: { shown: false, visible: false }, nextTake: 1,
@@ -165,9 +165,8 @@ export class App {
     const breakpoints = this.tokens.layout.breakpoints;
     this.window.dataset.width = width < breakpoints.narrowWidth ? "narrow" : width >= breakpoints.wideWidth ? "wide" : "regular";
     this.window.dataset.height = height < breakpoints.shortHeight ? "short" : "regular";
-    // Review choice for P1.4: the check line on its own line, except in short windows where there is no room for it.
-    this.window.dataset.checkLine = env.checkLineLayout === "row" && this.window.dataset.height !== "short" ? "row" : "strip";
-    this.window.classList.toggle("options-open", this.state.generate.moreOpen && env.moreOptionsLayout === "row");
+    // D22: the check line has its own line, except in short windows, where it sits in the guidance strip.
+    this.window.dataset.checkLine = this.window.dataset.height === "short" ? "strip" : "row";
     this.header.render();
     this.listen.render();
     this.describe.render();
@@ -234,6 +233,11 @@ export class App {
     const set = this.manifest.sets.find((entry) => entry.id === id);
     if (!set) throw new Error(`engine/models/manifest.json has no set ${id}`);
     return { id, name: set.display_name, size: set.files.reduce((sum, file) => sum + file.size, 0) };
+  }
+
+  // The Arranger set of the computer's tier: it listens to the song (plan §8.7).
+  arranger() {
+    return this.computer().sets.find((id) => id.startsWith("ace-lm-"));
   }
 
   tierSets() {
@@ -671,7 +675,7 @@ export class App {
     const id = song.id;
     this.after(5, async () => {
       if (this.state.song?.id !== id) return;
-      const caption = song.captionSong ? await this.fixtures.caption(song.captionSong) : null;
+      const caption = song.captionSong ? await this.fixtures.caption(song.captionSong, this.arranger()) : null;
       if (this.state.env.analysisFails || !caption) {
         song.analysis = "failed";
         this.state.listen.banner = { id: "err.analysisFailed", params: {}, fixes: [{ label: this.fixLabel("err.analysisFailed"), run: () => this.analyse() }] };

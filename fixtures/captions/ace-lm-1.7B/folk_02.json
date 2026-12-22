@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "folk_02",
+ "heard": {
+  "caption": "A short, looping instrumental piece featuring a clean, digital, chiptune-style harp or kalimba-like synth. The instrument plays a gentle, arpeggiated chord progression, creating a nostalgic and slightly melancholic atmosphere reminiscent of classic JRPG or fantasy video game soundtracks. The production is simple and direct, with a light reverb adding a touch of space to the otherwise dry sound.",
+  "bpm": 143,
+  "keyscale": "C# minor",
+  "timesignature": "4",
+  "duration": 14.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 108,
+  "keyscale": "D major",
+  "time_signature": "3/4",
+  "duration_s": 13.333344
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 31.0
+ }
+}

@@ -41,7 +41,7 @@ repository licence) about the project's own songs, kept under the repository's l
 | `songs/<id>/mix.wav` | 48 kHz, 16-bit, stereo; exactly `duration_s` long; peak −1 dBFS |
 | `songs/<id>/stems/<track>.wav` | 48 kHz, 16-bit, mono, one per instrument track; the mid signal of the mix equals their sum up to rounding |
 | `songs/render_info.json` | Renderer, SoundFont SHA-256, settings and gain per song |
-| `captions/<id>.json` | What `ace-understand` heard in the song, with the song's known values and how it was recorded |
+| `captions/<arranger>/<id>.json` | What `ace-understand` heard in the song with that Arranger set, with the song's known values and how it was recorded |
 
 Regenerate with `python3 tools/fixtures/compose_fixtures.py && python3 tools/fixtures/render_fixtures.py`; check with
 `python3 tools/fixtures/verify_fixtures.py` (also run by `ctest -L unit`).

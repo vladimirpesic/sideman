@@ -414,7 +414,9 @@ button.badge { cursor: pointer; }
 .balance-dot.lit { cursor: default; color: var(--colour-text-primary); }
 .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--colour-text-secondary); background: transparent; transition: background var(--dur-state) var(--ease-enter), border-color var(--dur-state) var(--ease-enter); flex: none; }
 .balance-dot.lit .dot, .dot.lit { background: var(--colour-accent); border-color: var(--colour-accent); }
-.check-line { grid-area: check; display: flex; gap: var(--spacing-s); min-width: 0; height: 28px; align-items: center; }
+.check-line { grid-area: check; display: flex; gap: var(--spacing-s); min-width: 0; height: 28px; align-items: center; overflow: hidden; }
+/* In the strip (short windows, D22) a second hint keeps its text and ×; its fixes stay with the first hint's room. */
+.plugin[data-check-line="strip"] .hint + .hint .button { display: none; }
 .hint { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 0; font-size: var(--type-caption-size); animation: fade-in var(--dur-state) var(--ease-move); }
 .hint:first-child:not(:only-child) { flex-grow: 2; }
 .hint > .icon { width: 14px; height: 14px; color: var(--colour-text-secondary); }
@@ -459,28 +461,24 @@ button.badge { cursor: pointer; }
 .phase.current span:last-child::after { content: "…"; display: inline-block; width: 1.2em; animation: dots var(--motion-shimmer-period) steps(4) infinite; overflow: hidden; vertical-align: bottom; }
 .plugin[data-motion="reduced"] .phase.current span:last-child::after { animation: none; }
 .progress-side { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--type-caption-size); color: var(--colour-text-secondary); }
-.options-row { display: flex; align-items: center; gap: var(--spacing-m); flex-wrap: nowrap; min-width: 0; white-space: nowrap; padding-top: var(--spacing-xs); border-top: 1px dashed var(--colour-hairline); animation: fade-in var(--dur-state) var(--ease-move); }
+/* More options popover (§7.7, D23): one control per line. */
 .option-row { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-m); min-height: 32px; }
-.options-popover .avoid-field { width: 220px; }
-.option-button { justify-content: space-between; }
-.options-popover .avoid-group { justify-content: space-between; }
-.options-popover .avoid-field { width: 220px; }
-.options-popover .options-row > .text-button { align-self: flex-start; }
-.option-button {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 var(--spacing-s); border-radius: var(--radius-small);
-  border: 1px solid var(--colour-hairline); background: var(--colour-surface2); cursor: pointer; font-size: var(--type-caption-size); white-space: nowrap;
-}
-.option-button.wide { min-width: 180px; max-width: 220px; justify-content: space-between; }
-.option-button.wide .option-value { overflow: hidden; text-overflow: ellipsis; }
-.option-button:hover { background: color-mix(in srgb, var(--colour-text-primary) 8%, var(--colour-surface2)); }
-.option-button .icon { width: 12px; height: 12px; color: var(--colour-text-secondary); }
 .option-label { color: var(--colour-text-secondary); font-weight: 600; font-size: var(--type-caption-size); }
-.avoid-group { display: inline-flex; align-items: center; gap: 6px; }
 .avoid-field {
-  width: 170px; height: 28px; padding: 0 var(--spacing-s); border-radius: var(--radius-small); border: 1px solid var(--colour-hairline);
+  width: 220px; height: 28px; padding: 0 var(--spacing-s); border-radius: var(--radius-small); border: 1px solid var(--colour-hairline);
   background: var(--surface1-opaque); font-size: var(--type-caption-size); user-select: text;
 }
 .avoid-field::placeholder { color: var(--colour-text-secondary); }
+
+/* Settings choices: a button that opens a menu of values. */
+.option-button {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; height: 28px; min-width: 180px; max-width: 220px;
+  padding: 0 var(--spacing-s); border-radius: var(--radius-small); border: 1px solid var(--colour-hairline); background: var(--colour-surface2);
+  cursor: pointer; font-size: var(--type-caption-size); white-space: nowrap;
+}
+.option-button:hover { background: color-mix(in srgb, var(--colour-text-primary) 8%, var(--colour-surface2)); }
+.option-button .option-value { overflow: hidden; text-overflow: ellipsis; }
+.option-button .icon { width: 12px; height: 12px; color: var(--colour-text-secondary); }
 
 /* --- Takes (§5.6, §5.7, §6.9–§6.12) ----------------------------------------------------------------------------- */
 

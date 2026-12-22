@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "rock_02",
+ "heard": {
+  "caption": "A clean, bright acoustic guitar plays a gentle, looping arpeggiated melody. The performance is steady and has a pleasant, slightly wistful quality, reminiscent of a video game soundtrack or a folk-pop intro. The recording is direct and clear with a touch of natural room ambiance.",
+  "bpm": 103,
+  "keyscale": "D major",
+  "timesignature": "4",
+  "duration": 14.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 104,
+  "keyscale": "D major",
+  "time_signature": "4/4",
+  "duration_s": 18.461536
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 32.6
+ }
+}

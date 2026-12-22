@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "blues_02",
+ "heard": {
+  "caption": "A clean, warm acoustic guitar plays a gentle, repeating arpeggiated chord progression. The fingerpicking pattern creates a calm, introspective, and slightly melancholic atmosphere. The recording is clear and direct, with a subtle natural reverb that gives the instrument a pleasant sense of space. This short, looping piece feels like an intro or a musical bed for a folk or singer-songwriter track.",
+  "bpm": 130,
+  "keyscale": "A major",
+  "timesignature": "3",
+  "duration": 14.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 96,
+  "keyscale": "E minor",
+  "time_signature": "4/4",
+  "duration_s": 15.0
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 32.7
+ }
+}

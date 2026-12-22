@@ -2,14 +2,17 @@
 """Record what the music model hears in each fixture song (plan §10.3, task P1.3).
 
 Runs acestep.cpp's ace-understand on every fixture song's mix with a fixed seed and stores the result in
-fixtures/captions/<song>.json: the description and the tempo, key and time signature the model heard, how it was
-recorded, and the song's known values from truth.json for comparison. The prototype (design/prototype/) shows these
-descriptions; later the engine's analysis is compared with them.
+fixtures/captions/<arranger>/<song>.json: the description and the tempo, key and time signature the model heard, how
+it was recorded, and the song's known values from truth.json for comparison. The prototype (design/prototype/) shows
+these descriptions; later the engine's analysis is compared with them.
 
-Usage: record_captions.py --understand BUILD/ace-understand [--models DIR] [--device CPU] [--seed N] [SONG ...]
-  --models   folder with the model files (default: SIDEMAN_MODELS_DIR, else Sideman's models folder, plan §8.9);
-             needs the sets ace-core, an Arranger and a Performer (tools/models/fetch_models.py)
-  SONG       song ids to record (default: every song in fixtures/songs)
+Usage: record_captions.py --understand BUILD/ace-understand [--arranger SET] [--performer SET] [--models DIR]
+                          [--device CPU] [--seed N] [SONG ...]
+  --arranger   Arranger set of engine/models/manifest.json (default ace-lm-0.6B; ace-lm-1.7B for the graphics-card tiers)
+  --performer  Performer set (default ace-dit-base-Q8_0)
+  --models     folder with the model files (default: SIDEMAN_MODELS_DIR, else Sideman's models folder, plan §8.9);
+               needs ace-core and the two sets (tools/models/fetch_models.py)
+  SONG         song ids to record (default: every song in fixtures/songs)
 Exit status: 0 when every song was recorded, 1 when one failed, 2 on usage errors.
 Standard library only (plan F-14).
 """
@@ -29,7 +32,23 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SONGS = ROOT / "fixtures" / "songs"
 CAPTIONS = ROOT / "fixtures" / "captions"
+MANIFEST = ROOT / "engine" / "models" / "manifest.json"
 TOOL = "record_captions"
+
+
+class UsageError(Exception):
+    """A request the tool cannot carry out (unknown set, missing files)."""
+
+
+def set_files(set_id: str, role: str) -> list[str]:
+    """The file names of a model set of the manifest, checking that the set has the expected role."""
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    for model_set in manifest["sets"]:
+        if model_set["id"] == set_id:
+            if model_set["display_name"] != role:
+                raise UsageError(f"{set_id} is a set of the {model_set['display_name']}, not of the {role}")
+            return [entry["name"] for entry in model_set["files"]]
+    raise UsageError(f"{set_id} is not a set of {MANIFEST.relative_to(ROOT)}")
 
 
 def default_models_folder() -> pathlib.Path:
@@ -52,12 +71,14 @@ def acestep_commit() -> str:
     return result.stdout.strip() if result.returncode == 0 else "unknown"
 
 
-def record(song: pathlib.Path, understand: pathlib.Path, models: pathlib.Path, device: str, seed: int) -> dict:
-    """Runs ace-understand on the song's mix and returns its result."""
+def record(song: pathlib.Path, understand: pathlib.Path, models: pathlib.Path, choice: dict, device: str,
+           seed: int) -> dict:
+    """Runs ace-understand on the song's mix with the chosen model files and returns its result."""
     with tempfile.TemporaryDirectory(prefix="sideman-captions-") as temporary:
         request = pathlib.Path(temporary) / "request.json"
         output = pathlib.Path(temporary) / "understood.json"
-        request.write_text(json.dumps({"lm_seed": seed, "seed": seed}), encoding="utf-8")
+        request.write_text(json.dumps({"lm_seed": seed, "seed": seed, "lm_model": choice["lm_model"],
+                                       "synth_model": choice["synth_model"]}), encoding="utf-8")
         command = [str(understand), "--models", str(models), "--src-audio", str(song / "mix.wav"),
                    "--request", str(request), "--device", device, "-o", str(output)]
         started = time.monotonic()
@@ -69,7 +90,7 @@ def record(song: pathlib.Path, understand: pathlib.Path, models: pathlib.Path, d
         return understood
 
 
-def caption_file(song: pathlib.Path, understood: dict, device: str, seed: int, models: list[str]) -> dict:
+def caption_file(song: pathlib.Path, understood: dict, choice: dict, device: str, seed: int) -> dict:
     truth = json.loads((song / "truth.json").read_text(encoding="utf-8"))
     return {
         "format": 1,
@@ -91,7 +112,9 @@ def caption_file(song: pathlib.Path, understood: dict, device: str, seed: int, m
         "recorded_with": {
             "tool": "ace-understand",
             "acestep_cpp": acestep_commit(),
-            "models": models,
+            "arranger": choice["arranger"],
+            "performer": choice["performer"],
+            "models": choice["files"],
             "device": device,
             "seed": seed,
             "seconds": understood.get("_seconds"),
@@ -102,6 +125,8 @@ def caption_file(song: pathlib.Path, understood: dict, device: str, seed: int, m
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--understand", type=pathlib.Path, required=True, help="the ace-understand executable")
+    parser.add_argument("--arranger", default="ace-lm-0.6B", help="Arranger set (default ace-lm-0.6B)")
+    parser.add_argument("--performer", default="ace-dit-base-Q8_0", help="Performer set (default ace-dit-base-Q8_0)")
     parser.add_argument("--models", type=pathlib.Path, default=None, help="folder with the model files")
     parser.add_argument("--device", default="CPU", help="compute device (default CPU, reproducible)")
     parser.add_argument("--seed", type=int, default=42, help="seed for the model's sampling")
@@ -112,10 +137,20 @@ def main(argv: list[str]) -> int:
     if not args.understand.is_file():
         print(f"{TOOL}: {args.understand} does not exist (build the ace-understand target)", file=sys.stderr)
         return 2
-    model_files = sorted(path.name for path in models.glob("*.gguf"))
-    if not model_files:
-        print(f"{TOOL}: no model files in {models} (tools/models/fetch_models.py)", file=sys.stderr)
+    try:
+        arranger = set_files(args.arranger, "Arranger")
+        performer = set_files(args.performer, "Performer")
+        files = sorted(set_files("ace-core", "Core") + arranger + performer)
+    except UsageError as error:
+        print(f"{TOOL}: {error}", file=sys.stderr)
         return 2
+    absent = [name for name in files if not (models / name).is_file()]
+    if absent:
+        print(f"{TOOL}: {', '.join(absent)} not in {models} (tools/models/fetch_models.py --set ace-core "
+              f"--set {args.arranger} --set {args.performer})", file=sys.stderr)
+        return 2
+    choice = {"arranger": args.arranger, "performer": args.performer, "lm_model": arranger[0],
+              "synth_model": performer[0], "files": files}
     songs = [SONGS / name for name in args.songs] if args.songs else sorted(
         path for path in SONGS.iterdir() if (path / "truth.json").is_file())
     missing = [song.name for song in songs if not (song / "mix.wav").is_file()]
@@ -123,22 +158,23 @@ def main(argv: list[str]) -> int:
         print(f"{TOOL}: unknown songs: {', '.join(missing)}", file=sys.stderr)
         return 2
 
-    CAPTIONS.mkdir(parents=True, exist_ok=True)
+    target = CAPTIONS / args.arranger
+    target.mkdir(parents=True, exist_ok=True)
     failures = 0
     for song in songs:
         try:
-            understood = record(song, args.understand, models, args.device, args.seed)
+            understood = record(song, args.understand, models, choice, args.device, args.seed)
         except (RuntimeError, ValueError, OSError) as error:
             failures += 1
             print(f"{TOOL}: {song.name}: {error}", file=sys.stderr)
             continue
-        content = caption_file(song, understood, args.device, args.seed, model_files)
-        (CAPTIONS / f"{song.name}.json").write_text(json.dumps(content, indent=1, ensure_ascii=False) + "\n",
-                                                    encoding="utf-8", newline="\n")
+        content = caption_file(song, understood, choice, args.device, args.seed)
+        (target / f"{song.name}.json").write_text(json.dumps(content, indent=1, ensure_ascii=False) + "\n",
+                                                  encoding="utf-8", newline="\n")
         heard = content["heard"]
         print(f"{TOOL}: {song.name}: {heard['bpm']} BPM, {heard['timesignature']}, {heard['keyscale']} "
               f"({content['recorded_with']['seconds']} s): {heard['caption'][:80]}", flush=True)
-    print(f"{TOOL}: {len(songs) - failures} of {len(songs)} songs recorded in {CAPTIONS.relative_to(ROOT)}")
+    print(f"{TOOL}: {len(songs) - failures} of {len(songs)} songs recorded in {target.relative_to(ROOT)}")
     return 1 if failures else 0
 
 

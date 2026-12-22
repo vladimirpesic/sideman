@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "electronic_02",
+ "heard": {
+  "caption": "An energetic and driving electronic instrumental loop. A bright, plucky synthesizer plays a rapid, hypnotic arpeggio, creating a sense of forward momentum. Underneath, a steady four-on-the-floor kick drum provides a solid dance beat, complemented by a subtle synth bassline that anchors the harmony. The production is clean and modern, characteristic of trance or progressive house music.",
+  "bpm": 130,
+  "keyscale": "D minor",
+  "timesignature": "4",
+  "duration": 15.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 130,
+  "keyscale": "D minor",
+  "time_signature": "4/4",
+  "duration_s": 14.769216
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 31.8
+ }
+}

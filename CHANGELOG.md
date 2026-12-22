@@ -44,10 +44,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `tools/design/generate_tokens.py` and the generated `plugins/sideman/ui/DesignTokens.h`, the Inter font and the
   icon set (Lucide icons and Sideman's own instrument icons) with their licences.
 - Clickable prototype (P1.3): `design/prototype/`, Sideman's whole window in the browser with the specification's
-  copy, the design values, a simulated DAW built from the fixture songs, every state reachable from a review panel,
-  and two layout choices for the owner's review.
-- Recorded captions (P1.3): what the music model hears in each fixture song, in `fixtures/captions/`, recorded by
-  `tools/fixtures/record_captions.py`.
+  copy, the design values, a simulated DAW built from the fixture songs and every state reachable from a review panel.
+- Recorded captions (P1.3): what the music model hears in each fixture song with the 0.6B and the 1.7B Arranger, in
+  `fixtures/captions/<arranger>/`, recorded by `tools/fixtures/record_captions.py`.
 
 ### Changed
 
@@ -63,3 +62,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `--check` covers both files.
 - UX specification §3.4: in short windows the Listen region drops to 100 px and the Describe region tightens its
   spacing, so the description editor keeps two lines.
+- UX specification D22 and D23 (owner decisions after the prototype): the description check line has its own line under
+  the guidance strip, and More options opens in a popover with segmented controls.

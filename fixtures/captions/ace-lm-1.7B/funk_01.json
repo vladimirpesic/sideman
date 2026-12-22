@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "funk_01",
+ "heard": {
+  "caption": "A short, looping musical phrase played on a bright, clean-sounding acoustic piano. The progression features a bouncy, slightly syncopated rhythm with a catchy chordal melody, reminiscent of ragtime or early 20th-century novelty music. The performance is straightforward and playful, presented without any additional instrumentation or effects.",
+  "bpm": 100,
+  "keyscale": "G major",
+  "timesignature": "6",
+  "duration": 11.0,
+  "vocal_language": "en"
+ },
+ "truth": {
+  "bpm": 100,
+  "keyscale": "E minor",
+  "time_signature": "4/4",
+  "duration_s": 14.4
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 29.5
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "pop_02",
+ "heard": {
+  "caption": "A dreamy, atmospheric instrumental loop built on a foundation of lush, evolving synth pads and a deep, subtle sub-bass. A bright, bell-like synth arpeggio plays a repeating melodic figure, drenched in spacious reverb and a light delay that creates a cascading, hypnotic effect. The overall mood is calm, introspective, and slightly melancholic, suitable for ambient or chillwave soundscapes.",
+  "bpm": 158,
+  "keyscale": "A minor",
+  "timesignature": "4",
+  "duration": 26.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 92,
+  "keyscale": "A major",
+  "time_signature": "4/4",
+  "duration_s": 14.347828
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 30.8
+ }
+}

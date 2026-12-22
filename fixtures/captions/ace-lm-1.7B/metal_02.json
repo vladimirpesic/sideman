@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "metal_02",
+ "heard": {
+  "caption": "An intense, high-energy orchestral piece driven by a powerful, galloping string section playing a dramatic, repeating motif. A forceful, cinematic drum beat with prominent tom-toms and crashing cymbals provides a relentless, driving rhythm. The overall production is massive and epic, suitable for an action movie trailer or a dramatic chase scene, with a sense of urgency and grandeur.",
+  "bpm": 100,
+  "keyscale": "D minor",
+  "timesignature": "4",
+  "duration": 14.0,
+  "vocal_language": "zxx"
+ },
+ "truth": {
+  "bpm": 100,
+  "keyscale": "D minor",
+  "time_signature": "4/4",
+  "duration_s": 14.4
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 31.2
+ }
+}

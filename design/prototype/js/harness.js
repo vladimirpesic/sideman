@@ -173,15 +173,6 @@ export class Harness {
         env.conditional = value;
         rerender();
       }),
-      field("Check line (review choice)", select([["row", "Own line under the strip (short windows: in the strip)"], ["strip", "Always in the guidance strip (specification)"]], env.checkLineLayout, (value) => {
-        env.checkLineLayout = value;
-        rerender();
-      })),
-      field("More options (review choice)", select([["popover", "Popover from the toggle"], ["row", "Row under the controls (specification)"]], env.moreOptionsLayout, (value) => {
-        env.moreOptionsLayout = value;
-        app.popovers.close();
-        rerender();
-      })),
       field("Window size", sizes),
       field("Host scale", select([["0.75", "75 %"], ["1", "100 %"], ["1.25", "125 %"], ["1.5", "150 %"], ["2", "200 %"]], "1", (value) => this.setScale(Number(value)))),
     ]);
@@ -310,7 +301,7 @@ export class Harness {
       await fresh();
       const section = app.grabSection();
       app.captured({ source: "grab", start: section.start, end: section.end, tracks: app.daw.tracks.length, samples: app.daw.mixdown(true) });
-      const caption = await app.fixtures.caption(app.daw.project.id);
+      const caption = await app.fixtures.caption(app.daw.project.id, app.arranger());
       app.clearTimers();
       if (caption) app.analysisDone(app.state.song, caption);
     };
@@ -401,11 +392,7 @@ export class Harness {
         ["No song: Length", async () => { await fresh(); }],
         ["No song: loop", async () => { await fresh(); app.daw.loop = { on: true, start: 0, end: app.daw.length }; }],
         ["No song: Sketch performer", async () => { await fresh(); app.state.setup.sketch = false; app.generate(app.generateRegion.button); }],
-        ["More options open", async () => {
-          await withSong();
-          if (app.state.env.moreOptionsLayout === "row") app.state.generate.moreOpen = true;
-          else { app.render(); await nextFrame(); app.generateRegion.openOptionsPopover(); }
-        }],
+        ["More options", async () => { await withSong(); app.render(); await nextFrame(); app.generateRegion.openOptionsPopover(); }],
       ]),
       group("Takes and notes (§5.6, §5.7, §6.9–§6.12)", [
         ["Three takes", () => withTakes(3)],

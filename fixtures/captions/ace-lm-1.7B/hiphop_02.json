@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "hiphop_02",
+ "heard": {
+  "caption": "An energetic and virtuosic gypsy jazz instrumental. A nimble violin takes the lead, dancing through a rapid-fire, swinging melody with impressive articulation and flair. It's supported by the characteristic 'la pompe' rhythmic strumming of an acoustic guitar and a walking upright bass line that provides a solid, bouncy foundation. The performance is lively and upbeat, capturing the classic, spirited feel of early jazz.",
+  "bpm": 143,
+  "keyscale": "D minor",
+  "timesignature": "4",
+  "duration": 14.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 140,
+  "keyscale": "F minor",
+  "time_signature": "4/4",
+  "duration_s": 13.714272
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 30.4
+ }
+}

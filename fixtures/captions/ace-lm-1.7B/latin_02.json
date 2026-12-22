@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "latin_02",
+ "heard": {
+  "caption": "An energetic and complex chiptune loop driven by a fast, cascading synth arpeggio. A punchy, synthesized bassline provides a driving harmonic foundation while a crisp, digital drum machine pattern maintains a steady, propulsive rhythm. The overall sound is reminiscent of classic 8-bit or 16-bit video game music, with a clean, modern production quality creating a nostalgic yet high-energy atmosphere.",
+  "bpm": 120,
+  "keyscale": "A minor",
+  "timesignature": "4",
+  "duration": 16.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 180,
+  "keyscale": "G minor",
+  "time_signature": "4/4",
+  "duration_s": 15.999984
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 33.0
+ }
+}

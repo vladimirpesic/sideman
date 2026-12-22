@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "folk_01",
+ "heard": {
+  "caption": "An intense, high-energy orchestral piece driven by rapid, staccato string ostinatos and powerful, cinematic percussion. A bright, metallic mallet-like instrument, possibly a xylophone or glockenspiel, plays a frantic, repeating melodic motif that weaves through the dense arrangement. The overall mood is urgent and epic, suitable for an action sequence or a dramatic chase scene, blending elements of modern classical and video game score music.",
+  "bpm": 130,
+  "keyscale": "G minor",
+  "timesignature": "2",
+  "duration": 16.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 96,
+  "keyscale": "G major",
+  "time_signature": "6/8",
+  "duration_s": 15.0
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 33.4
+ }
+}

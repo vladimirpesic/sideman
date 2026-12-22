@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "indie_02",
+ "heard": {
+  "caption": "A bright, plucky synthesizer plays a continuous, looping arpeggio, creating a hypnotic and melodic foundation. Underneath, a simple and steady electronic drum machine pattern provides a gentle, driving rhythm. The overall sound is clean and digital, characteristic of indie electronic or synth-pop, with a contemplative and slightly melancholic yet hopeful mood.",
+  "bpm": 120,
+  "keyscale": "G major",
+  "timesignature": "3",
+  "duration": 14.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 84,
+  "keyscale": "G major",
+  "time_signature": "4/4",
+  "duration_s": 17.142864
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 33.2
+ }
+}

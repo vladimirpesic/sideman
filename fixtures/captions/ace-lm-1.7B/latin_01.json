@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "latin_01",
+ "heard": {
+  "caption": "An explosive, high-energy bebop jazz sting. A full ensemble featuring a frantic piano, a walking upright bass, and a swinging drum kit lays down a blistering fast tempo. A saxophone plays a rapid, virtuosic melodic line over the top. The phrase concludes with a powerful, unified band hit followed by an abrupt silence and a single, final piano chord.",
+  "bpm": 158,
+  "keyscale": "G minor",
+  "timesignature": "4",
+  "duration": 11.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 132,
+  "keyscale": "D minor",
+  "time_signature": "4/4",
+  "duration_s": 14.54544
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 30.5
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "song": "metal_01",
+ "heard": {
+  "caption": "An extremely high-energy, frantic chiptune track driven by a relentless, fast-paced arpeggiated synth lead. The sound palette is distinctly retro and lo-fi, reminiscent of 8-bit video game music, with a punchy, synthesized drum machine providing a driving beat. The piece builds in intensity, layering additional synth textures and percussive hits, culminating in a brief, rising melodic figure before an abrupt cutoff.",
+  "bpm": 143,
+  "keyscale": "D minor",
+  "timesignature": "4",
+  "duration": 14.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 160,
+  "keyscale": "E minor",
+  "time_signature": "4/4",
+  "duration_s": 15.0
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-1.7B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-1.7B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 31.2
+ }
+}
