@@ -662,7 +662,8 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 
 ## ADR-037: Sideman's own key estimator
 
-- **Date:** 2026-12-22 · **Status:** accepted (owner decision, 2026-12-22) · **Task:** plan revision 7 (F-19, P4.6)
+- **Date:** 2026-12-22 · **Status:** accepted (owner decisions, 2026-12-22: the estimator, then its key timeline and
+  the key policy study) · **Task:** plan revision 7 (F-19, P4.6)
 - **Context:** The captions recorded in P1.3 (ADR-036) show that the model's listening named the right key for 3 of the
   24 fixture songs with the 0.6B Arranger and 4 with the 1.7B, and the right tempo for 9–10. The owner judged a wrong
   key or tempo a dealbreaker for users, declined a generation feasibility test, and asked for a proper key estimator in
@@ -674,8 +675,17 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     profiles, with a confidence and alternatives. It uses only the pinned FFT (Signalsmith Linear) and resampler
     (r8brain), needs no models, and runs as the first phase of `audio.analyze`, so the key chip fills within a second,
     also before the engine files are downloaded.
-  - Below a confidence threshold the key is reported as unknown: the chip shows "Key ?" and the request omits the key,
-    so the generator takes the harmony from the song it hears. A key the user chooses always wins.
+  - Below a confidence threshold the key is reported as unknown and the chip shows "Key ?". Leaving the key out of a
+    request does not leave it to the song: the Arranger then chooses the key itself, as poorly as its listening did,
+    while the generator also hears the song. The generation settings study (P5.6) therefore compares a correct, a
+    wrong and an omitted key and fixes what an unsure estimate sends; until then the best estimate is sent. A key the
+    user chooses always wins.
+  - The estimator also gives a key timeline: 4-bar windows moved by 1 bar, a Viterbi path over the 24 keys that needs
+    4 bars of support to change key, and segments with their keys. When the main key covers less than 80 % of the
+    section, the section "changes key": the chip shows "{key} · changes key" with a tooltip that lists the segments
+    and suggests generating each part separately. The generator takes one key per request; P5.6 decides between the
+    main key, no key, and generating segment by segment with lego regions, each with its own key. Scores and MIDI files
+    change key signature where a take's notes change key.
   - The key-profile matcher lives in `sideman-notation` and is shared with the notes' key estimation (P8.4). The
     profile set, the bass weight and the threshold are chosen in P4.6 on synthetic signals and the fixture songs and
     checked, without further tuning, on at least 30 real recordings with keys labelled by the owner. Targets: all 24

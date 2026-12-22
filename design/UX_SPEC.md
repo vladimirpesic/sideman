@@ -443,7 +443,10 @@ again; the chip shows "Restarting the sound engine…".
   item 6; the mapping to what Sideman plays is in plan §6.7) an amber icon and: "Sideman plays {metre} as {played},
   which may not match your bars exactly. 2/4, 3/4, 4/4 and 6/8 work best." (`tip.song.metreMapped`)
 - **Key chip** "{key}": what Sideman heard (its key estimator, plan §8.11); "Key ?" while unknown and when Sideman is
-  not sure, in which case generating leaves the key to the song. Clicking opens the key chooser: a grid of the 12
+  not sure. When the song changes key, the chip shows the main key with the key-change mark, "{key} · changes key"
+  (`ui.song.keyChanges`), and an amber icon; its tooltip adds: "The song changes key: {keys}. Sideman plays the part in
+  {key}. For a part of the song in another key, select it in your DAW and generate it on its own."
+  (`tip.song.keyChanges`). `{keys}` lists the keys with their positions ("D minor 0:00–1:04, F major 1:04–1:36"). Clicking opens the key chooser: a grid of the 12
   keynotes (C, C♯, D, E♭, E, F, F♯, G, A♭, A, B♭, B) in two rows, Major and Minor, plus "Let Sideman decide"
   (`ui.song.keyAuto`: no key is sent; the take shows the key it was played in). Tip in the popover: "For modal songs,
   choose the closest major or minor key." (`ui.song.keyModalTip`). A key the user chose shows a small pin icon; a new
