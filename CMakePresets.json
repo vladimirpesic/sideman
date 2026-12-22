@@ -348,7 +348,7 @@
       "inherits": "test-base",
       "configurePreset": "tsan",
       "environment": {
-        "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1"
+        "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1:suppressions=${sourceDir}/tools/ci/tsan_suppressions.txt"
       }
     },
     {

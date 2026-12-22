@@ -497,6 +497,11 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   - The same job found that the launcher never started the engine on macOS: the detached child closed descriptors one
     by one up to `sysconf(_SC_OPEN_MAX)`, which is unbounded once JUCE has raised the limit to unlimited. macOS now
     launches through `posix_spawn` and lets the kernel close the descriptors (ADR-027).
+  - The `tsan` job reported a race inside libstdc++ (2026-12-22): `std::ctype<char>::narrow` caches results without
+    synchronisation, every thread writing the same value (GCC bug 77704), and two threads compiling a `std::regex` at
+    the same time (cpp-httplib's client, in the test host and in the plugin's engine connection) trigger it in about a
+    third of the CLAP editor runs. `tools/ci/tsan_suppressions.txt` suppresses exactly that function, loaded through
+    the `tsan` test preset's `TSAN_OPTIONS`; the file accepts only races outside Sideman's code, each with its reason.
   - Actions by major version: `checkout@v7`, `cache@v6`, `upload-artifact@v7`, `download-artifact@v8`; markdownlint-cli2
     0.25.0; pluginval v1.0.4.
   - New gate scripts: `tools/ci/check_no_placeholders.py` and `tools/ci/check_ui_terms.py` (plan §10.6; the UI term list

@@ -1,0 +1,8 @@
+# ThreadSanitizer suppressions for the tsan preset (CMakePresets.json). Each entry names a race outside Sideman's
+# code that cannot be fixed here, with the reason. Never add entries for Sideman's own code.
+#
+# libstdc++ caches the results of std::ctype<char>::narrow in a table without synchronisation; every thread writes the
+# same value for a character, so the race is benign (GCC bug 77704). It is reported when two threads compile a
+# std::regex at the same time, as cpp-httplib's client does for every response it reads (for example the test host
+# and the plugin's engine connection, both checking the engine's health).
+race:std::ctype<char>::narrow
