@@ -6,6 +6,7 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
     PREFIX engine
     SOURCES
         unit/EngineUnitTests.cpp
+        unit/JobSystemTests.cpp
     LIBRARIES
         sideman-engine-core
         ggml
@@ -31,6 +32,7 @@ sideman_add_catch2_tests(sideman-engine-integration-tests
     SOURCES
         integration/EngineProcessTests.cpp
     LIBRARIES
+        sideman-engine-core
         sideman-common
         httplib)
 target_include_directories(sideman-engine-integration-tests SYSTEM PRIVATE "${SIDEMAN_ACESTEP_DIR}/vendor/cpp-httplib")

@@ -3,6 +3,7 @@
 #include "common/Result.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -29,6 +30,9 @@ public:
     [[nodiscard]] bool isNull() const noexcept;
     [[nodiscard]] bool isObject() const noexcept;
     [[nodiscard]] bool isArray() const noexcept;
+    [[nodiscard]] bool isString() const noexcept;
+    [[nodiscard]] bool isBool() const noexcept;
+    [[nodiscard]] bool isNumber() const noexcept;
 
     // Member of an object; an absent member (or a non-object) gives a Value for which exists() is false.
     [[nodiscard]] Value operator[](std::string_view key) const noexcept;
@@ -43,8 +47,19 @@ public:
     [[nodiscard]] std::size_t size() const noexcept;
     [[nodiscard]] Value at(std::size_t index) const noexcept;
 
+    // Number of members of an object (0 for anything else), and each member in document order.
+    [[nodiscard]] std::size_t memberCount() const noexcept;
+    void forEachMember(const std::function<void(std::string_view key, Value member)>& visit) const;
+
+    // True when both values have the same JSON content (object members compared regardless of order).
+    [[nodiscard]] bool equals(Value other) const noexcept;
+
+    // The value as compact JSON text ("null" for a value that does not exist).
+    [[nodiscard]] std::string toJson() const;
+
 private:
     friend class Document;
+    friend class Node;
 
     explicit Value(yyjson_val* v) noexcept
         : value(v)
@@ -93,8 +108,12 @@ public:
     Node& setNull(std::string_view name);
     Node setObject(std::string_view name);
     Node setArray(std::string_view name);
+    // A copy of a value from a parsed document (for example a job's result).
+    Node& set(std::string_view name, Value copied);
 
     Node& append(std::string_view text);
+    Node& append(std::int64_t number);
+    Node appendObject();
 
 private:
     friend class Writer;

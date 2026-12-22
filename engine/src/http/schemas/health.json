@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "health.json",
+  "title": "GET /v1/health (plan §8.6)",
+  "type": "object",
+  "properties": {
+    "version": { "type": "string", "minLength": 1 },
+    "protocol": { "type": "integer", "minimum": 1 },
+    "pid": { "type": "integer", "minimum": 1 },
+    "uptime_s": { "type": "number", "minimum": 0 },
+    "backends": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "active_device": { "type": ["string", "null"] }
+  },
+  "required": ["version", "protocol", "pid", "uptime_s", "backends", "active_device"],
+  "additionalProperties": false
+}

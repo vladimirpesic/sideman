@@ -8,6 +8,8 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace httplib
 {
@@ -16,6 +18,8 @@ class Server;
 
 namespace sideman::engine
 {
+class Scheduler;
+
 // The engine's HTTP/1.1 API on 127.0.0.1 (plan §8.6). Every request must carry "Authorization: Bearer <token>";
 // errors use {"error":{"code","message","details"}} with a matching status.
 class HttpServer
@@ -25,9 +29,12 @@ public:
     {
         std::function<std::string()> health; // body of GET /v1/health
         std::function<void()> shutdown;      // POST /v1/shutdown (after the response is sent)
+        Scheduler* jobs = nullptr;           // the job routes (plan §8.6), when set
     };
 
-    static constexpr std::size_t workerThreads = 4; // plan §8.4
+    // Long-polls hold a thread for up to 30 s, so the pool leaves room for several waiting plugin instances next to
+    // the quick routes (ADR-039; plan §8.4 named 4).
+    static constexpr std::size_t workerThreads = 16;
     static constexpr std::size_t maxRequestBytes = std::size_t{1024} * 1024;
 
     HttpServer(std::string sessionToken, Routes routes);
@@ -59,6 +66,7 @@ private:
     std::atomic<std::int64_t> lastActivityTicks;
 };
 
-// {"error":{"code":…,"message":…,"details":{}}}
-std::string errorBody(std::string_view code, std::string_view message);
+// {"error":{"code":…,"message":…,"details":{…}}}, the details as string members.
+std::string errorBody(std::string_view code, std::string_view message,
+                      const std::vector<std::pair<std::string, std::string>>& details = {});
 } // namespace sideman::engine

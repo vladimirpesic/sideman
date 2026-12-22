@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "job-request.json",
+  "title": "POST /v1/jobs request body (plan §8.6); params are checked against the job type's own schema",
+  "type": "object",
+  "properties": {
+    "type": { "type": "string", "pattern": "^[a-z]+\\.[a-z_]+$" },
+    "params": { "type": "object" }
+  },
+  "required": ["type", "params"],
+  "additionalProperties": false
+}

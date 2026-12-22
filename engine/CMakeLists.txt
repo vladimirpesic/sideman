@@ -2,6 +2,24 @@
 
 # The engine's code, as a library so that its unit tests link exactly what ships. Compiled against JUCE's headers;
 # JUCE module code is compiled into the executables (see plugins/common/CMakeLists.txt).
+# The API's JSON Schemas (engine/src/http/schemas/) are embedded as text; editing a schema re-runs the configuration.
+file(GLOB sideman_engine_schemas CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/http/schemas/*.json")
+list(SORT sideman_engine_schemas)
+set(SIDEMAN_SCHEMA_ENTRIES "")
+foreach(schema IN LISTS sideman_engine_schemas)
+    file(READ "${schema}" schema_text)
+    get_filename_component(schema_name "${schema}" NAME)
+    string(LENGTH "${schema_text}" schema_length)
+    if(schema_length GREATER 16000)
+        # MSVC limits one string literal to 16 KB.
+        message(FATAL_ERROR "${schema_name} is larger than 16 000 bytes; split it with $defs")
+    endif()
+    string(APPEND SIDEMAN_SCHEMA_ENTRIES
+        "        SchemaText{\"${schema_name}\", R\"sideman_schema(${schema_text})sideman_schema\"},\n")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${schema}")
+endforeach()
+configure_file(src/http/SchemaTexts.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/generated/SchemaTexts.cpp" @ONLY)
+
 add_library(sideman-engine-core STATIC
     src/app/Backends.cpp
     src/app/EngineApp.cpp
@@ -9,7 +27,12 @@ add_library(sideman-engine-core STATIC
     src/app/Log.cpp
     src/app/SessionToken.cpp
     src/http/Auth.cpp
-    src/http/HttpServer.cpp)
+    src/http/HttpServer.cpp
+    src/http/JobRoutes.cpp
+    src/http/JsonSchema.cpp
+    src/http/Schemas.cpp
+    src/jobs/Scheduler.cpp
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/SchemaTexts.cpp")
 
 target_include_directories(sideman-engine-core PUBLIC src)
 target_include_directories(sideman-engine-core SYSTEM PRIVATE

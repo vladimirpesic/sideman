@@ -49,6 +49,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `fixtures/captions/<arranger>/`, recorded by `tools/fixtures/record_captions.py`.
 - Reference screenshots (P1.4): Sideman's window in every state of the prototype, in `design/reference/`, exported by
   `tools/design/export_reference.py`.
+- Engine job system (P2.1): heavy, light and download workers; job states, progress, partial results, cancel, pause
+  and resume; `POST /v1/jobs`, `GET /v1/jobs/{id}` with long-polling, pause, resume and cancel routes; JSON Schemas
+  for the API embedded in the engine and checked by a built-in validator.
 
 ### Changed
 

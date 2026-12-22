@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "job-created.json",
+  "title": "POST /v1/jobs response (202 Accepted)",
+  "type": "object",
+  "properties": {
+    "job_id": { "$ref": "#/$defs/jobId" },
+    "state": { "const": "queued" }
+  },
+  "required": ["job_id", "state"],
+  "additionalProperties": false,
+  "$defs": {
+    "jobId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+  }
+}

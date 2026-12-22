@@ -2,6 +2,7 @@
 
 #include "common/Json.h"
 #include "http/Auth.h"
+#include "http/JobRoutes.h"
 
 #include <httplib.h>
 
@@ -54,12 +55,15 @@ std::string_view errorMessageFor(int status) noexcept
 }
 } // namespace
 
-std::string errorBody(std::string_view code, std::string_view message)
+std::string errorBody(std::string_view code, std::string_view message,
+                      const std::vector<std::pair<std::string, std::string>>& details)
 {
     const json::Writer writer;
     auto error = writer.root().setObject("error");
     error.set("code", code).set("message", message);
-    error.setObject("details");
+    auto detail = error.setObject("details");
+    for (const auto& [name, text] : details)
+        detail.set(name, text);
     return writer.toString();
 }
 
@@ -117,6 +121,9 @@ HttpServer::HttpServer(std::string sessionToken, Routes routes)
                      response.set_content(R"({"stopping":true})", jsonType);
                      handlers.shutdown();
                  });
+
+    if (handlers.jobs != nullptr)
+        addJobRoutes(*server, *handlers.jobs);
 }
 
 HttpServer::~HttpServer()

@@ -9,6 +9,7 @@
 #include "common/StorageLocations.h"
 #include "common/Time.h"
 #include "http/HttpServer.h"
+#include "jobs/Scheduler.h"
 
 #include <sideman/Product.h>
 
@@ -154,13 +155,17 @@ int runEngine(const EngineOptions& options)
         return exitFailure;
     }
 
+    // Job types register here as their tasks implement them (models.download in P2.3, audio jobs from P3.3).
+    Scheduler scheduler;
+
     std::atomic<bool> shutdownRequested{false};
     HttpServer server(
         token.value(),
         HttpServer::Routes{
             .health = [&]
             { return healthJson(pid, startedSteady, backends.names().value_or(std::vector<std::string>{})); },
-            .shutdown = [&] { shutdownRequested = true; }});
+            .shutdown = [&] { shutdownRequested = true; },
+            .jobs = &scheduler});
 
     const auto port = server.bind();
     if (!port.ok())
@@ -194,8 +199,9 @@ int runEngine(const EngineOptions& options)
                     stopReason = "shutdown requested";
                 else if (stopSignal != 0)
                     stopReason = "stop signal received";
-                else if (std::chrono::steady_clock::now() - server.lastActivity() >= options.idleTimeout)
-                    stopReason = "idle";
+                else if (std::chrono::steady_clock::now() - server.lastActivity() >= options.idleTimeout
+                         && !scheduler.hasActiveJobs())
+                    stopReason = "idle"; // plan §8.3: idle means no requests and no jobs
                 else
                 {
                     std::this_thread::sleep_for(monitorInterval);
@@ -213,6 +219,7 @@ int runEngine(const EngineOptions& options)
     const auto served = server.serve();
     serving = false;
     monitor.join();
+    scheduler.stop(); // cancels what is still queued or running and waits for the handlers to return
 
     removeOwnDiscoveryFile(discoveryFile, token.value());
     if (!served.ok())

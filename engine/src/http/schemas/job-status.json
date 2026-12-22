@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "job-status.json",
+  "title": "GET /v1/jobs/{id} response, also returned by pause, resume and cancel (plan §8.6)",
+  "description": "version grows with every visible change; GET /v1/jobs/{id}?wait_ms=N&since=V waits until it exceeds V. partial_result is published when a phase ends (for example the key of audio.analyze, plan §6.4).",
+  "type": "object",
+  "properties": {
+    "job_id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "type": { "type": "string", "pattern": "^[a-z]+\\.[a-z_]+$" },
+    "state": { "enum": ["queued", "running", "paused", "succeeded", "failed", "cancelled"] },
+    "version": { "type": "integer", "minimum": 0 },
+    "progress": {
+      "type": "object",
+      "properties": {
+        "phase": { "type": ["string", "null"] },
+        "step": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["phase", "step", "total"],
+      "additionalProperties": false
+    },
+    "eta_s": { "type": ["number", "null"], "minimum": 0 },
+    "partial_result": { "type": ["object", "null"] },
+    "result": { "type": ["object", "null"] },
+    "error": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "properties": {
+            "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+            "message": { "type": "string", "minLength": 1 }
+          },
+          "required": ["code", "message"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": ["job_id", "type", "state", "version", "progress", "eta_s", "partial_result", "result", "error"],
+  "additionalProperties": false
+}

@@ -5,6 +5,7 @@
 #include "common/DiscoveryFile.h"
 #include "common/EngineLauncher.h"
 #include "common/Json.h"
+#include "http/Schemas.h"
 
 #include "TestStorage.h"
 
@@ -310,4 +311,95 @@ TEST_CASE("discover() rejects a discovery file that does not describe the runnin
     REQUIRE(sideman::writeDiscoveryFile(file, connection.value().discovery).ok()); // let the guard stop the engine
     REQUIRE_FALSE(found.ok());
     CHECK(found.error().code == "protocol_mismatch");
+}
+
+namespace
+{
+// A request with the session token and an optional JSON body; the response must be JSON valid against `schema`.
+httplib::Result jobRequest(int port, const std::string& token, const std::string& method, const std::string& path,
+                           const std::string& body = {})
+{
+    httplib::Client client("127.0.0.1", port);
+    client.set_read_timeout(40s);
+    const httplib::Headers headers{{"Authorization", "Bearer " + token}};
+    if (method == "POST")
+        return client.Post(path, headers, body, "application/json");
+    if (method == "DELETE")
+        return client.Delete(path, headers);
+    return client.Get(path, headers);
+}
+
+void expectSchemaValid(const httplib::Result& result, std::string_view schemaName)
+{
+    REQUIRE(result);
+    const auto document = sideman::json::Document::parse(result->body);
+    REQUIRE(document.ok());
+    const auto schema = sideman::engine::embeddedSchema(schemaName);
+    REQUIRE(schema.ok());
+    const auto problem = schema.value()->validate(document.value().root());
+    INFO(result->body);
+    CHECK_FALSE(problem.has_value());
+}
+
+void expectJobError(const httplib::Result& result, int status, const std::string& code)
+{
+    REQUIRE(result);
+    CHECK(result->status == status);
+    CHECK(errorCode(result) == code);
+    expectSchemaValid(result, "error.json");
+}
+} // namespace
+
+TEST_CASE("Health and error responses match their schemas", "[engine]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto connection = makeLauncher(storage.locations()).connect(neverStop);
+    REQUIRE(connection.ok());
+    const int port = connection.value().discovery.port;
+    const auto& token = connection.value().discovery.token;
+
+    const auto health = jobRequest(port, token, "GET", "/v1/health");
+    CHECK(health->status == 200);
+    expectSchemaValid(health, "health.json");
+    expectJobError(jobRequest(port, token, "GET", "/v1/unknown"), 404, "not_found");
+    expectJobError(rawRequest(port, "GET", "/v1/health", ""), 401, "unauthorized");
+}
+
+TEST_CASE("The job routes validate requests and report unknown jobs", "[engine][jobs]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto connection = makeLauncher(storage.locations()).connect(neverStop);
+    REQUIRE(connection.ok());
+    const int port = connection.value().discovery.port;
+    const auto& token = connection.value().discovery.token;
+
+    expectJobError(jobRequest(port, token, "POST", "/v1/jobs", "not json"), 400, "invalid_request");
+    expectJobError(jobRequest(port, token, "POST", "/v1/jobs", "[]"), 400, "invalid_request");
+
+    const auto missing = jobRequest(port, token, "POST", "/v1/jobs", R"({"type":"audio.analyze"})");
+    expectJobError(missing, 400, "invalid_request");
+    const auto details = sideman::json::Document::parse(missing->body);
+    REQUIRE(details.ok());
+    CHECK(details.value().root()["error"]["details"]["path"].asString() == "/params");
+    CHECK(details.value().root()["error"]["details"]["problem"].asString() == "is required");
+
+    expectJobError(jobRequest(port, token, "POST", "/v1/jobs", R"({"type":"Not A Type","params":{}})"), 400,
+                   "invalid_request");
+    expectJobError(jobRequest(port, token, "POST", "/v1/jobs", R"({"type":"audio.analyze","params":{},"extra":1})"),
+                   400, "invalid_request");
+    // No job type is registered before its task implements it (models.download in P2.3, audio jobs from P3.3).
+    expectJobError(jobRequest(port, token, "POST", "/v1/jobs", R"({"type":"audio.analyze","params":{}})"), 400,
+                   "unknown_job_type");
+
+    const std::string unknown = "/v1/jobs/00000000-0000-4000-8000-000000000000";
+    expectJobError(jobRequest(port, token, "GET", unknown), 404, "job_not_found");
+    expectJobError(jobRequest(port, token, "GET", unknown + "?wait_ms=100&since=3"), 404, "job_not_found");
+    expectJobError(jobRequest(port, token, "DELETE", unknown), 404, "job_not_found");
+    expectJobError(jobRequest(port, token, "POST", unknown + "/pause"), 404, "job_not_found");
+    expectJobError(jobRequest(port, token, "POST", unknown + "/resume"), 404, "job_not_found");
+    for (const auto* query : {"?wait_ms=30001", "?wait_ms=-1", "?wait_ms=abc", "?wait_ms=", "?since=1.5"})
+        expectJobError(jobRequest(port, token, "GET", unknown + query), 400, "invalid_query");
+    expectJobError(rawRequest(port, "POST", "/v1/jobs", ""), 401, "unauthorized");
 }

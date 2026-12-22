@@ -710,3 +710,38 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences:** Phase 6 may start when its turn comes. The UI kit (P6.5) and the Phase 7 features follow the
   specification and the reference screenshots; the design review (P7.10) compares the plugin with them. Changes to the
   approved design go through the specification first and need the owner's approval.
+
+## ADR-039: Job system
+
+- **Date:** 2026-12-22 · **Status:** accepted · **Task:** P2.1
+- **Context:** Plan §8.4 and §8.6 describe the engine's jobs: heavy and light workers, progress, cancel, pause and
+  resume of downloads, long-polling of at most 30 s, validation against JSON Schemas, and an HTTP pool of 4 threads.
+  Plan revision 7 adds partial results (the key phase of `audio.analyze`, §6.4), and the approved UX keeps the window
+  usable while the engine files download (UX_SPEC §5.2), with the key chip filling within a second (§8.11).
+- **Decision:**
+  - `engine/src/jobs/Scheduler`: job types with a worker, a pausable flag, a params schema and a handler; states
+    queued, running, paused, succeeded, failed, cancelled; progress (phase, step, total), ETA and partial results
+    reported through a `JobContext`; a `version` that grows with every visible change; results must be JSON objects;
+    a handler that throws ends its job as failed (`internal_error`), never the engine. Cancel is cooperative: a queued
+    or paused job ends at once, a running one when its handler notices. A pausable job paused while queued leaves the
+    queue until it is resumed. Finished jobs stay visible for 30 minutes (at most 500). The engine's idle shutdown waits
+    while any job is queued, running or paused; stopping cancels every job and waits for the handlers.
+  - Three workers, one job at a time each, in submission order: **heavy** (generation), **light** (analysis, polish,
+    post-processing, tempo fit, transcription) and **download**. Plan §8.4 put downloads on the light worker; a
+    download of several gigabytes would then hold up every analysis and polish for minutes, contradicting the UX and
+    the key phase's one-second target.
+  - The HTTP pool has **16 threads** instead of the 4 of plan §8.4: each long-poll holds a thread for up to 30 s, and
+    several plugin instances wait on their jobs while `prompts/suggest` must answer within 50 ms.
+  - API (plan §8.6, schemas in `engine/src/http/schemas/`, embedded into the engine at build time): `POST /v1/jobs`
+    answers 202 `{job_id, state}`; `GET /v1/jobs/{id}?wait_ms=N&since=V` waits until the job's `version` exceeds `V`
+    (default: its version when the request arrives) or the job has ended; status bodies carry `version` and
+    `partial_result` in addition to the plan's fields; error codes `invalid_request` (with the failing place and problem
+    in `details`), `unknown_job_type`, `invalid_params`, `invalid_query`, `job_not_found`, `job_not_pausable`,
+    `job_state_conflict`, `stopping`.
+  - `engine/src/http/JsonSchema`: a validator for the JSON Schema keywords the engine's schemas use; a schema with any
+    other keyword is refused, so no rule is silently ignored. Tests validate responses against the schemas.
+  - No job type is registered until its task implements it: `models.download` in P2.3 and the audio jobs from P3.3.
+    Until then the scheduler is tested with job types defined in the unit tests, and the routes over real HTTP.
+- **Consequences:** Plugin clients long-poll with `since` and show partial results as they arrive. Each job type adds
+  its params schema to `engine/src/http/schemas/`. The plan's §8.4 numbers are superseded by this ADR (download worker,
+  16 HTTP threads).

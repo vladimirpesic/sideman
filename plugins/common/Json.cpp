@@ -24,6 +24,21 @@ bool Value::isArray() const noexcept
     return yyjson_is_arr(value);
 }
 
+bool Value::isString() const noexcept
+{
+    return yyjson_is_str(value);
+}
+
+bool Value::isBool() const noexcept
+{
+    return yyjson_is_bool(value);
+}
+
+bool Value::isNumber() const noexcept
+{
+    return yyjson_is_num(value);
+}
+
 Value Value::operator[](std::string_view key) const noexcept
 {
     if (!yyjson_is_obj(value))
@@ -75,6 +90,40 @@ Value Value::at(std::size_t index) const noexcept
     if (!yyjson_is_arr(value))
         return {};
     return Value(yyjson_arr_get(value, index));
+}
+
+std::size_t Value::memberCount() const noexcept
+{
+    return yyjson_is_obj(value) ? yyjson_obj_size(value) : 0;
+}
+
+void Value::forEachMember(const std::function<void(std::string_view key, Value member)>& visit) const
+{
+    if (!yyjson_is_obj(value))
+        return;
+    yyjson_obj_iter iterator = yyjson_obj_iter_with(value);
+    while (yyjson_val* key = yyjson_obj_iter_next(&iterator))
+        visit(std::string_view(yyjson_get_str(key), yyjson_get_len(key)), Value(yyjson_obj_iter_get_val(key)));
+}
+
+bool Value::equals(Value other) const noexcept
+{
+    return yyjson_equals(value, other.value);
+}
+
+std::string Value::toJson() const
+{
+    if (value == nullptr)
+        return "null";
+    std::size_t length = 0;
+    char* text = yyjson_val_write(value, YYJSON_WRITE_NOFLAG, &length);
+    if (text == nullptr)
+        throw std::bad_alloc(); // a parsed value always has a JSON form, so allocation is the only possible failure
+    std::string result(text, length);
+    // yyjson allocates the text with malloc.
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
+    std::free(text);
+    return result;
 }
 
 void Document::Deleter::operator()(yyjson_doc* doc) const noexcept
@@ -162,10 +211,34 @@ Node Node::setArray(std::string_view name)
     return {doc, array};
 }
 
+Node& Node::set(std::string_view name, Value copied)
+{
+    if (copied.value == nullptr)
+        return setNull(name);
+    yyjson_mut_val* copy = yyjson_val_mut_copy(doc, copied.value);
+    if (copy == nullptr)
+        throw std::bad_alloc(); // copying a valid value can only fail for lack of memory
+    yyjson_mut_obj_add(value, key(name), copy);
+    return *this;
+}
+
 Node& Node::append(std::string_view text)
 {
     yyjson_mut_arr_append(value, yyjson_mut_strncpy(doc, text.data(), text.size()));
     return *this;
+}
+
+Node& Node::append(std::int64_t number)
+{
+    yyjson_mut_arr_append(value, yyjson_mut_sint(doc, number));
+    return *this;
+}
+
+Node Node::appendObject()
+{
+    auto* object = yyjson_mut_obj(doc);
+    yyjson_mut_arr_append(value, object);
+    return {doc, object};
 }
 
 void Writer::Deleter::operator()(yyjson_mut_doc* doc) const noexcept
