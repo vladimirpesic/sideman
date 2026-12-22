@@ -622,3 +622,35 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   - Inter and Lucide enter the licence notices when the plugin embeds them (P6.5).
 - **Consequences:** UI code takes every visual value from `DesignTokens.h`; changing a value means changing
   `tokens.json` and regenerating, and a value that breaks a contrast rule cannot be generated.
+
+## ADR-036: Clickable prototype and recorded captions
+
+- **Date:** 2026-12-22 · **Status:** accepted (the owner reviews the prototype and its two layout choices in P1.4) ·
+  **Task:** P1.3
+- **Context:** P1.3 asks for a clickable prototype of the whole UX specification in plain HTML, CSS and JavaScript,
+  with real copy and with real captions recorded by running `ace-understand` on the fixture songs.
+- **Decision:**
+  - `design/prototype/` is a set of JavaScript modules with no build step and no dependencies, served from the
+    repository root (`python3 -m http.server`). At run time it reads `design/UX_SPEC.md` and shows only its copy, by
+    string ID (an ID the specification does not define stops the prototype), takes every visual value from
+    `design/tokens.json` (`tools/design/generate_tokens.py` now also writes `design/prototype/tokens.css`, checked in
+    CI), component sizes from `engine/models/manifest.json`, and songs from `fixtures/`. It is not shipped.
+  - A harness around the window plays the DAW and the computer: a fixture song's stems are the DAW's tracks, the stem
+    of the instrument Sideman plays is left out of them and stands in for the takes, engine work runs on timers at a
+    chosen speed, failures can be provoked, every state of §5 can be reached directly, and host actions and
+    screen-reader announcements are logged.
+  - Suggestion cards and the description check's word lists are prototype content (`design/prototype/content/`)
+    written from the specification's vocabulary; the engine's template library and vocabulary replace them in P5.1.
+  - `tools/fixtures/record_captions.py` runs `ace-understand` on every fixture mix with seed 42 on the processor and
+    writes `fixtures/captions/<song>.json` (what was heard, the known values, how it was recorded). On these General
+    MIDI renders the 0.6B Arranger got the key right in 3 of 24 songs (2 more as the relative key), the tempo in 10
+    (3 more at half or double), and described 10 songs as video-game music; the prototype shows this as it is.
+  - Two layouts differ from the specification for the owner's review, each with a switch in the harness: the check line
+    gets its own line under the guidance strip (in the strip it gets about 250 px at 960 px wide; it stays there in
+    short windows), and More options opens in a popover with segmented controls (the row leaves the editor less than
+    two lines at 640 px). Short windows needed a 100 px Listen region and tighter Describe spacing; `UX_SPEC.md` §3.4
+    says so.
+- **Consequences:** P6.5 and Phase 7 build against the specification and this prototype, and P7.10 compares the plugin
+  with it. Tempo and time signature come from the DAW, so unreliable listening affects only the key chip and the
+  suggestion ranking: P3.3 measures listening on real recordings and with the 1.7B Arranger, and P5.3 should not rank
+  on genre words from the caption alone.

@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "song": "hiphop_01",
+ "heard": {
+  "caption": "A clean, arpeggiated electric guitar melody weaves through a steady chord progression played on a second guitar. A simple, foundational bassline and a straightforward drum beat provide a solid rhythmic backbone. The overall mood is introspective and slightly melancholic, characteristic of indie rock or math rock, presented in a loop-like structure that ends abruptly.",
+  "bpm": 188,
+  "keyscale": "F minor",
+  "timesignature": "4",
+  "duration": 17.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 90,
+  "keyscale": "C minor",
+  "time_signature": "4/4",
+  "duration_s": 16.000008
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 26.8
+ }
+}

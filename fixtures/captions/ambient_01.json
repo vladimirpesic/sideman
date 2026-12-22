@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "song": "ambient_01",
+ "heard": {
+  "caption": "A dreamy, atmospheric synth pad progression with a nostalgic, slightly melancholic feel. A bright, bell-like synth arpeggio with a prominent delay effect enters, weaving a hypnotic melody over the chord changes. The track is purely instrumental, evoking the soundtrack of a classic video game or an ambient electronic piece.",
+  "bpm": 176,
+  "keyscale": "E♭ major",
+  "timesignature": "5",
+  "duration": 14.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 70,
+  "keyscale": "D major",
+  "time_signature": "4/4",
+  "duration_s": 13.714288
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 21.6
+ }
+}

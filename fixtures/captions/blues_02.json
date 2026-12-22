@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "song": "blues_02",
+ "heard": {
+  "caption": "A short, looping instrumental piece with a distinct chiptune or video game music aesthetic. A simple, plucky synth lead plays a memorable, slightly melancholic melody over a basic synth bassline and a sparse, synthetic drum machine pattern. The production is clean and direct, with a lo-fi, nostalgic quality reminiscent of early console game soundtracks. The entire piece repeats once before cutting off abruptly.",
+  "bpm": 194,
+  "keyscale": "A minor",
+  "timesignature": "4",
+  "duration": 16.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 96,
+  "keyscale": "E minor",
+  "time_signature": "4/4",
+  "duration_s": 15.0
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 24.0
+ }
+}

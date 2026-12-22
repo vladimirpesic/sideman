@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "song": "funk_02",
+ "heard": {
+  "caption": "A clean, arpeggiated electric guitar melody shimmers with a light chorus effect, creating a dreamy and nostalgic atmosphere. Underneath, a soft, sustained synth pad adds a layer of ambient texture. The overall mood is introspective and slightly melancholic, reminiscent of indie rock or dream pop.",
+  "bpm": 150,
+  "keyscale": "E♭ major",
+  "timesignature": "4",
+  "duration": 13.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 76,
+  "keyscale": "Bb major",
+  "time_signature": "4/4",
+  "duration_s": 12.631584
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 21.3
+ }
+}

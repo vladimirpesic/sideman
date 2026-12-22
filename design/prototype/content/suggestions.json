@@ -1,0 +1,91 @@
+{
+  "drums": [
+    { "title": "Soul pocket", "families": ["funk_soul_rnb", "pop", "blues"], "text": "tight acoustic kit, ghost notes on the snare, laid-back pocket, 70s soul, live recording" },
+    { "title": "Pop drive", "families": ["pop", "electronic", "indie_alt"], "text": "punchy acoustic kit, four-on-the-floor with hi-hat 16ths, driving, modern pop" },
+    { "title": "Boom bap", "families": ["hiphop_trap", "funk_soul_rnb"], "text": "808 kit, backbeat with ghost notes, laid-back, boom bap" },
+    { "title": "Brushed swing", "families": ["jazz", "folk_acoustic", "blues"], "text": "brushes, ride cymbal, steady, jazz, live recording" },
+    { "title": "Rock backbeat", "families": ["rock", "indie_alt", "metal"], "text": "roomy acoustic kit, backbeat with fills into choruses, driving, indie rock" },
+    { "title": "Half-time beat", "families": ["hiphop_trap", "electronic"], "text": "tight snare, hi-hat 16ths, half-time feel, lo-fi" },
+    { "title": "Heavy drive", "families": ["metal", "rock"], "text": "punchy acoustic kit, fills into choruses, driving, heavy metal, live recording" },
+    { "title": "Blues shuffle", "families": ["blues", "rock", "jazz"], "text": "roomy vintage kit, backbeat, shuffle, blues, live recording" }
+  ],
+  "bass": [
+    { "title": "Soul pocket", "families": ["funk_soul_rnb", "pop", "blues"], "text": "warm fingerstyle electric bass, locked to the kick, laid-back, 70s soul" },
+    { "title": "Funk slap", "families": ["funk_soul_rnb", "latin"], "text": "growly electric bass, slap with octave jumps, syncopated, modern R&B" },
+    { "title": "Walking upright", "families": ["jazz", "blues", "folk_acoustic"], "text": "round upright bass, walking, steady, jazz, live recording" },
+    { "title": "Sub foundation", "families": ["hiphop_trap", "electronic"], "text": "808 sub, root notes locked to the kick, steady, modern trap" },
+    { "title": "Synth pulse", "families": ["electronic", "pop", "indie_alt"], "text": "synth bass, root notes with octave jumps, driving, 80s synth-pop" },
+    { "title": "Punk drive", "families": ["rock", "metal", "indie_alt"], "text": "growly electric bass, root notes, driving, punk" },
+    { "title": "Motown lines", "families": ["funk_soul_rnb", "pop"], "text": "round electric bass, melodic fills, laid-back, Motown" },
+    { "title": "Folk upright", "families": ["folk_acoustic", "latin", "ambient_cinematic"], "text": "warm upright bass, root notes, steady eighths, acoustic folk" }
+  ],
+  "guitar": [
+    { "title": "Disco chops", "families": ["funk_soul_rnb", "pop", "electronic"], "text": "clean electric guitar, muted funk chops, tight, disco" },
+    { "title": "Grunge riff", "families": ["rock", "metal", "indie_alt"], "text": "crunchy electric guitar, power chord riff, driving, 90s grunge" },
+    { "title": "Indie arpeggios", "families": ["indie_alt", "pop", "ambient_cinematic"], "text": "clean electric guitar, arpeggiated, dreamy, indie rock" },
+    { "title": "Fingerpicked folk", "families": ["folk_acoustic", "indie_alt", "blues"], "text": "steel-string acoustic guitar, fingerpicked, loose, country" },
+    { "title": "Surf lines", "families": ["rock", "indie_alt"], "text": "twangy electric guitar, lead lines, driving, surf" },
+    { "title": "Metal rhythm", "families": ["metal", "rock"], "text": "distorted electric guitar, power chords, tight, heavy metal" },
+    { "title": "Nylon bossa", "families": ["latin", "jazz", "folk_acoustic"], "text": "nylon-string guitar, arpeggiated, relaxed, bossa nova" },
+    { "title": "Blues lead", "families": ["blues", "rock"], "text": "crunchy electric guitar, lead lines, loose, blues" }
+  ],
+  "keyboard": [
+    { "title": "Neo-soul keys", "families": ["funk_soul_rnb", "hiphop_trap", "jazz"], "text": "warm electric piano, gentle comping, laid-back, neo-soul" },
+    { "title": "Gospel piano", "families": ["funk_soul_rnb", "pop", "blues"], "text": "bright upright piano, bouncy block chords, gospel" },
+    { "title": "Jazz comping", "families": ["jazz", "blues"], "text": "warm grand piano, comping, gentle, jazz, live recording" },
+    { "title": "Organ stabs", "families": ["rock", "blues", "funk_soul_rnb"], "text": "organ, stabs, driving, 70s soft rock" },
+    { "title": "Funky clavinet", "families": ["funk_soul_rnb", "latin"], "text": "clavinet, stabs, bouncy, 70s funk" },
+    { "title": "Lo-fi chords", "families": ["hiphop_trap", "ambient_cinematic", "indie_alt"], "text": "warm electric piano, sustained chords, gentle, lo-fi" },
+    { "title": "Pop piano", "families": ["pop", "rock", "indie_alt"], "text": "bright grand piano, block chords, driving, modern pop" },
+    { "title": "Film piano", "families": ["ambient_cinematic", "folk_acoustic"], "text": "upright piano, arpeggios, gentle, cinematic" }
+  ],
+  "strings": [
+    { "title": "Cinematic swells", "families": ["ambient_cinematic", "pop", "metal"], "text": "lush string section, long legato swells, slow-building, cinematic" },
+    { "title": "Chamber tension", "families": ["ambient_cinematic", "metal", "jazz"], "text": "intimate string quartet, tense tremolo, slow-building, chamber" },
+    { "title": "Disco strings", "families": ["funk_soul_rnb", "pop", "electronic"], "text": "lush string section, staccato, soaring, disco strings" },
+    { "title": "Pizzicato steps", "families": ["folk_acoustic", "pop", "indie_alt"], "text": "string quartet, pizzicato, bouncy, chamber" },
+    { "title": "Cello lines", "families": ["ambient_cinematic", "folk_acoustic", "rock"], "text": "intimate solo cello, counter-melody, slow-building, orchestral" },
+    { "title": "Pop strings", "families": ["pop", "rock", "funk_soul_rnb"], "text": "lush string section, sustained chords, soaring, modern pop" }
+  ],
+  "synth": [
+    { "title": "Synthwave pad", "families": ["electronic", "ambient_cinematic", "pop"], "text": "warm analog pad, slow filter sweeps, evolving, 80s synthwave" },
+    { "title": "House pluck", "families": ["electronic", "pop"], "text": "glassy pluck, sequenced 16ths, pulsing, house" },
+    { "title": "Synth-pop lead", "families": ["pop", "electronic", "indie_alt"], "text": "bright saw lead, arpeggiated, pulsing, 80s synth-pop" },
+    { "title": "Ambient bed", "families": ["ambient_cinematic", "electronic"], "text": "warm analog pad, sustained chords, evolving, ambient" },
+    { "title": "Hypnotic sequence", "families": ["electronic", "hiphop_trap", "metal"], "text": "gritty analog synth, sequenced 16ths, hypnotic, techno" },
+    { "title": "Bell arpeggios", "families": ["hiphop_trap", "indie_alt", "ambient_cinematic"], "text": "bell-like pluck, arpeggiated, dreamy, lo-fi" }
+  ],
+  "brass": [
+    { "title": "Funk stabs", "families": ["funk_soul_rnb", "latin", "pop"], "text": "bright horn section, short punchy stabs, tight, 70s funk" },
+    { "title": "Big band swells", "families": ["jazz", "ambient_cinematic"], "text": "mellow horn section, long swells in unison, triumphant, big band" },
+    { "title": "Ska lines", "families": ["rock", "latin", "pop"], "text": "horn section, unison lines, punchy, ska" },
+    { "title": "Soul answers", "families": ["funk_soul_rnb", "blues", "pop"], "text": "warm horn section, call and response, tight, soul" },
+    { "title": "Muted trumpet", "families": ["jazz", "hiphop_trap", "blues"], "text": "muted trumpet, answering phrases, relaxed, late-night jazz" },
+    { "title": "Film brass", "families": ["ambient_cinematic", "metal", "rock"], "text": "mellow trombone, long swells, triumphant, cinematic" },
+    { "title": "Latin horns", "families": ["latin", "funk_soul_rnb"], "text": "bright horn section, stabs, punchy, latin" }
+  ],
+  "woodwinds": [
+    { "title": "Late-night sax", "families": ["jazz", "funk_soul_rnb", "blues"], "text": "smoky tenor saxophone, soulful melodic lines, relaxed, late-night jazz" },
+    { "title": "Bossa flute", "families": ["latin", "jazz", "folk_acoustic"], "text": "breathy flute, playful answering phrases, relaxed, bossa nova" },
+    { "title": "Soul alto", "families": ["funk_soul_rnb", "pop", "rock"], "text": "alto saxophone, riffs, soulful, soul" },
+    { "title": "Folk clarinet", "families": ["folk_acoustic", "indie_alt", "ambient_cinematic"], "text": "warm clarinet, melodic lead, playful, folk" },
+    { "title": "Smooth lead", "families": ["jazz", "pop", "funk_soul_rnb"], "text": "breathy alto saxophone, melodic lead, relaxed, smooth jazz" },
+    { "title": "Flute runs", "families": ["ambient_cinematic", "folk_acoustic", "latin"], "text": "airy flute, runs, playful, cinematic" }
+  ],
+  "percussion": [
+    { "title": "Afro-latin groove", "families": ["latin", "funk_soul_rnb", "jazz"], "text": "congas and shaker, interlocking pattern, groovy, afro-latin" },
+    { "title": "Disco tambourine", "families": ["funk_soul_rnb", "pop", "electronic"], "text": "tambourine on 2 and 4 with a steady shaker, driving, disco" },
+    { "title": "Folk box drum", "families": ["folk_acoustic", "indie_alt", "blues"], "text": "cajón, steady shaker 16ths, loose, acoustic folk" },
+    { "title": "Bongo fills", "families": ["latin", "rock"], "text": "bongos and cowbell, conga pattern with fills, driving, latin" },
+    { "title": "Afrobeat", "families": ["latin", "funk_soul_rnb", "electronic"], "text": "congas and cowbell, interlocking pattern, groovy, afrobeat" },
+    { "title": "Pop shaker", "families": ["pop", "indie_alt", "electronic"], "text": "shaker and tambourine, steady shaker 16ths, loose, modern pop" }
+  ],
+  "fx": [
+    { "title": "Cinematic risers", "families": ["ambient_cinematic", "metal", "rock"], "text": "risers and impacts, builds into sections, tense, cinematic" },
+    { "title": "Ambient bed", "families": ["ambient_cinematic", "indie_alt", "folk_acoustic"], "text": "airy ambient textures, atmospheric bed, dreamy, ambient" },
+    { "title": "Vinyl crackle", "families": ["hiphop_trap", "indie_alt", "jazz"], "text": "vinyl crackle, sparse hits, airy, lo-fi" },
+    { "title": "Build-up", "families": ["electronic", "pop", "hiphop_trap"], "text": "noise sweeps and risers, builds into sections, tense, EDM" },
+    { "title": "Reverse swells", "families": ["ambient_cinematic", "pop", "electronic"], "text": "reverse swells into sections, atmospheric bed, dreamy, cinematic" },
+    { "title": "Big impacts", "families": ["ambient_cinematic", "metal", "rock"], "text": "impacts, sparse hits, tense, cinematic" }
+  ]
+}

@@ -29,8 +29,9 @@ ctest --preset dev-linux -L unit           # tests by label: unit, integration, 
 python3 tools/ci/run_pluginval.py ~/.vst3/Sideman.vst3   # pluginval, strictness 10
 python3 tools/ci/run_clap_validator.py ~/.clap/Sideman/Sideman.clap   # clap-validator
 python3 tools/licenses/generate_notices.py   # regenerate docs/THIRD_PARTY_NOTICES.md
-python3 tools/design/generate_tokens.py      # check design/tokens.json, regenerate plugins/sideman/ui/DesignTokens.h
+python3 tools/design/generate_tokens.py      # check design/tokens.json, regenerate DesignTokens.h and the prototype's tokens.css
 python3 tools/fixtures/verify_fixtures.py  # check the fixture corpus (fixtures/FIXTURES_LICENSES.md)
+python3 -m http.server 8000                # then open http://localhost:8000/design/prototype/ (design/prototype/README.md)
 ```
 
 The `dev-linux` build installs the plugin, with the engine and the licence notices inside, to `~/.vst3/Sideman.vst3`

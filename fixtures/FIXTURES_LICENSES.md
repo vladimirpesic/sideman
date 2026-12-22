@@ -26,6 +26,12 @@ as a tool only and is not part of the repository. The SoundFont's licence:
 > COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 > OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## Recorded captions (`captions/`)
+
+What acestep.cpp's `ace-understand` reports for each composed song (`tools/fixtures/record_captions.py`, see
+[captions/README.md](captions/README.md)): output of the model sets listed in `engine/models/manifest.json` (MIT
+repository licence) about the project's own songs, kept under the repository's licence like the songs.
+
 ## Corpus layout
 
 | File | Content |
@@ -35,6 +41,7 @@ as a tool only and is not part of the repository. The SoundFont's licence:
 | `songs/<id>/mix.wav` | 48 kHz, 16-bit, stereo; exactly `duration_s` long; peak −1 dBFS |
 | `songs/<id>/stems/<track>.wav` | 48 kHz, 16-bit, mono, one per instrument track; the mid signal of the mix equals their sum up to rounding |
 | `songs/render_info.json` | Renderer, SoundFont SHA-256, settings and gain per song |
+| `captions/<id>.json` | What `ace-understand` heard in the song, with the song's known values and how it was recorded |
 
 Regenerate with `python3 tools/fixtures/compose_fixtures.py && python3 tools/fixtures/render_fixtures.py`; check with
 `python3 tools/fixtures/verify_fixtures.py` (also run by `ctest -L unit`).

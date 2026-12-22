@@ -43,6 +43,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Design values and assets (P1.2): `design/tokens.json` with dark and light themes that meet WCAG AA, the generator
   `tools/design/generate_tokens.py` and the generated `plugins/sideman/ui/DesignTokens.h`, the Inter font and the
   icon set (Lucide icons and Sideman's own instrument icons) with their licences.
+- Clickable prototype (P1.3): `design/prototype/`, Sideman's whole window in the browser with the specification's
+  copy, the design values, a simulated DAW built from the fixture songs, every state reachable from a review panel,
+  and two layout choices for the owner's review.
+- Recorded captions (P1.3): what the music model hears in each fixture song, in `fixtures/captions/`, recorded by
+  `tools/fixtures/record_captions.py`.
 
 ### Changed
 
@@ -54,3 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The engine reports ready at once and loads its compute backends in the background; `GET /v1/health` lists them once
   they are loaded (the Metal backend compiles its shaders while it registers, which can take many seconds).
 - The fixture and manifest tools write LF line endings on every OS.
+- `tools/design/generate_tokens.py` also writes the prototype's style sheet `design/prototype/tokens.css`, and its
+  `--check` covers both files.
+- UX specification §3.4: in short windows the Listen region drops to 100 px and the Describe region tightens its
+  spacing, so the description editor keeps two lines.

@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "song": "folk_01",
+ "heard": {
+  "caption": "An explosive burst of high-energy J-pop, driven by a powerful female vocal performance. The track kicks off immediately with a dense arrangement of bright, stabbing synth leads, a driving synth bass, and a punchy electronic drum beat. The production is polished and compressed, creating a wall of sound typical of an anime opening theme. The song transitions into a brief, slightly more subdued verse before launching into a short, impactful instrumental break featuring soaring synth melodies and arpeggios, culminating in an abrupt, impactful ending.",
+  "bpm": 130,
+  "keyscale": "C minor",
+  "timesignature": "2",
+  "duration": 16.0,
+  "vocal_language": "zh"
+ },
+ "truth": {
+  "bpm": 96,
+  "keyscale": "G major",
+  "time_signature": "6/8",
+  "duration_s": 15.0
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 27.0
+ }
+}

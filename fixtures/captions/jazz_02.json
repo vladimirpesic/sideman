@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "song": "jazz_02",
+ "heard": {
+  "caption": "A clean, dry electric bass guitar plays a groovy, melodic riff. The tone is round and full with a slight chromatic snap, characteristic of a double bass technique. The riff repeats, creating a hypnotic, looping quality suitable for funk, post-punk, or alternative rock. The recording is direct and unadorned, with no other instruments or effects present.",
+  "bpm": 150,
+  "keyscale": "D minor",
+  "timesignature": "2",
+  "duration": 17.0,
+  "vocal_language": "en"
+ },
+ "truth": {
+  "bpm": 132,
+  "keyscale": "G major",
+  "time_signature": "3/4",
+  "duration_s": 16.36362
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 26.2
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "song": "rock_01",
+ "heard": {
+  "caption": "An intense, high-energy Eurobeat or J-core instrumental loop. A driving, four-on-the-floor drum machine beat propels a frantic, arpeggiated synth lead that carries the main melody. Underneath, a punchy synth bass provides a powerful rhythmic foundation while layered synth pads fill out the harmony. The production is bright, crisp, and relentlessly fast-paced, creating a euphoric and driving mood reminiscent of classic arcade racing games.",
+  "bpm": 136,
+  "keyscale": "D minor",
+  "timesignature": "4",
+  "duration": 15.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 136,
+  "keyscale": "E minor",
+  "time_signature": "4/4",
+  "duration_s": 14.117632
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 25.2
+ }
+}

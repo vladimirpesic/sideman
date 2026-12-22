@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "song": "hiphop_02",
+ "heard": {
+  "caption": "An explosive burst of high-energy J-pop, driven by a powerful electronic drum beat and a punchy synth bassline. Bright, layered synthesizers deliver a soaring, catchy melody, complemented by crunchy, distorted electric guitar power chords that add a rock edge. A clear, powerful female vocal sings in a mix of Japanese and English, soaring over the dense, vibrant production. The track is structured for maximum impact, with a short and impactful intro leading into a vibrant synth-led hook before an abrupt end.",
+  "bpm": 143,
+  "keyscale": "G# minor",
+  "timesignature": "2",
+  "duration": 14.0,
+  "vocal_language": "zh"
+ },
+ "truth": {
+  "bpm": 140,
+  "keyscale": "F minor",
+  "time_signature": "4/4",
+  "duration_s": 13.714272
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 25.7
+ }
+}

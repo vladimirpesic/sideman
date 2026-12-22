@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "song": "blues_01",
+ "heard": {
+  "caption": "A short, looping melodic phrase played on a bright, plucked synth with a timbre reminiscent of a digital harp or koto. The clean, arpeggiated melody has a distinct East Asian character, creating a calm and pleasant atmosphere suitable for a video game menu or a short musical cue. The loop repeats once before cutting off abruptly.",
+  "bpm": 143,
+  "keyscale": "B♭ major",
+  "timesignature": "2",
+  "duration": 21.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 144,
+  "keyscale": "A major",
+  "time_signature": "4/4",
+  "duration_s": 20.000016
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 31.7
+ }
+}

@@ -1,0 +1,44 @@
+{
+  "dimensions": {
+    "sound": ["warm", "bright", "dark", "mellow", "crisp", "airy", "punchy", "round", "growly", "smoky", "breathy", "clean", "crunchy", "distorted", "twangy", "roomy", "gritty", "glassy", "lush", "intimate", "vintage", "fat", "deep", "soft", "dry", "washed-out", "muted", "analog", "acoustic", "electric", "upright", "kit", "snare", "electric bass", "upright bass", "horn section", "string section", "string quartet", "saxophone", "flute", "clarinet", "trumpet", "trombone", "congas", "bongos", "shaker", "tambourine", "cowbell", "cajón", "organ", "clavinet", "piano", "synth", "guitar", "cello", "pad", "pluck", "textures", "risers", "impacts", "crackle"],
+    "playing": ["chords", "riff", "riffs", "lines", "fills", "comping", "stabs", "swells", "arpeggios", "arpeggiated", "pattern", "hits", "runs", "phrases", "sustained", "root notes", "walking", "melodic", "melody", "counter-melody", "strummed", "fingerpicked", "slap", "octave jumps", "unison", "call and response", "ghost notes", "backbeat", "four-on-the-floor", "tremolo", "pizzicato", "staccato", "legato", "sequenced", "filter sweeps", "builds", "build into", "bed", "chops", "16ths", "eighths", "on 2 and 4", "locked to the", "following the", "answering the", "under the", "long tones", "lead lines", "melodic lead", "power chords"],
+    "feel": ["laid-back", "driving", "steady", "groovy", "tight", "loose", "bouncy", "gentle", "relaxed", "soulful", "playful", "dreamy", "tense", "slow-building", "soaring", "pulsing", "evolving", "hypnotic", "syncopated", "half-time feel", "double-time feel", "shuffle", "swing", "swung", "energetic", "triumphant", "calm", "urgent", "uplifting", "pocket", "sparse", "busy", "hard-hitting", "punchy"],
+    "style": ["pop", "rock", "indie", "funk", "funky", "soul", "r&b", "motown", "disco", "gospel", "jazz", "blues", "latin", "bossa nova", "afrobeat", "afro-latin", "ska", "punk", "metal", "heavy metal", "grunge", "surf", "country", "folk", "house", "techno", "edm", "synthwave", "synth-pop", "ambient", "cinematic", "orchestral", "chamber", "big band", "lo-fi", "boom bap", "trap", "hip-hop", "neo-soul", "reggae", "salsa", "live recording", "studio-polished", "modern", "retro", "late-night"]
+  },
+  "families": {
+    "pop": ["pop", "catchy", "upbeat", "radio", "mainstream"],
+    "rock": ["rock", "guitar-driven", "anthemic", "garage", "grunge", "punk"],
+    "indie_alt": ["indie", "alternative", "shoegaze", "dream pop", "lo-fi"],
+    "funk_soul_rnb": ["funk", "funky", "soul", "soulful", "r&b", "rnb", "motown", "disco", "groove", "groovy", "neo-soul", "gospel"],
+    "hiphop_trap": ["hip-hop", "hip hop", "hiphop", "trap", "rap", "boom bap"],
+    "electronic": ["electronic", "synth", "synthesizer", "house", "techno", "edm", "dance", "club", "synthwave", "electro", "trance"],
+    "ambient_cinematic": ["ambient", "cinematic", "atmospheric", "orchestral", "film", "score", "epic", "dramatic", "soundtrack", "chase", "ethereal"],
+    "jazz": ["jazz", "jazzy", "swing", "bebop", "saxophone", "smooth", "lounge", "big band"],
+    "blues": ["blues", "bluesy", "shuffle", "delta", "slide guitar"],
+    "latin": ["latin", "salsa", "bossa", "samba", "afro-cuban", "reggaeton", "flamenco", "tango", "cumbia"],
+    "folk_acoustic": ["folk", "acoustic", "country", "americana", "bluegrass", "fingerpicked", "singer-songwriter"],
+    "metal": ["metal", "heavy", "thrash", "djent", "aggressive", "distorted"]
+  },
+  "styleWords": ["pop", "rock", "indie", "alternative", "funk", "funky", "soul", "soulful", "r&b", "motown", "disco", "gospel", "hip-hop", "trap", "boom bap", "electronic", "house", "techno", "edm", "dance", "synthwave", "ambient", "cinematic", "atmospheric", "orchestral", "jazz", "jazzy", "swing", "bebop", "lounge", "blues", "bluesy", "latin", "salsa", "bossa nova", "samba", "flamenco", "folk", "acoustic", "country", "americana", "metal", "heavy", "lo-fi", "energetic", "driving", "dramatic", "urgent", "melancholic", "upbeat", "mellow", "dreamy", "dark", "uplifting", "relaxed", "groovy", "laid-back", "intense", "playful", "romantic", "nostalgic", "peaceful", "tense", "triumphant", "joyful", "somber", "calm", "gentle", "epic", "ethereal", "aggressive", "lively", "smooth", "warm", "bright", "contemplative", "reflective", "serene", "melodic"],
+  "shape": ["sparse at first and fuller later", "builds towards the end", "drops out in the middle", "steady throughout", "busier in the second half"],
+  "opposites": [["sparse", "busy"], ["dark", "bright"], ["soft", "aggressive"], ["clean", "distorted"], ["dry", "washed-out"]],
+  "changeWords": ["starts", "gets", "builds", "becomes", "at first", "later", "then", "grows", "turns"],
+  "vagueWords": ["nice", "good", "cool", "great", "awesome", "some", "a bit", "kind of", "really"],
+  "vocalWords": ["vocals", "vocal", "vocalist", "singing", "singer", "sung", "rap", "rapping", "lyrics", "lyric", "choir"],
+  "slowWords": ["slow", "slower", "sluggish"],
+  "fastWords": ["fast", "faster", "quick", "uptempo", "up-tempo"],
+  "negations": ["no", "without", "not", "avoid"],
+  "relations": ["locked to the", "following the", "answering the", "under the"],
+  "nouns": {
+    "drums": ["drums", "drum", "drummer", "drum kit", "snare", "hi-hat", "hi-hats", "cymbal", "cymbals", "kick", "toms"],
+    "bass": ["bass", "bassline", "bass line", "bass guitar", "sub bass"],
+    "guitar": ["guitar", "guitars", "guitarist"],
+    "keyboard": ["piano", "keys", "organ", "rhodes", "keyboard", "keyboards", "clavinet", "electric piano"],
+    "strings": ["strings", "string section", "violin", "violins", "viola", "cello", "cellos", "string quartet", "orchestra"],
+    "synth": ["synth", "synths", "synthesizer", "pad", "pads"],
+    "brass": ["brass", "horns", "horn section", "horn", "trumpet", "trumpets", "trombone", "trombones", "tuba"],
+    "woodwinds": ["sax", "saxophone", "saxophones", "flute", "flutes", "clarinet", "oboe", "woodwinds"],
+    "percussion": ["percussion", "congas", "conga", "bongos", "shaker", "tambourine", "cowbell", "cajón"],
+    "fx": ["sound effects", "risers", "impacts"]
+  }
+}

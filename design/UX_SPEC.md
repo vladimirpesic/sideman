@@ -158,7 +158,9 @@ image. A slide-over closes open popovers and menus. Tooltips never appear while 
   scrolls with fade edges and keeps the selected tile in view; Quality and Takes show their segments without the
   "Quality" and "Takes" labels (the labels remain the accessible names); the tray shows about three cards.
 - **Short (520–599 px):** the description editor shows two lines and scrolls; the tray height drops to 112 px; the
-  song card's waveform height drops from 40 to 28 px.
+  song card's waveform height drops from 40 to 28 px, so the Listen region drops from 120 to 100 px; the Describe
+  region tightens its spacing and the suggestion cards show their title and description on one line (measured in the
+  prototype, P1.3: without these the editor gets less than two lines at 760 × 520).
 - **Large (≥ 1280 px wide):** the carousel shows up to six cards; the tray shows more cards; nothing else grows.
 - No region ever disappears; nothing reflows into a second column.
 
