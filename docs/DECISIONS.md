@@ -556,3 +556,23 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     audit (P11.3).
 - **Consequences:** Every push validates CLAP on all OSes; the test host covers VST3, AU and CLAP with the same checks.
   The acceptance in REAPER on Ubuntu ("CLAP: Sideman (bass1st)", "Engine ready") is an owner check.
+
+## ADR-034: UX specification
+
+- **Date:** 2026-12-22 · **Status:** proposed (owner approval in P1.4) · **Task:** P1.1
+- **Context:** Plan §5, §6.8–§6.9 and Appendix J describe the user experience and draft its copy; P1.1 asks for a
+  complete specification with final copy, which the prototype (P1.3) and the UI tasks (P6.5, Phase 7, P8.7) follow.
+- **Decision:** `design/UX_SPEC.md` specifies the window and layout, components, every state with its copy, every
+  flow, the description guidance, the complete tooltip catalogue, the message and error catalogue, the keyboard map,
+  accessibility, motion and the host-specific variations.
+  - Copy carries string IDs: `ui.*` labels, `msg.*` messages, `err.*` errors, `phase.*` progress phases, `a11y.*`
+    announcements, `tip.<area>.<control>` tooltips (Strings.h) and `hint.<rule>` check hints (`guidance.json`).
+  - Where the plan leaves a choice open, the specification proposes one (its §14, D1–D17). The main ones: takes are
+    auditioned only while the DAW plays (Sideman has no transport control); a *Takes* settings section holds the
+    auto-selection and embedding settings; Ctrl/Cmd+D offers three chip-level variations; *Compare* is an A/B toggle;
+    the existing *Song monitor*, *Take gain* and *Take playback* parameters appear in the tray header; generating
+    without a song has a *Length* control; the user guide opens from the installation, not a web address.
+  - Copy corrections to the plan's drafts: the G1 hint and the guide footer say the key comes from the song, not the
+    project; the *Embed takes* warning avoids a word the UI-terms gate forbids.
+- **Consequences:** The prototype (P1.3) is built from the specification; changes the owner asks for in P1.4 are made
+  in the specification first. Approval is recorded in P1.4.
