@@ -273,20 +273,32 @@ export class Harness {
 
   // --- Scenarios ------------------------------------------------------------------------------------------------
 
+  // Puts Sideman into one of the states of "Jump to a state" (also reachable as ?state=<label>, see main.js).
+  async runScenario(label) {
+    const entry = this.scenarios.get(label);
+    if (!entry) throw new Error(`No state named ${label}`);
+    const app = this.app;
+    app.popovers.close();
+    app.slideOver.close(false);
+    app.tour.finish();
+    this.resetSimulation();
+    await entry.run();
+    this.buildPanel();
+    app.update();
+  }
+
+  scenarioList() {
+    return [...this.scenarios.entries()].map(([label, entry]) => ({ label, group: entry.group }));
+  }
+
   scenarioButtons() {
     const app = this.app;
+    this.scenarios = new Map();
     const group = (title, entries) => h("div", { class: "h-group" }, h("div", { class: "h-label" }, title),
       h("div", { class: "h-buttons" }, entries.map(([label, run]) => {
+        this.scenarios.set(label, { run, group: title });
         const element = h("button", { type: "button", class: "h-button" }, label);
-        element.addEventListener("click", async () => {
-          app.popovers.close();
-          app.slideOver.close(false);
-          app.tour.finish();
-          this.resetSimulation();
-          await run();
-          this.buildPanel();
-          app.update();
-        });
+        element.addEventListener("click", () => this.runScenario(label));
         return element;
       })));
     const fresh = async (filesPresent = true) => {

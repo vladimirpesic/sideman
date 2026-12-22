@@ -733,7 +733,7 @@ sideman/
 ├─ CMakeLists.txt · CMakePresets.json · .clang-format · .clang-tidy · .gitignore · .gitattributes
 ├─ cmake/ Product.cmake · Dependencies.cmake · CompilerWarnings.cmake · EmbedEngine.cmake · Packaging.cmake
 ├─ external/ JUCE · acestep.cpp · melatonin_blur · signalsmith-stretch · signalsmith-linear · r8brain-free-src · Catch2 · clap-juce-extensions
-├─ design/ UX_SPEC.md · tokens.json · fonts/ · icons/ · prototype/ · baselines/
+├─ design/ UX_SPEC.md · tokens.json · fonts/ · icons/ · prototype/ · reference/ · baselines/
 ├─ engine/
 │  ├─ src/ app/ http/ (schemas/) jobs/ models/ ace/ audio/ (incl. key estimator) prompts/ transcribe/
 │  ├─ prompts/ templates.json · vocabulary.json · guidance.json · schema/
@@ -754,7 +754,7 @@ sideman/
 │  ├─ prompts/evaluate.py
 │  ├─ transcribe/make_reference.py · requirements.lock
 │  ├─ licenses/notices.yaml · generate_notices.py
-│  ├─ design/generate_tokens.py
+│  ├─ design/generate_tokens.py · export_reference.py
 │  ├─ ci/check_no_placeholders.py · verify_pins.py · run_pluginval.py · visual_diff.py
 │  │      validate_musicxml.py · check_smf.py · musescore_smoke.sh · check_ui_terms.py · run_clap_validator.py
 │  └─ reaper/acceptance/*.lua · run_acceptance.sh

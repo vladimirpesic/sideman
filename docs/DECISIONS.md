@@ -686,3 +686,17 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences:** New task P4.6; the job system publishes partial results (P2.1); `audio.analyze` returns a `key`
   object (§6.4, Appendix D); ReaperBridge reads MIDI notes of grabbed tracks (P6.2, Appendix B); T1, T3, T3a and the
   performance budget gain the estimator's checks; the owner supplies and labels the real recordings for P4.6.
+
+## ADR-038: Phase 1 design approved
+
+- **Date:** 2026-12-22 · **Status:** accepted (owner, 2026-12-22) · **Task:** P1.4
+- **Context:** P1.4 asks the owner to review the UX specification and the design values with the clickable prototype,
+  to record the approval and to export reference screenshots per state. Phase 6 requires the Phase 1 approval.
+- **Decision:** The owner reviewed the prototype, kept both layouts it proposed (UX_SPEC D22, D23), decided that the key
+  comes from Sideman's own estimator (ADR-037) and asked to continue with the plan. The specification
+  (`design/UX_SPEC.md`, with D1–D23) and the design values (`design/tokens.json`, including the accent and light-theme
+  values of ADR-035) are approved as they stand. `tools/design/export_reference.py` exports Sideman's window in all
+  74 states of the prototype, dark theme, 960 × 640, to `design/reference/`, with an index.
+- **Consequences:** Phase 6 may start when its turn comes. The UI kit (P6.5) and the Phase 7 features follow the
+  specification and the reference screenshots; the design review (P7.10) compares the plugin with them. Changes to the
+  approved design go through the specification first and need the owner's approval.

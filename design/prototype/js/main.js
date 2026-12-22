@@ -41,6 +41,31 @@ async function boot() {
   app.state.setup.tourDone = true;
   app.boot({ filesPresent: true });
   window.sideman = { app, harness };
+  await applyParameters(app, harness);
+}
+
+// URL parameters for reference screenshots (tools/design/export_reference.py):
+//   ?list         writes the states of "Jump to a state" as JSON into the page
+//   ?state=LABEL  jumps to that state; &view=window shows only Sideman's window; &theme=light; &size=WxH
+// When the state is in place, the body gets data-ready="true".
+async function applyParameters(app, harness) {
+  const parameters = new URLSearchParams(window.location.search);
+  if (parameters.has("list")) {
+    document.body.append(h("pre", { id: "states" }, JSON.stringify(harness.scenarioList())));
+    document.body.dataset.ready = "true";
+    return;
+  }
+  if (parameters.get("view") === "window") document.body.classList.add("window-only");
+  const size = /^(\d+)x(\d+)$/.exec(parameters.get("size") ?? "");
+  if (size) harness.setSize(Number(size[1]), Number(size[2]));
+  const state = parameters.get("state");
+  if (state) await harness.runScenario(state);
+  if (parameters.get("theme")) app.state.settings.theme = parameters.get("theme");
+  app.update();
+  // Let entrance animations (at most 400 ms, design/tokens.json) and audio decoding settle before a screenshot.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  app.render();
+  document.body.dataset.ready = "true";
 }
 
 boot().catch((error) => {

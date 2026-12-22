@@ -47,6 +47,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   copy, the design values, a simulated DAW built from the fixture songs and every state reachable from a review panel.
 - Recorded captions (P1.3): what the music model hears in each fixture song with the 0.6B and the 1.7B Arranger, in
   `fixtures/captions/<arranger>/`, recorded by `tools/fixtures/record_captions.py`.
+- Reference screenshots (P1.4): Sideman's window in every state of the prototype, in `design/reference/`, exported by
+  `tools/design/export_reference.py`.
 
 ### Changed
 

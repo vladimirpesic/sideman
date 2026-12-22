@@ -88,6 +88,13 @@ header (an accent tile with three bars) is drawn for the prototype; the plan nam
 fixture songs is often wrong (`fixtures/captions/README.md`): the style chip and the suggestion ranking show this real
 behaviour. The key comes from Sideman's own key estimator instead (plan §8.11, ADR-037).
 
+## Reference screenshots
+
+`python3 tools/design/export_reference.py` opens the prototype in headless Chrome and saves Sideman's window in every
+state of "Jump to a state" to `design/reference/` (P1.4). It uses the page's URL parameters: `?list` writes the states
+as JSON, and `?state=<label>&view=window&theme=dark&size=960x640` jumps to one state and shows only the window; the
+page sets `data-ready` on its body when the state is in place.
+
 ## What is simulated
 
 The engine's work runs on timers at the chosen speed: download, analysis, generation (phases and time left from the

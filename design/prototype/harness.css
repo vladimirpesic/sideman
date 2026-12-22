@@ -68,3 +68,10 @@ body { background: #2b2d31; color: #d6d8dc; font: 13px/1.4 system-ui, -apple-sys
 .h-playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: #ff5c6c; pointer-events: none; }
 .h-boot-error { max-width: 640px; margin: 80px auto; padding: 24px; background: #212226; border: 1px solid #5a3a3a; border-radius: 8px; }
 .h-boot-error h1 { margin-top: 0; font-size: 18px; }
+
+/* Only Sideman's window, at the top left, for reference screenshots (?view=window). */
+body.window-only .h-root { display: block; }
+body.window-only .h-panel, body.window-only .h-daw, body.window-only .h-lanes, body.window-only .h-window-title,
+body.window-only .h-resize { display: none; }
+body.window-only .h-window-wrap { padding: 0; justify-content: flex-start; }
+body.window-only .h-window { border: 0; border-radius: 0; box-shadow: none; }

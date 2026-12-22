@@ -40,4 +40,4 @@ All names come from cmake/Product.cmake.
 
 engine/ (HTTP API, jobs, ACE-Step adapter, audio post and key estimator, prompts, transcribe/) · notation/ (notes JSON, quantiser, MIDI/MusicXML)
 plugins/common/ · plugins/sideman/ (processor, core, editor, ui/)
-design/ (UX_SPEC.md, tokens.json, prototype/, baselines/) · tools/ · fixtures/ · installers/ · .github/workflows/
+design/ (UX_SPEC.md, tokens.json, prototype/, reference/, baselines/) · tools/ · fixtures/ · installers/ · .github/workflows/
