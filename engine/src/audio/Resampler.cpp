@@ -98,7 +98,7 @@ Result<AudioBuffer> resample(const AudioBuffer& input, int targetRate)
     for (std::size_t channel = 0; channel < channels; ++channel)
     {
         for (std::size_t frame = 0; frame < planarIn.size(); ++frame)
-            planarIn[frame] = input.samples[(frame * channels) + channel];
+            planarIn[frame] = static_cast<double>(input.samples[(frame * channels) + channel]);
         const ChannelResampler resampler(input.sampleRate, targetRate); // each channel has its own filter state
         resampler.convert(planarIn, planarOut);
         for (std::size_t frame = 0; frame < planarOut.size(); ++frame)
