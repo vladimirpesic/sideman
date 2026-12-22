@@ -8,7 +8,7 @@ The caption, tempo, key and time signature that acestep.cpp's `ace-understand` r
 | `ace-lm-0.6B/` | 0.6B | the processor tiers and graphics cards with less than 12 GB |
 | `ace-lm-1.7B/` | 1.7B | graphics cards with at least 12 GB |
 
-The clickable prototype (`design/prototype/`) shows them as "what Sideman heard" (the 1.7B captions on its
+The clickable prototype (`design/prototype/`) shows the captions as "what Sideman heard" (the 1.7B captions on its
 graphics-card computer); later the engine's `audio.analyze` job (P3.3) is compared with them.
 
 ## Format
@@ -54,6 +54,5 @@ The fixture songs are rendered with a General MIDI SoundFont, and both Arrangers
 | Caption calls it video-game, chiptune or 8-bit music | 10 | 9 |
 | Caption hears a voice in an instrumental song | 3 | 1 |
 
-The larger Arranger is not clearly better on these songs. Sideman takes the tempo and time signature from the DAW, not
-from listening, so only the key and the style words come from here; the key chip lets the user correct the key
-(UX_SPEC §6.5). How well listening works on real recordings is measured when the engine's analysis is built (P3.3).
+The larger Arranger is not clearly better on these songs. Sideman therefore uses only the caption: the tempo and time
+signature come from the DAW, and the key from Sideman's own key estimator (plan §8.11, task P4.6, ADR-037).

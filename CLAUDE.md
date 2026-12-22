@@ -38,6 +38,6 @@ All names come from cmake/Product.cmake.
 
 ## Where things are
 
-engine/ (HTTP API, jobs, ACE-Step adapter, audio post, prompts, transcribe/) · notation/ (notes JSON, quantiser, MIDI/MusicXML)
+engine/ (HTTP API, jobs, ACE-Step adapter, audio post and key estimator, prompts, transcribe/) · notation/ (notes JSON, quantiser, MIDI/MusicXML)
 plugins/common/ · plugins/sideman/ (processor, core, editor, ui/)
 design/ (UX_SPEC.md, tokens.json, prototype/, baselines/) · tools/ · fixtures/ · installers/ · .github/workflows/

@@ -658,13 +658,28 @@ export class App {
     this.state.song = {
       id: uid("song"), source, start, end, length, tracks, fileName, waveform,
       captionSong: source === "drop" ? fixtureSong : this.daw.project.id,
-      analysis: "running", key: null, keyPinned: false, keyAuto: false, caption: null, styleWords: [], offset,
+      analysis: "running", keyKnown: false, key: null, keyPinned: false, keyAuto: false, caption: null, styleWords: [],
+      offset,
     };
     listen.replacing = false;
     listen.mode = "idle";
     if (replaced) this.toasts.show({ text: this.spec.text("msg.song.replaced") });
+    this.estimateKey();
     this.analyse();
     this.update();
+  }
+
+  // The key phase of the analysis (plan §8.11): Sideman's key estimator answers within a second. The prototype has no
+  // estimator, so it shows the fixture song's known key; a file of the user's own gets "Key ?".
+  estimateKey() {
+    const song = this.state.song;
+    const id = song.id;
+    setTimeout(() => {
+      if (this.state.song?.id !== id) return;
+      song.keyKnown = true;
+      if (!song.keyPinned && !song.keyAuto) song.key = song.captionSong ? formatKey(this.fixtures.truth(song.captionSong).keyscale) : null;
+      this.update();
+    }, 600);
   }
 
   analyse() {
@@ -694,7 +709,6 @@ export class App {
     const unchanged = this.isUnchangedSuggestion();
     song.analysis = "done";
     song.caption = caption.heard.caption;
-    if (!song.keyPinned && !song.keyAuto) song.key = formatKey(caption.heard.keyscale);
     song.styleWords = this.content.styleWords(song.caption);
     const describe = this.state.describe;
     if (describe.instrument) {

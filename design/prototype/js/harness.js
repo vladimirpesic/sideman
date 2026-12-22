@@ -2,7 +2,7 @@
 // and the review panel (environment, simulation switches, jumps to every state, logs). It is not part of Sideman's UI,
 // so its own text is plain prototype wording, not specification copy.
 
-import { h, icon, clear, nextFrame, formatTime, append } from "./dom.js";
+import { h, icon, clear, nextFrame, formatTime, formatKey, append } from "./dom.js";
 import { COMPUTERS } from "./app.js";
 import { peaks, monoOf, drawWaveform } from "./audio.js";
 
@@ -303,7 +303,10 @@ export class Harness {
       app.captured({ source: "grab", start: section.start, end: section.end, tracks: app.daw.tracks.length, samples: app.daw.mixdown(true) });
       const caption = await app.fixtures.caption(app.daw.project.id, app.arranger());
       app.clearTimers();
-      if (caption) app.analysisDone(app.state.song, caption);
+      const song = app.state.song;
+      song.keyKnown = true;
+      song.key = formatKey(app.daw.project.keyscale);
+      if (caption) app.analysisDone(song, caption);
     };
     const withTakes = async (count = 3, { instrument } = {}) => {
       await withSong();

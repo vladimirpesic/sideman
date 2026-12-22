@@ -51,6 +51,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Development plan revision 6: the CLAP format alongside VST3 and AU (F-18, task P0.9, ADR-029).
+- Development plan revision 7: the song's key comes from Sideman's own key estimator (F-19, §8.11, task P4.6, ADR-037);
+  the model's listening provides only the caption. The UX specification and the prototype fill the key chip first.
 - The engine's log route for compute-library messages ends with the log, so messages written at process exit no longer
   reach a destroyed log.
 - The engine starts on macOS: the plugin launches it with `posix_spawn`, so the kernel closes inherited descriptors

@@ -27,6 +27,7 @@
 | P4.3 | Tempo check, stretch, fit_tempo | todo | |
 | P4.4 | Loudness | todo | |
 | P4.5 | Post-processing wiring | todo | |
+| P4.6 | Key estimator | todo | |
 | P5.1 | Vocabulary | todo | |
 | P5.2 | Template library | todo | |
 | P5.3 | Ranking and filling | todo | |

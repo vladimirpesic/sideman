@@ -83,7 +83,7 @@ export class Listen {
     const { listen, song, setup } = app.state;
     this.renderStrip();
     const mode = this.mode();
-    const key = JSON.stringify([mode, app.hasReaper(), listen.replacing, listen.silentHint, song?.id, song?.analysis,
+    const key = JSON.stringify([mode, app.hasReaper(), listen.replacing, listen.silentHint, song?.id, song?.analysis, song?.keyKnown,
       song?.key, song?.keyPinned, song?.keyAuto, app.daw.tempo, app.projectMetre(), app.state.env.tempoChangesInSong,
       app.daw.selection.on, app.daw.loop.on, app.daw.length, Boolean(setup.download), app.state.env.conditional]);
     if (key !== this.viewKey) {
@@ -286,20 +286,26 @@ export class Listen {
     app.tooltips.bind(metreChip, "tip.song.metre", {}, { extra: metreWarning, warning: () => Boolean(metreWarning) });
     append(chips, tempo, metreChip);
 
-    if (song.analysis === "running") {
-      append(chips, h("span", { class: "song-chip skeleton" }), h("span", { class: "song-chip skeleton wide" }));
-    } else {
+    // The key fills from the key phase within a second; the style waits for listening (UX_SPEC §5.3, §6.5).
+    if (song.keyKnown) {
       const keyText = song.keyAuto ? spec.text("ui.song.keyAuto") : song.key ?? spec.text("ui.song.keyUnknown");
       const key = this.songChip(song.keyPinned ? "pinned" : null, keyText, true);
       key.dataset.focus = "key";
       app.tooltips.bind(key, "tip.song.key");
       key.addEventListener("click", () => this.openKeyChooser(key));
+      append(chips, key);
+    } else {
+      append(chips, h("span", { class: "song-chip skeleton" }));
+    }
+    if (song.analysis === "running") {
+      append(chips, h("span", { class: "song-chip skeleton wide" }));
+    } else {
       const words = song.styleWords.slice(0, 2);
       const style = this.songChip(null, song.analysis === "failed" || words.length === 0 ? "–" : `${words.join(", ")}…`, song.analysis === "done");
       style.dataset.focus = "style";
       app.tooltips.bind(style, "tip.song.style");
       if (song.analysis === "done") style.addEventListener("click", () => this.openHeard(style));
-      append(chips, key, style);
+      append(chips, style);
     }
     const replace = textButton(app, { label: spec.text("ui.song.replace"), tip: "tip.song.replace", onClick: () => app.replaceSong() });
     replace.dataset.focus = "replace";

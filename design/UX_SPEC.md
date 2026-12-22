@@ -248,7 +248,7 @@ by the popover's status line.
 | Waiting for Play | *Listen while playing* has turned into "Waiting for Play…" with a pulsing dot and *Cancel*; the hint under it: "Press Play in your DAW. Sideman listens until you stop, the loop ends or 4 minutes pass." | *Cancel* |
 | Listening | A live waveform grows from the left; elapsed time "0:18"; when a loop is active, a loop-range marker; *Stop*. | *Stop* |
 | Drop position | After a valid drop, a popover on the song card: "Where does this audio start?" [At the playhead ({position})] [At bar 1]. | a choice |
-| Analysing | The song card with its waveform; the song chips show skeleton shimmer; "Sideman is listening to the song…" under the chips; the carousel already shows general suggestions for the chosen instrument. Generate is available. | none (automatic) |
+| Analysing | The song card with its waveform; the key chip fills within a second (or shows "Key ?"), the style chip shows skeleton shimmer; "Sideman is listening to the song…" under the chips; the carousel already shows general suggestions for the chosen instrument. Generate is available. | none (automatic) |
 | Song ready | Chips filled (tempo, time signature, key, style); suggestions re-ranked for the song; a screen-reader announcement (§9.5). | — |
 | Listening failed | The chips show "–" for key and style; a banner: the error of §9.4 (for example *analysis failed*) with *Try again*; suggestions stay general; Generate still works. | *Try again* |
 | Too short | The capture or file is shorter than 10 seconds: the song is not kept; a banner explains it (§9.4) with the way to capture again (*Listen again*, *Grab again* or *Choose another file*). | the fix |
@@ -442,7 +442,8 @@ again; the chip shows "Restarting the sound engine…".
 - **Time signature chip** "{metre}": from the host. For time signatures other than 2/4, 3/4, 4/4 and 6/8 (plan §6.8
   item 6; the mapping to what Sideman plays is in plan §6.7) an amber icon and: "Sideman plays {metre} as {played},
   which may not match your bars exactly. 2/4, 3/4, 4/4 and 6/8 work best." (`tip.song.metreMapped`)
-- **Key chip** "{key}": what Sideman heard; "Key ?" while unknown. Clicking opens the key chooser: a grid of the 12
+- **Key chip** "{key}": what Sideman heard (its key estimator, plan §8.11); "Key ?" while unknown and when Sideman is
+  not sure, in which case generating leaves the key to the song. Clicking opens the key chooser: a grid of the 12
   keynotes (C, C♯, D, E♭, E, F, F♯, G, A♭, A, B♭, B) in two rows, Major and Minor, plus "Let Sideman decide"
   (`ui.song.keyAuto`: no key is sent; the take shows the key it was played in). Tip in the popover: "For modal songs,
   choose the closest major or minor key." (`ui.song.keyModalTip`). A key the user chose shows a small pin icon; a new
@@ -450,8 +451,9 @@ again; the chip shows "Restarting the sound engine…".
 - **Style chip** "{words}…": the first style words Sideman heard. Clicking opens "What Sideman heard"
   (`ui.song.heardTitle`): the full description from listening, read-only, and the note "These words shape the
   suggestions." (`ui.song.heardNote`).
-- **Analysis** starts automatically after every capture. While it runs the chips show skeleton shimmer and the line
-  "Sideman is listening to the song…" (`phase.listening`). Generation never waits for it.
+- **Analysis** starts automatically after every capture. The key is known first, within a second; while the rest runs
+  the style chip shows skeleton shimmer and the line "Sideman is listening to the song…" (`phase.listening`).
+  Generation never waits for it.
 - **Replace** returns the Listen region to the three ways in; the current song stays until a new one is captured;
   *Cancel* (`ui.song.cancelReplace`) brings the card back. A new song keeps the existing takes (toast: "New song
   ready. Your takes are kept.", `msg.song.replaced`).

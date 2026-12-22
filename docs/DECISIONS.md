@@ -659,3 +659,30 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   with it. Tempo and time signature come from the DAW, so unreliable listening affects only the key chip and the
   suggestion ranking: P3.3 measures listening on real recordings, and P5.3 should not rank on genre words from the
   caption alone.
+
+## ADR-037: Sideman's own key estimator
+
+- **Date:** 2026-12-22 · **Status:** accepted (owner decision, 2026-12-22) · **Task:** plan revision 7 (F-19, P4.6)
+- **Context:** The captions recorded in P1.3 (ADR-036) show that the model's listening named the right key for 3 of the
+  24 fixture songs with the 0.6B Arranger and 4 with the 1.7B, and the right tempo for 9–10. The owner judged a wrong
+  key or tempo a dealbreaker for users, declined a generation feasibility test, and asked for a proper key estimator in
+  the plan.
+- **Decision:**
+  - Tempo and metre keep coming from the host (unchanged). The key comes from a key estimator written in this project
+    (plan §8.11): harmonic–percussive separation, tuning estimate, harmonic and bass pitch-class profiles from the
+    song's audio, in REAPER combined with the MIDI notes of the grabbed tracks, matched against 24 major and minor key
+    profiles, with a confidence and alternatives. It uses only the pinned FFT (Signalsmith Linear) and resampler
+    (r8brain), needs no models, and runs as the first phase of `audio.analyze`, so the key chip fills within a second,
+    also before the engine files are downloaded.
+  - Below a confidence threshold the key is reported as unknown: the chip shows "Key ?" and the request omits the key,
+    so the generator takes the harmony from the song it hears. A key the user chooses always wins.
+  - The key-profile matcher lives in `sideman-notation` and is shared with the notes' key estimation (P8.4). The
+    profile set, the bass weight and the threshold are chosen in P4.6 on synthetic signals and the fixture songs and
+    checked, without further tuning, on at least 30 real recordings with keys labelled by the owner. Targets: all 24
+    keys on synthetic signals, ≥ 22 of 24 fixture songs, MIREX weighted score ≥ 0.80 on the real recordings with
+    ≥ 90 % of reported keys exact.
+  - The model's `understand` result is used for the caption and tags only; its tempo, key and metre are logged.
+  - Until P4.6, the prototype's key chip shows the fixture song's known key in place of the estimator's result.
+- **Consequences:** New task P4.6; the job system publishes partial results (P2.1); `audio.analyze` returns a `key`
+  object (§6.4, Appendix D); ReaperBridge reads MIDI notes of grabbed tracks (P6.2, Appendix B); T1, T3, T3a and the
+  performance budget gain the estimator's checks; the owner supplies and labels the real recordings for P4.6.

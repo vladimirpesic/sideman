@@ -1,6 +1,8 @@
 # Sideman: Development Plan to Production (v1.0)
 
-> **Revision 6 (2026-12-21).** Adds the CLAP plugin format alongside VST3 and AU (F-18; §2.3, §7, §8.2–§8.4, §9, §10, §11, task P0.9, Appendices B, E, F, G and I), after a build of the plugin as CLAP with the pinned JUCE and clap-validator runs (ADR-029). Also adopts the owner decisions recorded in ADR-019 (checkout location) and ADR-023 (all work on `main`).
+> **Revision 7 (2026-12-22).** Adds Sideman's own key estimator (F-19; §2.3, §4, §6.4, §6.7, §8.1, §8.5, §8.11, §10, §15, tasks P2.1, P3.3, P4.6, P6.2, P7.2, P7.3, P8.4, Appendices B, D, G and H). The model's listening, recorded on the fixture songs in P1.3, named the right key for only 3 of 24 songs (4 with the 1.7B Arranger) and the right tempo for 9–10 (ADR-036); the owner decided that the key comes from a dedicated estimator (ADR-037). Tempo and metre already come from the host.
+>
+> Revision 6 (2026-12-21) added the CLAP plugin format alongside VST3 and AU (F-18; §2.3, §7, §8.2–§8.4, §9, §10, §11, task P0.9, Appendices B, E, F, G and I), after a build of the plugin as CLAP with the pinned JUCE and clap-validator runs (ADR-029). Also adopts the owner decisions recorded in ADR-019 (checkout location) and ADR-023 (all work on `main`).
 >
 > Revision 5 (2026-12-18), the final pre-development revision, added prompt guidance (request format verified against the model's documentation, description coach, tips, tooltips and tour; §6.7–§6.11, Appendix J), the Sideman-only UI language rule (§5.8) and notes and score export (§8.10, Phase 8), with a full consistency audit.
 >
@@ -186,7 +188,7 @@ A producer or musician has a song in progress and wants a **new part** that fits
 | Hosts | REAPER (all OSes, deep integration in VST3 and CLAP); Appendix E matrix: Bitwig Studio, Ableton Live, Cubase, Studio One, FL Studio, Logic Pro (AU). Each host is tested in every format it loads. |
 | Generation | ACE-Step 1.5 *lego* over the song; *text2music + extract* when there is no song; *understand* for analysis; LM prompt polishing; tempo re-fit of existing takes. |
 | Prompt intelligence | Curated templates ranked and filled from the analysis (§6). |
-| Project awareness | Tempo, metre, transport, loop range from the host; key and style from analysis; tempo map and direct track audio in REAPER. |
+| Project awareness | Tempo, metre, transport, loop range from the host; key from Sideman's key estimator (§8.11; in REAPER also from the MIDI notes of the grabbed tracks); style from analysis; tempo map and direct track audio in REAPER. |
 | Output | Playback locked to host position (also during offline render); one-click placement in REAPER; drag-out in every host; export. |
 | Notes and score | Automatic transcription of pitched takes (bass, guitar, keyboard, strings, synth, brass, woodwinds) with a native C++ port of Basic Pitch; MIDI file (as played or quantised) and MusicXML 4.0 score (quantised, concert pitch, project bar numbers); piano-roll preview; MIDI drag-out and export in every host; *Place notes on new track* in REAPER (§8.10). |
 | Acceleration | CPU (runtime instruction-set dispatch on x86-64); Vulkan (Windows, Linux, discrete GPUs); Metal (Apple Silicon). |
@@ -223,6 +225,7 @@ Generating MIDI directly (notes come only from transcribing audio takes); notes 
 | F-16 | Notes are delivered as **MIDI** (Standard MIDI File type 1, via `juce::MidiFile`) and **MusicXML 4.0** (partwise, uncompressed `.musicxml`). No PDF or engraving inside the plugin. | Every DAW imports MIDI; notation software and the score editors of Logic Pro, Cubase and Studio One import MusicXML. Engraving libraries are GPL/LGPL or large; users print from MuseScore Studio (free). |
 | F-17 | **Sideman-only UI language:** the plugin's UI, copy, downloads and user documents never name the models, libraries or techniques behind it (§5.8); credits live only in the shipped licence notices. Enforced by `check_ui_terms.py`. | Owner requirement: a clean, focused product that is about Sideman, not its components. |
 | F-18 | **CLAP** through **clap-juce-extensions** (free-audio, MIT; with the CLAP SDK 1.2.10 and clap-helpers, MIT), pinned in §7: `clap_juce_extensions_plugin(TARGET Sideman CLAP_ID com.bass1st.sideman CLAP_FEATURES audio-effect stereo mono)` adds the `Sideman_CLAP` target to the same JUCE plugin, so one processor and editor serve VST3, AU and CLAP. Validated with clap-validator (T4). | JUCE 9.0.7 has no CLAP target (its plugin formats are Standalone, Unity, VST3, AU, AUv3, AAX, VST and LV2). clap-juce-extensions supports JUCE 9 and built Sideman as CLAP without changes; clap-validator: 44 tests, 0 failed (2026-12-21, ADR-029). CLAP reaches more hosts with the same code. The wrapper is not supported by the JUCE team, so it is pinned and gated like every dependency (§15). |
+| F-19 | **The key comes from Sideman's own key estimator** (§8.11): harmonic chroma from the song's audio, matched against 24 major and minor key profiles, with a confidence; in REAPER, the MIDI notes of the grabbed tracks join the audio. Written in this project (C++, engine and `sideman-notation`) on the pinned FFT and resampler; no models, no new dependency. The model's `understand` result is used for the caption only. | The model's listening named the right key for 3–4 of the 24 fixture songs (P1.3, ADR-036): far below what users expect. A key estimator is deterministic, fast (well under a second), works before the engine files are downloaded, and can say when it is unsure. |
 
 ### 3.2 Identifier notes
 
@@ -240,7 +243,7 @@ The owner proposed `B1ST`/`BSST` and `SDMN`. JUCE's documentation requires, for 
 - **Value constraints** (reference `constants.py`): `bpm` 30–300; `duration` 10–600 s; `keyscale` = note `A`–`G` + optional accidental (`#`, `b`, `♯`, `♭`) + `major`/`minor` (e.g. "F# minor"); time signatures **2, 3, 4, 6** only, sent to acestep.cpp as the numerator string (`"4"` for 4/4, `"6"` for 6/8); `vocal_language` "unknown" = explicitly no language.
 - **When all metadata is supplied** (bpm, keyscale, timesignature, duration), the LM skips its chain-of-thought step and generates codes directly; the caption is then used verbatim. With missing metadata, CoT fills it and, if `use_cot_caption` is true, rewrites the caption. User-provided metadata is never overwritten.
 - **Defaults that differ between implementations:** acestep.cpp resolves `guidance_scale` 0 → 1.0 for the base DiT, while the Python tutorial lists 7.0 and says guidance is only effective on base models; LM sampling defaults are `lm_temperature` 0.85, `lm_cfg_scale` 2.0, `lm_top_p` 0.9, `lm_top_k` 0, `lm_negative_prompt` "" (acestep.cpp). Sideman's values come from the generation settings study (P5.6, §6.11).
-- **understand**: 48 kHz stereo audio → VAE latents → FSQ codes → LM → `AceRequest` with caption, `bpm`, `keyscale`, `timesignature`, `duration`, language. Needs LM + a DiT GGUF (FSQ codebook) + VAE. Returns the input's latents, which can be passed later as `src_latents` to skip the VAE encode.
+- **understand**: 48 kHz stereo audio → VAE latents → FSQ codes → LM → `AceRequest` with caption, `bpm`, `keyscale`, `timesignature`, `duration`, language. Needs LM + a DiT GGUF (FSQ codebook) + VAE. Returns the input's latents, which can be passed later as `src_latents` to skip the VAE encode. **Measured on the fixture songs (P1.3, `fixtures/captions/`):** the right key for 3 of 24 songs with the 0.6B LM and 4 with the 1.7B (2 more each as the relative key), the tempo within 3 % for 10 and 9, and many captions describe the General MIDI renders as video-game music. Sideman therefore uses only the caption: tempo and metre come from the host, the key from its own estimator (F-19, §8.11).
 - **LM modes:** `generate` (metadata + lyrics + codes), `inspire` (short query → metadata + lyrics), `format` (caption + lyrics → metadata + lyrics); `use_cot_caption` enriches the caption. User-provided metadata is never overwritten.
 - Request fields used: `task_type`, `track`, `caption`, `lyrics` (`[Instrumental]`), `vocal_language` (`unknown`), `bpm`, `keyscale`, `timesignature`, `duration`, `seed`, `inference_steps`, `guidance_scale`, `shift`, `lm_temperature`, `lm_cfg_scale`, `lm_top_p`, `lm_negative_prompt`, `src_audio`/`src_latents`, `repainting_start`, `repainting_end`, `lm_mode`, `use_cot_caption`, `synth_model`, `lm_model`, `output_format` (`wav32`). Mapping from the UI: §6.7.
 - GGUF files (repository licence MIT; text encoder Qwen3-Embedding-0.6B). Exact sizes and SHA-256 come from the Hugging Face API (`/api/models/Serveurperso/ACE-Step-1.5-GGUF/tree/<commit>` exposes `size` and `lfs.oid` = SHA-256). Examples: `vae-BF16.gguf` 337,420,928 bytes; `Qwen3-Embedding-0.6B-Q8_0.gguf` 784,144,960 bytes; Q8_0 DiT ≈ 2.55 GB; Q4_K_M DiT ≈ 1.45 GB; LM 1.7B Q8_0 ≈ 1.98 GB.
@@ -370,7 +373,7 @@ Feasible and high-value. `understand` provides caption, tempo, key and metre fro
 
 ### 6.4 Engine additions
 
-- `audio.analyze` job → `{analysis_id, bpm, keyscale, timesignature, caption, tags:{genres, families, moods, energy, instruments_heard}}`; latents cached under the `analysis_id`.
+- `audio.analyze` job, two phases: **key** (the key estimator of §8.11, well under a second, needs no models) and **listen** (`understand`: caption and tags). Result `{analysis_id, key:{keyscale|null, confidence, alternatives:[{keyscale, score}], tuning_cents, source}, caption, tags:{genres, families, moods, energy, instruments_heard}}`; the key is available as a partial result as soon as its phase ends, so the key chip fills first; without engine files the job ends after the key phase with `caption: null`; latents cached under the `analysis_id`. The `bpm`, `keyscale` and `timesignature` that `understand` reports are logged, not used.
 - `POST /v1/prompts/suggest` (synchronous, ≤ 50 ms) `{instrument, analysis_id?, host_bpm, time_signature, count}` → `[{template_id, title, caption, chips:[{id, label, active, alternatives}]}]`.
 - `prompt.polish` job `{caption, instrument, analysis_id?}` → `{caption}`.
 - `POST /v1/prompts/check` (synchronous, ≤ 20 ms) `{instrument, caption, host_bpm, time_signature}` → `{coverage:{sound, playing, feel, style}, hints:[{rule, severity, message, span:[start,end], fix?:{kind, text, replacement?, instrument?}}]}` (§6.9).
@@ -402,7 +405,7 @@ Sources: the model's official tutorial, Gradio guide, songwriting guide and `con
 | Instrument tile | `track` | The generator's own instruction names the part. The description should still name the instrument variant ("fingerstyle electric bass"); templates always do. |
 | Description (chips + free text) | `caption` | Sent **verbatim** (`use_cot_caption=false`; rewriting happens only through *Polish*, which the user sees). Normalised: trimmed, spaces collapsed, duplicate phrases removed; editor limit 400 characters (counter from 300). ", instrumental" appended when absent (*verify* in P5.6). |
 | Tempo (host) | `bpm` | Host tempo at the song start, rounded to an integer. Below 30 → doubled, above 300 → halved; the result is aligned to the project tempo by post-processing (§8.5). |
-| Key (analysis or key chip) | `keyscale` | Note A–G, optional `#` or `b`, then `major` or `minor` (e.g. "Bb major", "F# minor"). Unknown → omitted, so the generator infers it; the inferred key is then shown on the take. |
+| Key (key estimator, §8.11, or the key chip) | `keyscale` | Note A–G, optional `#` or `b`, then `major` or `minor` (e.g. "Bb major", "F# minor"). Unknown, or estimated with low confidence and not set by the user → omitted, so the generator takes the harmony from the song it hears (lego) and infers the key; the inferred key is then shown on the take. |
 | Metre (host) | `timesignature` | Numerator string: 2/4, 2/2 → "2"; 3/4, 3/8, 9/8 → "3"; 4/4, 4/2, 12/8 → "4"; 6/8, 6/4 → "6"; any other metre → "4" with the metre-chip warning. Mapping checked in P5.6 (ADR). |
 | Song length | `duration` | Capture length, 10–240 s; shorter captures cannot be generated (*Generate* disabled with the reason). |
 | (fixed) | `lyrics="[Instrumental]"`, `vocal_language="unknown"` | Sideman parts are always instrumental. |
@@ -421,7 +424,7 @@ Principles: guidance appears where the user is typing; at most two hints at a ti
 3. **Ghost text** in the empty editor, per instrument (Appendix J.2), e.g. "Describe the bass: sound, playing, feel and style, e.g. warm fingerstyle electric bass, locked to the kick, laid-back, 70s soul".
 4. **Description check line** under the editor: rules G1–G8 (§6.9), recomputed 300 ms after typing stops; warnings (amber) before tips (neutral); each hint offers a one-click fix where possible (*Remove*, *Replace*, *Switch to Guitar*, *Add…*) and × to dismiss (dismissed per rule and description until the text changes).
 5. **"How to describe a part" guide**: ⓘ beside the Describe heading (also in Settings → Help) opens a slide-over for the selected instrument: the four dimensions with examples; *Works well* (be specific; combine dimensions; use texture words; describe a change over time instead of mixing opposites); *Avoid* (tempo, key or metre in the text; vocal words; several other instruments; opposite words together); two "vague → specific" pairs; and "Tempo, key and time signature come from your project."
-6. **Song chips**: tooltips explain that tempo and metre come from the project and the key from listening. The key popover offers only major and minor keys (the model's supported set), with a tip for modal songs; the metre chip shows a warning icon for metres other than 2/4, 3/4, 4/4 and 6/8 (mapping in §6.7); a tempo outside 30–300 BPM shows how it will be generated.
+6. **Song chips**: tooltips explain that tempo and metre come from the project and the key from listening (the key estimator, §8.11). The key popover offers only major and minor keys (the model's supported set), with a tip for modal songs; the metre chip shows a warning icon for metres other than 2/4, 3/4, 4/4 and 6/8 (mapping in §6.7); a tempo outside 30–300 BPM shows how it will be generated.
 7. **More options** (collapsed row under *Generate*, state remembered per project): *Follow description*, *Variation*, *Performance* (New each time / Keep, with the seed number) and, if shipped, *Avoid*; *Reset to defaults*. Each has a tooltip and a tip (Appendix J.1).
 8. **Takes**: details popover shows the description used, quality, options and seed; take menu adds *Refine this take* (loads its description, keeps its performance so only the words change; also the way to re-render a Draft idea in Best) and *Copy description*.
 9. **First-session tour**: three coach marks (Listen → Describe → Generate and takes), one sentence each, *Next* / *Skip*; shown once after the engine is ready, again only via *Show the tour again*. Respects *Reduce motion*.
@@ -503,7 +506,7 @@ flowchart LR
     MM["Model manager<br/>manifest · download · verify · LRU"]
     ACE["AceAdapter<br/>LM · DiT · VAE · understand"]
     PR["Prompt service"]
-    POST["Audio post<br/>align · stretch · SRC · loudness"]
+    POST["Audio analysis and post<br/>key estimator · align · stretch · SRC · loudness"]
     TR["Notes<br/>Basic Pitch transcriber · note events<br/>quantiser (sideman-notation)"]
     H --> J --> ACE
     J --> POST
@@ -547,9 +550,9 @@ flowchart LR
    - *Grab from project (REAPER):* list tracks except Sideman's own and muted ones (user-toggleable), read the time selection (else loop range, else up to 4 minutes from the project start) with `CreateTrackAudioAccessor`/`GetAudioAccessorSamples`, mix down, resample to 48 kHz. *Verify* pre-/post-FX behaviour; if pre-FX, the UI notes "uses your tracks' recordings; use Listen while playing to include effects".
    - *Listen while playing:* record the sidechain from the next transport start, stamped with host position; stop at transport stop, loop end or 4 minutes.
    - *Drop:* a dropped file, positioned at the playhead or bar 1.
-   - Output: `<cache>/inputs/<uuid>/song.wav` (48 kHz float) + metadata (start PPQ and seconds, host BPM and metre at start, tempo-change flag).
-2. **Analyse** (automatic) → chips + re-ranked suggestions.
-3. **Generate:** `audio.generate`, mode `lego` (song present) or `text_then_extract` (no song); instrument; caption; BPM/metre from the host; key from analysis (editable); duration = song length; quality → steps (Draft 20, Good 32, Best 50); seed; takes 1–3; `analysis_id` for latent reuse.
+   - Output: `<cache>/inputs/<uuid>/song.wav` (48 kHz float) + metadata (start PPQ and seconds, host BPM and metre at start, tempo-change flag); after *Grab from project* also `notes.json`, the MIDI notes of the grabbed MIDI items in the section (pitch, start and end in seconds from the section start, velocity; drum tracks left out), for the key estimator.
+2. **Analyse** (automatic): the key estimator (§8.11) fills the key chip within a second; `understand` then gives the caption → style chip + re-ranked suggestions.
+3. **Generate:** `audio.generate`, mode `lego` (song present) or `text_then_extract` (no song); instrument; caption; BPM/metre from the host; key from the key estimator (editable; omitted when unknown or uncertain, §6.7); duration = song length; quality → steps (Draft 20, Good 32, Best 50); seed; takes 1–3; `analysis_id` for latent reuse.
 4. **Post-process:** onset-envelope cross-correlation alignment (±250 ms); tempo check and Signalsmith stretch if the stem deviates > 0.5 % from host BPM; trim/pad; loudness −18 LUFS integrated, true peak ≤ −1 dBTP → 48 kHz float WAV + metadata (offset, stretch ratio, loudness, caption used, seed, timings).
 5. **Audition:** resample the active take to the host rate (r8brain) on the worker; play locked to its start (`timeInSeconds`; in REAPER recomputed through the tempo map); output = input × `songMonitor` + take × `takeGain`; 5 ms edge fades.
 6. **Place / export:** REAPER *Place on track* (§5.6); drag-out and *Export audio…* in every host.
@@ -653,7 +656,7 @@ Every constant and default below is checked against the pinned basic-pitch commi
 
 - **Program and part name from the caption:** keywords in the caption actually used select a better GM program and part name through a `gm_programs` table in `vocabulary.json` (e.g. "synth bass" 38, "upright"/"double bass" 32, "acoustic guitar" 25, "nylon" 24, "distorted"/"overdrive" 30, "electric piano"/"rhodes" 4, "organ" 16, "pad" 89, "saxophone" 65, "clarinet" 71, "trumpet" 56, "cello" 42).
 - **Single-line cleanup:** a take is single-line when its profile says so or when at most one note sounds during ≥ 95 % of its sounding time (recorded as `single_line`). In single-line takes, overlapping notes are cut at the next onset; a note 12, 19 or 24 semitones above a stronger note whose onset is within 60 ms is removed (overtone ghosts).
-- **Key:** the take's `keyscale` (request or analysis). If absent, estimated from note durations per pitch class (Krumhansl–Schmuckler key profiles); if the best correlation is below 0.5, no key signature is written (`key_source` records which applied).
+- **Key:** the take's `keyscale` (request or the key estimator, §8.11). If absent, estimated from note durations per pitch class with the key-profile matcher of §8.11 (P4.6); if its confidence is below the threshold, no key signature is written (`key_source` records which applied).
 
 #### 8.10.5 Score rules (quantiser and notation model, `sideman-notation`)
 
@@ -671,6 +674,54 @@ Every constant and default below is checked against the pinned basic-pitch commi
 
 `{version, take_id, instrument, part_name, gm_program, bpm, time_signature, keyscale, key_source, start_bar, start_beat_offset, single_line, played:[{start_s, end_s, pitch, velocity, bend_cents?}], notation:{divisions, swing, staves, measures:[{number, grid_per_beat[], events:[{voice, staff, onset_div, duration_div, pitches[], rest, tie_start, tie_stop, tuplet}]}]}, stats:{note_count, pitch_min, pitch_max, polyphony_max, notes_per_second}}`. Times in seconds are relative to the take's start. The plugin parses it with the shared codec (fuzzed, T10).
 
+### 8.11 Key estimation (F-19, task P4.6)
+
+The song's key comes from Sideman's own estimator, not from the model's listening. It runs in the engine as the first
+phase of `audio.analyze` and needs no model files, so it also works before the engine files are downloaded.
+
+**Input.** The captured song (`song.wav`, 48 kHz, mixed to mono, at most 240 s) and, after *Grab from project* in
+REAPER, the MIDI notes of the grabbed tracks in the section (`notes.json`, §8.5).
+
+**Audio chroma.**
+
+1. Resample to 22 050 Hz (r8brain, F-09).
+2. Short-time spectrum with Signalsmith Linear (§7): Hann window of 8 192 samples (≈ 372 ms), hop 2 048 (≈ 93 ms).
+3. Harmonic–percussive separation by median filtering (17 frames across time, 17 bins across frequency, soft masks with
+   power 2); only the harmonic part goes on, so drums and percussion do not blur the pitch content.
+4. Tuning: spectral peaks between 100 and 2 000 Hz (parabolic interpolation) give their deviation from equal temperament
+   at A4 = 440 Hz; the magnitude-weighted circular mean of the deviations (within ±50 cents) sets the reference pitch.
+5. Harmonic pitch-class profile per frame: every peak between 55 and 5 000 Hz adds to the pitch classes of its
+   fundamental candidates f/h for h = 1…8 with weight 0.6^(h−1), spread over ±2/3 of a semitone with a cos² window;
+   each frame is normalised to its maximum. Frames whose harmonic energy is more than 40 dB below the loudest frame are
+   skipped. A second, bass profile uses only peaks between 50 and 250 Hz without harmonic summation.
+6. The song's profile is the mean of the frame profiles (the bass profile likewise), each normalised to unit length.
+
+**MIDI notes.** Each note adds its duration × velocity to its pitch class (bass profile: notes below MIDI 52). The audio
+and note profiles are combined as `(1 − a) · audio + a · notes` with `a = min(0.7, seconds covered by notes / section
+length)`, so a project built from MIDI parts is read almost exactly, and audio-only songs are unaffected.
+
+**Matching.** `sideman-notation` holds the key-profile matcher (also used by P8.4 for a take's notes): 24 templates,
+major and minor rotated to every tonic, from published profile sets. P4.6 evaluates Krumhansl–Kessler (1982), Temperley
+(2007) and Albrecht–Shanahan (2013) and keeps the best on the development data (ADR). The score of a key is the
+Pearson correlation of the song's profile with its template, plus `w ·` the correlation of the bass profile with a
+tonic-and-fifth template (`w` chosen on the development data). Modal music maps to the closest major or minor key,
+which is the set the generator supports (§4).
+
+**Output.** `{keyscale, confidence, alternatives, tuning_cents, source}`: the best key in the request form of §6.7
+("F# minor"), the next two keys with their scores, the tuning offset, and `source` "audio" or "audio+notes".
+Confidence is the margin between the best and the second-best score, normalised to 0–1. Below a threshold `τ`, chosen
+in P4.6 so that at least 90 % of the keys reported above it are exactly right on the evaluation data, `keyscale` is
+null: the key chip shows "Key ?" and the request omits the key (§6.7). A key the user chooses always wins.
+
+**Targets** (P4.6; integer and floating-point results are deterministic on one machine, tests compare keys, not floats):
+
+| Data | Measure | Target |
+| --- | --- | --- |
+| Synthetic signals generated in the tests: progressions (I–IV–V–I; i–iv–V–i with the raised seventh) in all 24 keys, harmonic tones, tuning offsets up to ±40 cents, with and without drum hits and noise at 6 dB SNR | exact key | 24 of 24 for every variant |
+| The 24 fixture songs (`fixtures/songs/`) | exact key; MIREX weighted score (1 exact, 0.5 fifth, 0.3 relative, 0.2 parallel) | ≥ 22 of 24; ≥ 0.90 |
+| Real recordings with keys labelled by the owner (§10.3) | MIREX weighted score; exact among keys reported (confidence ≥ `τ`); share reported | ≥ 0.80; ≥ 90 %; ≥ 70 % |
+| A 60 s song on one core of the CI Linux runner | time | ≤ 250 ms (≤ 1 s for 240 s) |
+
 ---
 
 ## 9. Repository and build configuration
@@ -684,12 +735,12 @@ sideman/
 ├─ external/ JUCE · acestep.cpp · melatonin_blur · signalsmith-stretch · signalsmith-linear · r8brain-free-src · Catch2 · clap-juce-extensions
 ├─ design/ UX_SPEC.md · tokens.json · fonts/ · icons/ · prototype/ · baselines/
 ├─ engine/
-│  ├─ src/ app/ http/ (schemas/) jobs/ models/ ace/ audio/ prompts/ transcribe/
+│  ├─ src/ app/ http/ (schemas/) jobs/ models/ ace/ audio/ (incl. key estimator) prompts/ transcribe/
 │  ├─ prompts/ templates.json · vocabulary.json · guidance.json · schema/
 │  ├─ models/manifest.json
 │  ├─ transcribe/ basic_pitch.weights · instrument_profiles.json
 │  └─ tests/ (data/basic_pitch/: reference vectors from P8.1; data/prompts/: check corpus)
-├─ notation/ src/ (notes JSON codec, quantiser, notation model, key estimation, MIDI and MusicXML writers) · tests/
+├─ notation/ src/ (notes JSON codec, quantiser, notation model, key-profile matcher and key estimation, MIDI and MusicXML writers) · tests/
 ├─ plugins/
 │  ├─ common/ EngineClient · EngineLauncher · HostContext · ReaperBridge · TakeStore · StateCodec · Fifo
 │  ├─ sideman/ SidemanProcessor · SidemanEditor · SidemanCore · CaptureRecorder · ProjectGrabber · TakePlayer
@@ -698,7 +749,8 @@ sideman/
 ├─ tools/
 │  ├─ dev/check_prereqs.sh
 │  ├─ models/make_manifest.py · fetch_models.py
-│  ├─ fixtures/compose_fixtures.py · render_fixtures.py
+│  ├─ fixtures/compose_fixtures.py · render_fixtures.py · record_captions.py
+│  ├─ analysis/evaluate_keys.py
 │  ├─ prompts/evaluate.py
 │  ├─ transcribe/make_reference.py · requirements.lock
 │  ├─ licenses/notices.yaml · generate_notices.py
@@ -706,10 +758,11 @@ sideman/
 │  ├─ ci/check_no_placeholders.py · verify_pins.py · run_pluginval.py · visual_diff.py
 │  │      validate_musicxml.py · check_smf.py · musescore_smoke.sh · check_ui_terms.py · run_clap_validator.py
 │  └─ reaper/acceptance/*.lua · run_acceptance.sh
-├─ fixtures/ songs/ (mixes, stems, note lists + owner recordings) · captions/ (recorded understand outputs) · FIXTURES_LICENSES.md
+├─ fixtures/ songs/ (mixes, stems, note lists + owner recordings) · captions/<arranger>/ (recorded understand outputs) · FIXTURES_LICENSES.md
 ├─ installers/ windows/sideman.iss · macos/ (pkg scripts, readme) · linux/install.sh
 ├─ docs/ DEVELOPMENT_PLAN.md · PROGRESS.md · DECISIONS.md · ARCHITECTURE.md · API.md · USER_GUIDE.md · DAW_SETUP.md
 │        TROUBLESHOOTING.md · THIRD_PARTY_NOTICES.md · RELEASING.md · prompts/EVALUATION.md · notes/EVALUATION.md
+│        analysis/KEY_EVALUATION.md
 │        ux/USABILITY.md
 ├─ .claude/rules/ realtime.md · engine.md · ui.md · notation.md
 ├─ .github/workflows/ ci.yml · nightly.yml · weekly.yml · release.yml · transcribe-reference.yml
@@ -774,10 +827,10 @@ Real code with real inputs: fixture songs, real model weights, the real engine p
 
 | Tier | Scope | When |
 | --- | --- | --- |
-| T1 Unit | Engine modules (paths, manifest, scheduler, JSON, WAV I/O, aligner, stretcher, loudness vs EBU Tech 3341/3342 signals, vocabulary mapping on recorded captions, ranking, slot filling, request assembly (§6.7), description check rules on the labelled corpus (§6.9); transcriber parity with the Basic Pitch reference per stage, note-event parity, 6-stem accuracy subset); notation library (quantiser and notation rules on composed note lists, key estimation, spelling, notes JSON codec, MIDI and MusicXML writers with round trips); common libs (state codec, position maths, FIFO, take store) | All OSes, every push (< 3 min) |
+| T1 Unit | Engine modules (paths, manifest, scheduler, JSON, WAV I/O, aligner, stretcher, loudness vs EBU Tech 3341/3342 signals, key estimator on synthetic signals in all 24 keys and on the 24 fixture songs (§8.11), vocabulary mapping on recorded captions, ranking, slot filling, request assembly (§6.7), description check rules on the labelled corpus (§6.9); transcriber parity with the Basic Pitch reference per stage, note-event parity, 6-stem accuracy subset); notation library (quantiser and notation rules on composed note lists, key estimation, spelling, notes JSON codec, MIDI and MusicXML writers with round trips); common libs (state codec, position maths, FIFO, take store) | All OSes, every push (< 3 min) |
 | T2 Engine integration | Real engine binary: every route, auth failures, path guard, concurrency, cancel, pause/resume, idle shutdown, crash recovery, interrupted-and-resumed real download of `vae-BF16.gguf`, `audio.transcribe` on fixture stems | Linux every push; all OSes nightly |
-| T3 Real-model | `audio.analyze` on fixtures with known tempo/key (BPM ±2; key correct on ≥ 80 %); `audio.generate` lego 10 s (Q4_K_M base DiT, 0.6B LM, fixed seed): duration, non-silence, alignment < 20 ms, loudness ±1 LU, instrument dominance, bit-identical CPU reruns; `prompt.polish` non-empty; `audio.fit_tempo` tempo within 0.2 %; `audio.transcribe` on generated takes of every pitched instrument (valid JSON, notes inside the instrument range, 0.2–16 notes/s, MusicXML passes the schema) | Linux nightly (models cached); macOS arm64 (Metal) and Windows (CPU) weekly |
-| T3a Transcription accuracy (`accuracy` label) | Every fixture stem: note-level F1 (pitch exact, onset ±50 ms, offsets ignored, one-to-one matching as in `mir_eval`) ≥ the Python reference's F1 on the same stem − 0.01; results written to `build/notes-accuracy.json` | Linux nightly; all OSes weekly |
+| T3 Real-model | `audio.analyze` on fixtures: non-empty caption and tags, and the key of the key phase equal to the estimator's T1 result (tempo and key are not taken from `understand`, §4); `audio.generate` lego 10 s (Q4_K_M base DiT, 0.6B LM, fixed seed): duration, non-silence, alignment < 20 ms, loudness ±1 LU, instrument dominance, bit-identical CPU reruns; `prompt.polish` non-empty; `audio.fit_tempo` tempo within 0.2 %; `audio.transcribe` on generated takes of every pitched instrument (valid JSON, notes inside the instrument range, 0.2–16 notes/s, MusicXML passes the schema) | Linux nightly (models cached); macOS arm64 (Metal) and Windows (CPU) weekly |
+| T3a Accuracy (`accuracy` label) | Transcription: every fixture stem's note-level F1 (pitch exact, onset ±50 ms, offsets ignored, one-to-one matching as in `mir_eval`) ≥ the Python reference's F1 on the same stem − 0.01; results written to `build/notes-accuracy.json`. Key estimation: the owner's labelled recordings meet the targets of §8.11; results written to `build/key-accuracy.json` | Linux nightly; all OSes weekly |
 | T4 Binary validation | pluginval strictness 10 (VST3 all OSes; AU macOS) + `auval`; clap-validator 0.4.1 (CLAP all OSes): no failures, and no warnings except those accepted by ADR (ADR-029) | All OSes every push; x86_64 on `macos-15-intel` |
 | T5 Host-load | `sideman-testhost` loads the built VST3 (and AU on macOS, and CLAP through the CLAP C API), configures layouts incl. sidechain, runs 60 s of transport with loops, jumps, tempo changes and offline-render mode; sample-accurate playback; state save/restore; allocation tracker on the audio thread | All OSes every push |
 | T6 Core E2E | `SidemanCore` with the real engine: listen → analyse → suggest → generate → align → play → persist | Linux nightly |
@@ -790,12 +843,12 @@ Real code with real inputs: fixture songs, real model weights, the real engine p
 
 - `tools/fixtures/compose_fixtures.py` (this project's own work) writes MIDI songs for the 12 genre families with known tempo, metre and key (drums, bass, keys, guitar/pads in various combinations, including sparse two-instrument songs; across the corpus at least one line for every pitched track, a swing-feel jazz piece, a 6/8 piece and a piece starting mid-bar); `render_fixtures.py` renders them with FluidSynth and FluidR3_GM (MIT) to 48 kHz WAV, both as the **mix** and as one **stem per instrument**. Ground truth stored as JSON beside each song: tempo, key, metre, instruments, and the **note list per stem** (pitch, onset, offset, velocity in seconds), which is the reference for transcription accuracy.
 - **Basic Pitch reference vectors** (`engine/tests/data/basic_pitch/`): produced by `transcribe-reference.yml` (P8.1): for every fixture stem the reference note events and their F1 against ground truth; for 8 stems also the resampled input, every front-end stage and the three activation maps.
-- **Owner recordings:** 6–10 short real recordings (e.g. bass and guitar loops, a full-band excerpt) provided by the owner and licensed to the project; used for aligner, stretch and analysis realism. The agent asks for them in P0.6.
+- **Owner recordings:** 6–10 short real recordings (e.g. bass and guitar loops, a full-band excerpt) provided by the owner and licensed to the project; used for aligner, stretch and analysis realism. The agent asks for them in P0.6. For key estimation (P4.6) the owner labels the key of each full-band recording, and the set grows to at least 30 recordings with a labelled key (songs or excerpts of 30–90 s; the owner decides which may be committed; the others stay on the owner's machine and are evaluated there).
 - `fixtures/captions/`: real `understand` outputs recorded with `ace-understand` (P1.3) and later with the engine, regenerated and diffed weekly.
 
 ### 10.4 Performance budgets
 
-`processBlock` ≤ 5 % of block time at 48 kHz/64 samples (slowest CI runner); plugin memory excluding takes ≤ 80 MB; engine idle without models ≤ 150 MB; `prompts/suggest` ≤ 50 ms; `prompts/check` ≤ 20 ms (hint line updates within 350 ms of the last keystroke); editor open-to-first-frame ≤ 250 ms; animation frame time ≤ 8 ms on macOS/Windows (CI runners as proxy until real machines are available); transcription ≥ 10× real time on one core of the CI Linux runner (a 3-minute take in ≤ 18 s); writing a take's MIDI or MusicXML ≤ 50 ms; notes preview draw ≤ 2 ms per frame. If a budget is unattainable after profiling, stop and ask the owner (ADR); never relax silently.
+`processBlock` ≤ 5 % of block time at 48 kHz/64 samples (slowest CI runner); plugin memory excluding takes ≤ 80 MB; engine idle without models ≤ 150 MB; `prompts/suggest` ≤ 50 ms; `prompts/check` ≤ 20 ms (hint line updates within 350 ms of the last keystroke); editor open-to-first-frame ≤ 250 ms; animation frame time ≤ 8 ms on macOS/Windows (CI runners as proxy until real machines are available); transcription ≥ 10× real time on one core of the CI Linux runner (a 3-minute take in ≤ 18 s); key estimation ≤ 250 ms for 60 s of song on one core of the CI Linux runner; writing a take's MIDI or MusicXML ≤ 50 ms; notes preview draw ≤ 2 ms per frame. If a budget is unattainable after profiling, stop and ask the owner (ADR); never relax silently.
 
 ### 10.5 Coverage
 
@@ -843,7 +896,7 @@ Task format: **ID Title (size)** — deliverables; notes; *Tests*; *Accept*. Siz
 
 ### Phase 2: Engine core (L)
 
-- **P2.1 Job system (M):** state machine, progress, cancel, pause/resume (downloads), heavy/light workers, long-polling, per-type validation against JSON Schemas. *Tests:* T1 (TSan), T2.
+- **P2.1 Job system (M):** state machine, progress, cancel, pause/resume (downloads), heavy/light workers, long-polling, partial results published when a phase ends (the key phase of `audio.analyze`, §6.4), per-type validation against JSON Schemas. *Tests:* T1 (TSan), T2.
 - **P2.2 Hardware probe and tiers (M):** CPU features, RAM, GPU devices (type, VRAM) via ggml device APIs; tier selection (§8.7); `GET /v1/system`; settings persistence; timings store. *Tests:* T1 on real probe snapshots recorded from each CI runner and the dev machine; T2.
 - **P2.3 Model manager and downloader (M):** embedded manifest; HTTPS via `juce::URL` with range resume, `.part`, SHA-256 verify, atomic rename, pause/resume, progress, free-space check, macOS backup exclusion; `GET /v1/models`, `POST /v1/models/download`. *Tests:* T2 interrupted-and-resumed real download of `vae-BF16.gguf`; corruption detection by truncating the real file; insufficient space on a real small RAM disk (Linux CI).
 - **P2.4 Cache and file contract (S):** layout, path guard, size-limited LRU cleanup that never touches kept takes or exports. *Tests:* T1 traversal and symlink escapes; T2.
@@ -852,7 +905,7 @@ Task format: **ID Title (size)** — deliverables; notes; *Tests*; *Accept*. Siz
 
 - **P3.1 Build integration (M):** `acestep-core` + ggml per §9.4 on all OSes; backend libraries embedded; device selection. *Accept:* `/v1/health` lists CPU everywhere, Vulkan on Windows/Linux where available, Metal on macOS arm64.
 - **P3.2 AceAdapter (L):** owns the `ModelStore`; mirrors `tools/ace-server.cpp` in-process for `lego`, `text2music`, `extract`, `understand` and LM text modes; cancellation; phase progress (LM tokens, DiT steps, VAE tiles) with measured timings; latents cache keyed by `analysis_id`; LRU integration. *Tests:* T3.
-- **P3.3 Jobs (M):** `audio.analyze` (metadata + caption; tags added in P5.3), `audio.generate` (request assembly exactly as §6.7: duration 10–240 s, steps 8–64, track in the allowed list, BPM mapping into 30–300, metre-to-numerator mapping, keyscale format, instrumental lyrics and language, caption verbatim; modes `lego`, `text_then_extract`; takes 1–3 with seeds `seed, seed+1, …`; latent reuse). *Tests:* T1 request assembly for every mapping row of §6.7; T2 validation; T3.
+- **P3.3 Jobs (M):** `audio.analyze` (the listen phase: caption, latents; tags added in P5.3; the key phase is P4.6), `audio.generate` (request assembly exactly as §6.7: duration 10–240 s, steps 8–64, track in the allowed list, BPM mapping into 30–300, metre-to-numerator mapping, keyscale format, instrumental lyrics and language, caption verbatim; modes `lego`, `text_then_extract`; takes 1–3 with seeds `seed, seed+1, …`; latent reuse). *Tests:* T1 request assembly for every mapping row of §6.7; T2 validation; T3.
 
 ### Phase 4: Audio post-processing (M)
 
@@ -861,6 +914,7 @@ Task format: **ID Title (size)** — deliverables; notes; *Tests*; *Accept*. Siz
 - **P4.3 Tempo check and stretch (S):** Signalsmith; `audio.fit_tempo` job. *Tests:* T1 loops stretched ±3 % land within 0.2 %; T3 fit_tempo.
 - **P4.4 Loudness (S):** BS.1770-4 integrated + true peak. *Tests:* T1 EBU conformance signals.
 - **P4.5 Wiring (S):** post-processing in `audio.generate` with result metadata.
+- **P4.6 Key estimator (M):** §8.11. `notation/`: the key-profile matcher (24 templates from the candidate profile sets, correlation, bass term, confidence, alternatives), shared with P8.4. `engine/src/audio/`: resampling, short-time spectrum, harmonic–percussive separation, tuning, harmonic and bass pitch-class profiles, MIDI-note profile and combination; the key phase of `audio.analyze` with the partial result (P2.1) and the result schema of §6.4 and Appendix D; runs without model files; `sideman-engine --estimate-key <wav> [--notes <json>]` prints the result as JSON. Evaluation tool `tools/analysis/evaluate_keys.py` (standard library; runs that command on a folder of WAV files with a key list and writes a per-song table, exact-key count, MIREX weighted score and coverage at `τ`); choose the profile set, `w` and `τ` on the synthetic signals and the fixture songs, then check them on the owner's recordings without further tuning (results in `docs/analysis/KEY_EVALUATION.md`, ADR). *Tests:* T1 synthetic signals in all 24 keys (tuning offsets, drums, noise), the fixture songs, silence and noise-only input (null key), MIDI-only and audio+notes inputs, the performance budget of §10.4; T2 `audio.analyze` without model files ends after the key phase; T3a on the owner's recordings. *Accept:* the targets of §8.11 are met; the owner listens to five songs where Sideman reports "Key ?" or a key other than the label and agrees with the behaviour.
 
 ### Phase 5: Prompt intelligence (L)
 
@@ -875,7 +929,7 @@ Task format: **ID Title (size)** — deliverables; notes; *Tests*; *Accept*. Siz
 ### Phase 6: Plugin foundation (L) — requires Phase 1 approval
 
 - **P6.1 HostContext (S):** unified host position, conversions, REAPER tempo map. *Tests:* T1 on tempo maps recorded from fixture REAPER projects.
-- **P6.2 ReaperBridge (M):** `IReaperHostApplication` via `VST3ClientExtensions::setIHostApplication`; functions resolved by name (Appendix B) with soft failure; `getReaperParent(1)` track, `(3)` project; message thread only; undo blocks; AudioAccessor reading; project media path. AU in REAPER: *verify* API access and record the available feature set. CLAP in REAPER: the API through `getExtension("cockos.reaper_extension")` (`reaper_plugin_info_t::GetFunc`) and track/project through `clap_get_reaper_context(host, 1 | 3)` (Appendix B). This needs the plugin's `clap_host` pointer, which clap-juce-extensions `cacbc07` does not expose (verified 2026-12-21): contribute an accessor upstream and pin the merged commit; if it is not merged by P6.2, the owner forks the repository and the pin names the fork's commit (ADR). Until then the CLAP version in REAPER works like other hosts (no Grab/Place) and the UI offers what that host supports. *Tests:* T8 scripts for the bridge functions (VST3; CLAP once available).
+- **P6.2 ReaperBridge (M):** `IReaperHostApplication` via `VST3ClientExtensions::setIHostApplication`; functions resolved by name (Appendix B) with soft failure; `getReaperParent(1)` track, `(3)` project; message thread only; undo blocks; AudioAccessor reading; MIDI notes of the grabbed tracks' MIDI items within the section, positioned through the tempo map, for the key estimator (§8.5, §8.11); project media path. AU in REAPER: *verify* API access and record the available feature set. CLAP in REAPER: the API through `getExtension("cockos.reaper_extension")` (`reaper_plugin_info_t::GetFunc`) and track/project through `clap_get_reaper_context(host, 1 | 3)` (Appendix B). This needs the plugin's `clap_host` pointer, which clap-juce-extensions `cacbc07` does not expose (verified 2026-12-21): contribute an accessor upstream and pin the merged commit; if it is not merged by P6.2, the owner forks the repository and the pin names the fork's commit (ADR). Until then the CLAP version in REAPER works like other hosts (no Grab/Place) and the UI offers what that host supports. *Tests:* T8 scripts for the bridge functions (VST3; CLAP once available).
 - **P6.3 EngineClient hardening (S):** back-off, relaunch, protocol negotiation, typed results, polling that survives editor close. *Tests:* T2 kill-mid-job → failure → relaunch → retry succeeds.
 - **P6.4 TakeStore and StateCodec (M):** take metadata (UUID, file, SHA-256, start position, length, instrument, caption used, seed, quality, BPM at generation), promotion to kept takes, exports folder, optional embedding, versioned state with migrations, corrupt-state recovery. *Tests:* T1.
 - **P6.5 UI kit (L):** tokens, typography, icons, buttons, chips, cards, carousel, segmented controls, progress ring + phase list, toast, banner, slide-over, glass panel (cached blur), shadows, waveform view (multi-resolution peaks), drag-and-drop infrastructure (§5.6), rich tooltip window (§6.8 item 10), coach-mark overlay, hint line with fix buttons, balance dots, searchable chip menu, `Motion.h` (juce_animation + token durations + reduce motion), OS reduce-motion detection on all three OSes, adaptive quality monitor, component gallery. *Tests:* T7 gallery in every state/theme against baselines approved by the owner in this task; animation clock-stepping; accessibility tree. *Accept:* owner approves the gallery against the Phase 1 design.
@@ -883,8 +937,8 @@ Task format: **ID Title (size)** — deliverables; notes; *Tests*; *Accept*. Siz
 ### Phase 7: Sideman features (L)
 
 - **P7.1 First run and models (M):** welcome card, tier summary, download size and folder path, free-space check, progress with pause/resume, *Show in folder*, completion toast with path and size.
-- **P7.2 Listen (M):** Grab from project (track picker, selection/loop/project rules), Listen while playing (RT-safe capture, live waveform), drop audio (formats, position choice, invalid feedback). *Tests:* T5 capture accuracy; T8 grab.
-- **P7.3 Song card (S):** waveform, range, chips (tempo/metre/key/style) with edit popovers, tempo-change warning, analysis skeletons.
+- **P7.2 Listen (M):** Grab from project (track picker, selection/loop/project rules, `notes.json` from ReaperBridge for the key estimator), Listen while playing (RT-safe capture, live waveform), drop audio (formats, position choice, invalid feedback). *Tests:* T5 capture accuracy; T8 grab.
+- **P7.3 Song card (S):** waveform, range, chips (tempo/metre/key/style) with edit popovers, tempo-change warning, analysis skeletons; the key chip fills from the key phase's partial result and shows "Key ?" when the estimator reports no key (low confidence, §8.11).
 - **P7.4 Describe (L):** instrument tiles; carousel bound to `/v1/prompts/suggest`; prompt editor with chips and text, per-instrument ghost text and 400-character limit; balance dots and dimension chip menus; description check line bound to `/v1/prompts/check` with one-click fixes and dismissal; ⓘ guide slide-over from `/v1/prompts/guide`; song-chip tips (key popover limited to major/minor, metre warning, tempo mapping); *More options* (only the controls P5.6 kept); Polish with diff/undo; duplicate as variation. *Tests:* T1 (`SidemanCore` builds the `audio.generate` parameters of Appendix D from every UI option and state), T7 (every guidance state).
 - **P7.5 Generate (M):** quality and takes selectors; progress-ring morph and phase list; ETA; cancel; background continuation; badge when results arrive with the editor closed.
 - **P7.6 Takes (M):** tray (mini waveform, instrument, caption used, quality), audition with/without song, A/B, reorder, delete with undo, details popover (description used, quality, options, seed), *Refine this take*, *Copy description*, drag-out (WAV at host rate to exports), *Place on track* (REAPER: copy into project media folder, insert item, undo block, confirmation animation), *Export audio…*, *Fit to new tempo*. *Tests:* T5, T7, T8.
@@ -900,7 +954,7 @@ Specification: §8.10. P8.1–P8.6 are engine and library work and may run befor
 - **P8.1 Reference data and weights (S):** `tools/transcribe/make_reference.py` + `requirements.lock` (Python 3.11; `basic-pitch[onnx]==0.4.0`, `onnx`, `onnxruntime`, `numpy`, all pinned) run by `transcribe-reference.yml` (§11): exports `engine/transcribe/basic_pitch.weights` (+ SHA-256) from `nmp.onnx` at the pinned basic-pitch commit, and writes reference data (§10.3): note events and F1 for every fixture stem, full stage-by-stage vectors for 8 of them. ADR recording the commit and checking every constant and default used in §8.10.3–§8.10.4. *Accept:* files committed with the producing workflow run linked.
 - **P8.2 Transcriber (L):** §8.10.3 in `engine/src/transcribe/`. *Tests:* T1 parity per stage on all OSes (front-end stages max abs error ≤ 1e-4, activation maps ≤ 1e-3; confirmed or tightened by ADR after the first measurement); window stitching on inputs of 1 s, exactly one window and 3 minutes; cancellation between windows; speed budget (§10.4).
 - **P8.3 Note events and instrument profiles (M):** §8.10.4, plus the C++ note-level metric (pitch exact, onset ±50 ms, offsets ignored, optimal one-to-one matching as in `mir_eval`). *Tests:* T1 note-event parity with the reference (≥ 99 % identical notes, onsets within ±1 frame); T3a (`accuracy`) F1 per stem ≥ reference F1 − 0.01; tuned profile values and per-instrument F1 recorded in an ADR.
-- **P8.4 Quantiser and notation model (L):** §8.10.5 in `notation/` (grid choice, swing, project bar numbers and mid-bar starts, ties, beat rules, voices, staves and clefs, key estimation, spelling). *Tests:* T1 on composed note lists covering every rule (straight, swing, triplets, 6/8, mid-bar start, ties across bar lines, two voices, grand-staff split, single-staff clef choice, all 24 keys including minor spelling, missing key); every measure's durations per voice sum to the measure length.
+- **P8.4 Quantiser and notation model (L):** §8.10.5 in `notation/` (grid choice, swing, project bar numbers and mid-bar starts, ties, beat rules, voices, staves and clefs, key estimation from the take's notes with the key-profile matcher of P4.6, spelling). *Tests:* T1 on composed note lists covering every rule (straight, swing, triplets, 6/8, mid-bar start, ties across bar lines, two voices, grand-staff split, single-staff clef choice, all 24 keys including minor spelling, missing key); every measure's durations per voice sum to the measure length.
 - **P8.5 Notes JSON and writers (M):** notes JSON codec and schema (§8.10.6), MIDI writer (§8.10.2, `juce::MidiFile`), MusicXML 4.0 writer (`juce::XmlElement` with the partwise DOCTYPE); `tools/ci/validate_musicxml.py`, `check_smf.py`, `musescore_smoke.sh` (all read the files the notation tests write to `<build>/test-output/notation/`). *Tests:* T1 round trips (MIDI re-read by JUCE and by `check_smf.py`; MusicXML re-read and compared with the notation model); schema validation in CI; nightly MuseScore smoke conversion; owner opens three exported scores in MuseScore Studio and checks clefs, keys and bar numbers (pending owner check until P8.8).
 - **P8.6 `audio.transcribe` job (S):** route, JSON Schema, light worker with the thread pool, cancel, allowed roots (§8.6), output beside the take. *Tests:* T2 (validation, cancel, path guard, concurrent jobs); T3 on generated takes of every pitched instrument (§10.2).
 - **P8.7 Notes in the plugin (M):** ♪ chip states and drag (§5.3–§5.6), piano-roll preview synced to playback, *Export MIDI…*, *Export score (MusicXML)…*, *Write out notes again*, Settings → Notes, automatic transcription after generation and after *Fit to new tempo*, REAPER *Place notes on new track* (Appendix B MIDI functions), StateCodec migration from state version 1 to 2 (notes status and file per take; kept takes carry their notes JSON). *Tests:* T5 (migration from a real version-1 state, restore), T7 (new states), T8 (Place notes).
@@ -948,6 +1002,7 @@ Semantic versioning for the product; integer engine protocol version; integer pl
 | CPU generation too slow | High | High | Tiers, Q4, Draft, background jobs, honest ETAs, GPU backends, latent reuse |
 | lego part drifts from the grid | Medium | Medium | Aligner + stretcher; ±50 ms nudge on take cards |
 | Analysis captions wrong on sparse songs | Medium | Medium | Editable chips; neutral fallback templates |
+| Wrong key for the song (the model's listening named it for 3–4 of 24 fixture songs, P1.3) | Medium | High | Key from Sideman's own estimator (F-19, §8.11) with measured targets; "Key ?" and the key left to the song when unsure; MIDI notes in REAPER; editable key chip; lego hears the song's harmony |
 | Effects too heavy on Linux software rendering | Medium | Medium | Cached blur layers, adaptive quality |
 | Host quirks (sidechain, drag-and-drop, Logic's AU hosting, REAPER AU API access) | Medium | Medium | T5, Appendix E, `DAW_SETUP.md` |
 | Unsigned macOS binaries blocked | Medium | High | Ad-hoc signing, quarantine docs; notarization post-1.0 |
@@ -998,7 +1053,7 @@ All values are assembled from the UI exactly as §6.7 specifies; values marked P
 
 ## Appendix B: REAPER API functions (resolve by name; verify signatures against `reaper_plugin_functions.h`)
 
-Project/tracks: `EnumProjects`, `GetProjectPathEx`, `CountTracks`, `GetTrack`, `GetSetMediaTrackInfo_String` (`P_NAME`), `GetMediaTrackInfo_Value` (`B_MUTE`). Time: `TimeMap2_QNToTime`, `TimeMap2_timeToQN`, `TimeMap_GetTimeSigAtTime`, `CountTempoTimeSigMarkers`, `GetTempoTimeSigMarker`, `GetSet_LoopTimeRange2`. Audio: `CreateTrackAudioAccessor`, `GetAudioAccessorStartTime`, `GetAudioAccessorEndTime`, `GetAudioAccessorSamples`, `DestroyAudioAccessor`. Items: `AddMediaItemToTrack`, `AddTakeToMediaItem`, `PCM_Source_CreateFromFile`, `SetMediaItemTake_Source`, `SetMediaItemInfo_Value` (`D_POSITION`, `D_LENGTH`), `GetSetMediaItemTakeInfo_String` (`P_NAME`), `UpdateItemInProject`. MIDI (Place notes): `InsertTrackAtIndex`, `GetMediaTrackInfo_Value` (`IP_TRACKNUMBER`), `CreateNewMIDIItemInProj`, `GetActiveTake`, `MIDI_GetPPQPosFromProjTime`, `MIDI_InsertNote`, `MIDI_InsertCC` (pitch bend, chanmsg `0xE0`), `MIDI_Sort`, `TrackList_AdjustWindows`. Undo/UI: `Undo_BeginBlock2`, `Undo_EndBlock2`, `UpdateArrangeView`. Transport (the take card's ▶ *Play from the take's start*, owner decision 2026-12-22, ADR-034): `GetPlayStateEx`, `SetEditCurPos2`, `OnPlayButtonEx`. VST3 access: `IReaperHostApplication::getReaperApi(name)`, `getReaperParent(1 = track, 3 = project)` (header: `external/JUCE/examples/Plugins/extern/reaper_vst3_interfaces.h`). CLAP access (REAPER 6.80+, `reaper_plugin.h` of the REAPER SDK): `clap_host.get_extension(host, "cockos.reaper_extension")` returns a `reaper_plugin_info_t*` whose `GetFunc(name)` resolves the functions above; `GetFunc("clap_get_reaper_context")` returns `void* (*)(const clap_host*, int sel)` with `sel` 1 = parent track and 3 = project (the equivalents of `getReaperParent(1)` and `(3)`).
+Project/tracks: `EnumProjects`, `GetProjectPathEx`, `CountTracks`, `GetTrack`, `GetSetMediaTrackInfo_String` (`P_NAME`), `GetMediaTrackInfo_Value` (`B_MUTE`). Time: `TimeMap2_QNToTime`, `TimeMap2_timeToQN`, `TimeMap_GetTimeSigAtTime`, `CountTempoTimeSigMarkers`, `GetTempoTimeSigMarker`, `GetSet_LoopTimeRange2`. Audio: `CreateTrackAudioAccessor`, `GetAudioAccessorStartTime`, `GetAudioAccessorEndTime`, `GetAudioAccessorSamples`, `DestroyAudioAccessor`. Items: `AddMediaItemToTrack`, `AddTakeToMediaItem`, `PCM_Source_CreateFromFile`, `SetMediaItemTake_Source`, `SetMediaItemInfo_Value` (`D_POSITION`, `D_LENGTH`), `GetSetMediaItemTakeInfo_String` (`P_NAME`), `UpdateItemInProject`. MIDI (Grab, for the key estimator): `CountTrackMediaItems`, `GetTrackMediaItem`, `GetMediaItemInfo_Value` (`D_POSITION`, `D_LENGTH`), `TakeIsMIDI`, `MIDI_CountEvts`, `MIDI_GetNote`, `MIDI_GetProjTimeFromPPQPos`. MIDI (Place notes): `InsertTrackAtIndex`, `GetMediaTrackInfo_Value` (`IP_TRACKNUMBER`), `CreateNewMIDIItemInProj`, `GetActiveTake`, `MIDI_GetPPQPosFromProjTime`, `MIDI_InsertNote`, `MIDI_InsertCC` (pitch bend, chanmsg `0xE0`), `MIDI_Sort`, `TrackList_AdjustWindows`. Undo/UI: `Undo_BeginBlock2`, `Undo_EndBlock2`, `UpdateArrangeView`. Transport (the take card's ▶ *Play from the take's start*, owner decision 2026-12-22, ADR-034): `GetPlayStateEx`, `SetEditCurPos2`, `OnPlayButtonEx`. VST3 access: `IReaperHostApplication::getReaperApi(name)`, `getReaperParent(1 = track, 3 = project)` (header: `external/JUCE/examples/Plugins/extern/reaper_vst3_interfaces.h`). CLAP access (REAPER 6.80+, `reaper_plugin.h` of the REAPER SDK): `clap_host.get_extension(host, "cockos.reaper_extension")` returns a `reaper_plugin_info_t*` whose `GetFunc(name)` resolves the functions above; `GetFunc("clap_get_reaper_context")` returns `void* (*)(const clap_host*, int sel)` with `sel` 1 = parent track and 3 = project (the equivalents of `getReaperParent(1)` and `(3)`).
 
 ## Appendix C: Prompt template schema (`engine/prompts/schema/template.schema.json`)
 
@@ -1009,7 +1064,12 @@ Fields: `id` (unique), `instrument` (one of the 10 tracks), `families` (family I
 ```jsonc
 // POST /v1/jobs  audio.analyze
 { "type": "audio.analyze", "params": { "song_path": "<cache>/inputs/<uuid>/song.wav" } }
-// result: { "analysis_id": "…", "bpm": 96, "keyscale": "D minor", "timesignature": "4/4", "caption": "…",
+// params may add "notes_path": "<cache>/inputs/<uuid>/notes.json" (Grab from project in REAPER, §8.5)
+// partial result after the key phase: { "key": { … } }
+// result: { "analysis_id": "…",
+//           "key": { "keyscale": "D minor", "confidence": 0.62, "tuning_cents": -7, "source": "audio",
+//                    "alternatives": [ { "keyscale": "F major", "score": 0.71 }, { "keyscale": "A minor", "score": 0.58 } ] },
+//           "caption": "…",
 //           "tags": { "genres": ["funk"], "families": ["funk_soul_rnb"], "moods": ["groovy"],
 //                     "energy": "medium", "instruments_heard": ["drums", "keyboard"] } }
 
@@ -1209,6 +1269,7 @@ paths:
 | P4.3 | Tempo check, stretch, fit_tempo | todo | |
 | P4.4 | Loudness | todo | |
 | P4.5 | Post-processing wiring | todo | |
+| P4.6 | Key estimator | todo | |
 | P5.1 | Vocabulary | todo | |
 | P5.2 | Template library | todo | |
 | P5.3 | Ranking and filling | todo | |
@@ -1262,7 +1323,7 @@ paths:
 
 ## Appendix H: Glossary
 
-**Lego**: ACE-Step task generating one instrument layer over a song. **Extract**: isolates one instrument from a mix. **Understand**: estimates caption, tempo, key, metre from audio. **Polish**: LM rewrite of a prompt into the model's preferred phrasing. **Take**: one generated result; for pitched instruments it carries a notes JSON. **Transcription**: turning audio into notes (here: Basic Pitch on a take). **Activation maps** (posteriorgrams): the transcriber's per-frame onset, note and contour probabilities. **Quantisation**: snapping played note times to a rhythmic grid for notation. **SMF**: Standard MIDI File (`.mid`). **Description**: the user's text for a part (sent as the model's caption). **Dimensions**: Sound, Playing, Feel, Style (§6.8). **Description check**: the rule engine G1–G8 behind the hint line (§6.9). **Sound engine components**: *Core*, *Arranger*, *Performer*, *Sketch performer*, the user-facing names of the downloaded model sets. **MusicXML**: the standard exchange format for scores (`.musicxml`). **Tier**: automatic device/quantisation/quality choice. **Sidechain**: the plugin's second input carrying the song. **ADR**: architecture decision record in `docs/DECISIONS.md`.
+**Lego**: ACE-Step task generating one instrument layer over a song. **Extract**: isolates one instrument from a mix. **Understand**: estimates caption, tempo, key, metre from audio (Sideman uses only the caption, §4). **Key estimator**: Sideman's own estimate of the song's key from its audio (and MIDI notes in REAPER), with a confidence (§8.11). **Pitch-class profile** (chroma): how much of each of the 12 pitch classes a sound contains. **MIREX weighted score**: key-estimation score giving 1 for the exact key, 0.5 for a fifth, 0.3 for the relative and 0.2 for the parallel key. **Polish**: LM rewrite of a prompt into the model's preferred phrasing. **Take**: one generated result; for pitched instruments it carries a notes JSON. **Transcription**: turning audio into notes (here: Basic Pitch on a take). **Activation maps** (posteriorgrams): the transcriber's per-frame onset, note and contour probabilities. **Quantisation**: snapping played note times to a rhythmic grid for notation. **SMF**: Standard MIDI File (`.mid`). **Description**: the user's text for a part (sent as the model's caption). **Dimensions**: Sound, Playing, Feel, Style (§6.8). **Description check**: the rule engine G1–G8 behind the hint line (§6.9). **Sound engine components**: *Core*, *Arranger*, *Performer*, *Sketch performer*, the user-facing names of the downloaded model sets. **MusicXML**: the standard exchange format for scores (`.musicxml`). **Tier**: automatic device/quantisation/quality choice. **Sidechain**: the plugin's second input carrying the song. **ADR**: architecture decision record in `docs/DECISIONS.md`.
 
 ## Appendix I: Sources checked (2026-12-18; CLAP 2026-12-21)
 

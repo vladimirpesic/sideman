@@ -48,7 +48,8 @@ Sideman's window at 960 × 640 inside a small simulated DAW, with every region, 
 | Colours, sizes, type, motion, timing, icons | `design/tokens.json`: `tokens.css` is generated from it by `tools/design/generate_tokens.py` (checked in CI); the icons and the Inter font come from `design/icons/` and `design/fonts/` |
 | Component sizes on the welcome card and in Settings | `engine/models/manifest.json` |
 | The project, the song and the takes | The fixture songs (`fixtures/songs/`): the DAW's tracks are a song's stems; the stem of the instrument Sideman plays is left out of them and stands in for the takes. An instrument the song does not have borrows the stem of the song with the closest tempo; the host action log says so. |
-| What Sideman heard (key and style chips, "What Sideman heard", the ranking of suggestions) | `fixtures/captions/`, recorded with `ace-understand`: the 1.7B Arranger's captions on the graphics-card computer, the 0.6B Arranger's on the others (plan §8.7) |
+| What Sideman heard (style chip, "What Sideman heard", the ranking of suggestions) | `fixtures/captions/`, recorded with `ace-understand`: the 1.7B Arranger's captions on the graphics-card computer, the 0.6B Arranger's on the others (plan §8.7) |
+| The key chip | The song's known key from `truth.json`, shown within a second like the key phase of the analysis (plan §8.11); a dropped file of your own gets "Key ?". The key estimator itself is task P4.6. |
 | Suggestion cards | `content/suggestions.json`: six to eight per instrument, written from the specification's vocabulary and examples; each passes the description check with no hint and covers all four dimensions. The real template library is task P5.1. |
 | Word lists of the description check, style words, genre families | `content/lexicon.json`; the engine's `guidance.json` and `vocabulary.json` replace them in P5.1 |
 
@@ -84,8 +85,8 @@ The prototype proposed two layouts that differ from the first version of the spe
 
 Short windows also needed the Listen region to drop to 100 px and tighter spacing in Describe (§3.4). The mark in the
 header (an accent tile with three bars) is drawn for the prototype; the plan names no logo. What Sideman heard on the
-fixture songs is often wrong (`fixtures/captions/README.md`): the key chip and the suggestion ranking show this real
-behaviour.
+fixture songs is often wrong (`fixtures/captions/README.md`): the style chip and the suggestion ranking show this real
+behaviour. The key comes from Sideman's own key estimator instead (plan §8.11, ADR-037).
 
 ## What is simulated
 
