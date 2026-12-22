@@ -1,0 +1,30 @@
+{
+  "os": "macOS",
+  "architecture": "arm64",
+  "cpu": {
+    "name": "Apple M1 (Virtual)",
+    "logical_cores": 3,
+    "physical_cores": 3,
+    "features": [
+      "NEON",
+      "ARM_FMA",
+      "FP16_VA",
+      "DOTPROD",
+      "ACCELERATE",
+      "REPACK"
+    ]
+  },
+  "memory_total_bytes": 7516192768,
+  "gpus": [
+    {
+      "id": "MTL0",
+      "name": "MTL0",
+      "description": "Apple Paravirtual device",
+      "backend": "MTL",
+      "kind": "discrete",
+      "unified_memory": true,
+      "memory_total_bytes": 5010800640,
+      "memory_free_bytes": 5010784256
+    }
+  ]
+}

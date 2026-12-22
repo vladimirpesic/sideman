@@ -59,6 +59,14 @@ const std::map<std::string, Expected>& expectedChoices()
         {"ci-ubuntu-24.04.json", processorBetween12And24},
         {"ci-ubuntu-26.04.json", processorBetween12And24},
         {"ci-windows-2025.json", processorBetween12And24},
+        // A virtual M1 with 7 GiB shared with Metal (4.7 GiB usable): below the 6 GB graphics row and below
+        // the processor row for 12 GB, so the smallest sets with the song limit.
+        {"ci-macos-26.json",
+         {.device = TierChoice::DeviceKind::cpu,
+          .arranger = "ace-lm-0.6B",
+          .performer = "ace-dit-base-Q4_K_M",
+          .quality = "draft",
+          .lowMemory = true}},
     };
     return expected;
 }
