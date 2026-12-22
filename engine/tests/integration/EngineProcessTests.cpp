@@ -324,6 +324,8 @@ httplib::Result jobRequest(int port, const std::string& token, const std::string
     const httplib::Headers headers{{"Authorization", "Bearer " + token}};
     if (method == "POST")
         return client.Post(path, headers, body, "application/json");
+    if (method == "PUT")
+        return client.Put(path, headers, body, "application/json");
     if (method == "DELETE")
         return client.Delete(path, headers);
     return client.Get(path, headers);
@@ -402,4 +404,145 @@ TEST_CASE("The job routes validate requests and report unknown jobs", "[engine][
     for (const auto* query : {"?wait_ms=30001", "?wait_ms=-1", "?wait_ms=abc", "?wait_ms=", "?since=1.5"})
         expectJobError(jobRequest(port, token, "GET", unknown + query), 400, "invalid_query");
     expectJobError(rawRequest(port, "POST", "/v1/jobs", ""), 401, "unauthorized");
+}
+
+namespace
+{
+constexpr std::int64_t gib = std::int64_t{1} << 30;
+
+// GET /v1/system once the compute backends have loaded; until then the engine answers 503 backends_loading.
+httplib::Result systemOnceBackendsLoaded(int port, const std::string& token)
+{
+    const auto deadline = std::chrono::steady_clock::now() + 2min;
+    auto result = jobRequest(port, token, "GET", "/v1/system");
+    while (result && result->status == 503 && std::chrono::steady_clock::now() < deadline)
+    {
+        CHECK(errorCode(result) == "backends_loading");
+        CHECK(result->get_header_value("Retry-After") == "1");
+        expectSchemaValid(result, "error.json");
+        std::this_thread::sleep_for(50ms);
+        result = jobRequest(port, token, "GET", "/v1/system");
+    }
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+    expectSchemaValid(result, "system.json");
+    return result;
+}
+
+sideman::json::Document parseBody(const httplib::Result& result)
+{
+    REQUIRE(result);
+    auto document = sideman::json::Document::parse(result->body);
+    REQUIRE(document.ok());
+    return std::move(document).value();
+}
+
+constexpr const char* processorSettings =
+    R"({"version":1,"device":"cpu","gpu_id":null,"memory_budget_gb":4,"default_quality":"draft",)"
+    R"("timeouts":{"idle_shutdown_s":900}})";
+} // namespace
+
+TEST_CASE("GET /v1/system reports the computer and the engine's choice for it", "[engine][system]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto connection = makeLauncher(storage.locations()).connect(neverStop);
+    REQUIRE(connection.ok());
+    const int port = connection.value().discovery.port;
+    const auto& token = connection.value().discovery.token;
+
+    const auto system = parseBody(systemOnceBackendsLoaded(port, token));
+    const auto hardware = system.root()["hardware"];
+    CHECK(hardware["memory_total_bytes"].asInt64().value_or(0) > 0);
+    CHECK(hardware["cpu"]["logical_cores"].asInt64().value_or(0) > 0);
+    const auto selection = system.root()["selection"];
+    CHECK(selection["sets"]["core"].asString() == "ace-core");
+    CHECK(selection["notice"].isNull());
+    expectJobError(rawRequest(port, "GET", "/v1/system", ""), 401, "unauthorized");
+}
+
+TEST_CASE("Settings are replaced through the API, followed by the engine and kept across restarts", "[engine][system]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto settingsFile = storage.locations().appData.getChildFile("settings.json");
+    const auto logFile = storage.locations().logsDirectory().getChildFile("engine.log");
+    {
+        const auto connection = makeLauncher(storage.locations()).connect(neverStop);
+        REQUIRE(connection.ok());
+        const int port = connection.value().discovery.port;
+        const auto& token = connection.value().discovery.token;
+
+        const auto defaults = jobRequest(port, token, "GET", "/v1/settings");
+        CHECK(defaults->status == 200);
+        expectSchemaValid(defaults, "settings.json");
+        CHECK(parseBody(defaults).root()["device"].asString() == "auto");
+        CHECK_FALSE(settingsFile.existsAsFile()); // defaults are not written until changed
+
+        const auto saved = jobRequest(port, token, "PUT", "/v1/settings", processorSettings);
+        CHECK(saved->status == 200);
+        CHECK(parseBody(saved).root().equals(sideman::json::Document::parse(processorSettings).value().root()));
+        CHECK(settingsFile.existsAsFile());
+
+        // The choice follows the settings: the processor, Draft, and a 4 GiB budget.
+        const auto system = parseBody(systemOnceBackendsLoaded(port, token));
+        const auto selection = system.root()["selection"];
+        CHECK(selection["device"]["kind"].asString() == "cpu");
+        CHECK(selection["default_quality"].asString() == "draft");
+        CHECK(selection["memory_budget_bytes"].asInt64() == 4 * gib);
+
+        expectJobError(jobRequest(port, token, "PUT", "/v1/settings", "not json"), 400, "invalid_request");
+        const auto incomplete = jobRequest(port, token, "PUT", "/v1/settings", R"({"version":1,"device":"gpu"})");
+        expectJobError(incomplete, 400, "invalid_request");
+        expectJobError(jobRequest(port, token, "PUT", "/v1/settings",
+                                  R"({"version":1,"device":"gpu","gpu_id":null,"memory_budget_gb":null,)"
+                                  R"("default_quality":null,"timeouts":{"idle_shutdown_s":600}})"),
+                       400, "invalid_request");
+        CHECK(parseBody(jobRequest(port, token, "GET", "/v1/settings")).root()["device"].asString() == "cpu");
+        REQUIRE(connection.value().client.shutdown().ok());
+        REQUIRE(waitFor(
+            [&] { return !storage.locations().discoveryFile(sideman::product::engineProtocol).existsAsFile(); }, 10s));
+    }
+
+    const auto restarted = makeLauncher(storage.locations()).connect(neverStop);
+    REQUIRE(restarted.ok());
+    const auto reread =
+        jobRequest(restarted.value().discovery.port, restarted.value().discovery.token, "GET", "/v1/settings");
+    CHECK(parseBody(reread).root().equals(sideman::json::Document::parse(processorSettings).value().root()));
+    CHECK(logFile.loadFileAsString().contains("idle shutdown after 900 s")); // the idle time comes from the settings
+}
+
+TEST_CASE("An invalid settings file is set aside and the defaults apply", "[engine][system]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto settingsFile = storage.locations().appData.getChildFile("settings.json");
+    REQUIRE(settingsFile.getParentDirectory().createDirectory());
+    REQUIRE(settingsFile.replaceWithText(R"({"version":1,"device":"quantum"})"));
+
+    const auto connection = makeLauncher(storage.locations()).connect(neverStop);
+    REQUIRE(connection.ok());
+    const auto settings =
+        jobRequest(connection.value().discovery.port, connection.value().discovery.token, "GET", "/v1/settings");
+    CHECK(parseBody(settings).root()["device"].asString() == "auto");
+    CHECK_FALSE(settingsFile.existsAsFile());
+    CHECK(settingsFile.getSiblingFile("settings.json.invalid").existsAsFile());
+    CHECK(storage.locations().logsDirectory().getChildFile("engine.log").loadFileAsString().contains("settings.json"));
+}
+
+TEST_CASE("The probe option prints the computer's hardware as JSON", "[engine][system]")
+{
+    juce::ChildProcess engine;
+    REQUIRE(engine.start(juce::StringArray{engineExecutable().getFullPathName(), "--probe"},
+                         juce::ChildProcess::wantStdOut));
+    const auto output = engine.readAllProcessOutput().toStdString();
+    REQUIRE(engine.waitForProcessToFinish(60000));
+    CHECK(engine.getExitCode() == 0);
+    const auto document = sideman::json::Document::parse(output);
+    INFO(output);
+    REQUIRE(document.ok());
+    const auto schema = sideman::engine::embeddedSchema("hardware.json");
+    REQUIRE(schema.ok());
+    CHECK_FALSE(schema.value()->validate(document.value().root()).has_value());
+    CHECK(document.value().root()["memory_total_bytes"].asInt64().value_or(0) > 0);
 }

@@ -31,7 +31,12 @@ add_library(sideman-engine-core STATIC
     src/http/JobRoutes.cpp
     src/http/JsonSchema.cpp
     src/http/Schemas.cpp
+    src/http/SystemRoutes.cpp
     src/jobs/Scheduler.cpp
+    src/system/Hardware.cpp
+    src/system/Settings.cpp
+    src/system/Tiers.cpp
+    src/system/Timings.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/generated/SchemaTexts.cpp")
 
 target_include_directories(sideman-engine-core PUBLIC src)

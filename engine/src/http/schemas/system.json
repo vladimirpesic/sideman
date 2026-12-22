@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "system.json",
+  "title": "GET /v1/system (plan §8.6): the computer (hardware, as hardware.json) and the engine's choice for it (plan §8.7)",
+  "type": "object",
+  "properties": {
+    "hardware": { "type": "object" },
+    "selection": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "object",
+          "properties": {
+            "kind": { "enum": ["cpu", "gpu"] },
+            "id": { "type": ["string", "null"] },
+            "name": { "type": "string" },
+            "memory_total_bytes": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["kind", "id", "name", "memory_total_bytes"],
+          "additionalProperties": false
+        },
+        "sets": {
+          "type": "object",
+          "properties": {
+            "core": { "const": "ace-core" },
+            "arranger": { "enum": ["ace-lm-0.6B", "ace-lm-1.7B"] },
+            "performer": { "enum": ["ace-dit-base-Q4_K_M", "ace-dit-base-Q8_0"] },
+            "sketch_performer": { "enum": ["ace-dit-turbo-Q4_K_M", "ace-dit-turbo-Q8_0"] }
+          },
+          "required": ["core", "arranger", "performer", "sketch_performer"],
+          "additionalProperties": false
+        },
+        "default_quality": { "enum": ["draft", "good", "best"] },
+        "low_memory": { "type": "boolean" },
+        "max_song_s": { "enum": [60, 240] },
+        "memory_budget_bytes": { "type": "integer", "minimum": 0 },
+        "reason": { "type": "string", "minLength": 1 },
+        "notice": { "type": ["string", "null"] }
+      },
+      "required": ["device", "sets", "default_quality", "low_memory", "max_song_s", "memory_budget_bytes", "reason",
+        "notice"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["hardware", "selection"],
+  "additionalProperties": false
+}

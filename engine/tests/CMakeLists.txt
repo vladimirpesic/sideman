@@ -7,6 +7,7 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
     SOURCES
         unit/EngineUnitTests.cpp
         unit/JobSystemTests.cpp
+        unit/SystemTests.cpp
     LIBRARIES
         sideman-engine-core
         ggml
@@ -15,7 +16,8 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
 target_include_directories(sideman-engine-unit-tests SYSTEM PRIVATE "${GGML_SOURCE_DIR}/include")
 target_compile_definitions(sideman-engine-unit-tests PRIVATE
     GGML_MAX_NAME=128
-    SIDEMAN_TEST_ENGINE_DIRECTORY="$<TARGET_FILE_DIR:sideman-engine>")
+    SIDEMAN_TEST_ENGINE_DIRECTORY="$<TARGET_FILE_DIR:sideman-engine>"
+    SIDEMAN_TEST_DATA_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/data")
 # Windows finds a program's DLLs in its own folder, not through an rpath: when ggml is a shared library, its DLLs go
 # beside the test program.
 if(WIN32 AND GGML_BACKEND_DL)
@@ -51,4 +53,4 @@ set_tests_properties(engine.cli.version PROPERTIES
 add_test(NAME engine.cli.help COMMAND sideman-engine --help)
 set_tests_properties(engine.cli.help PROPERTIES
     LABELS integration
-    PASS_REGULAR_EXPRESSION "Usage: ${SIDEMAN_ENGINE_NAME} \\[--idle-timeout <seconds>\\] \\| --version \\| --help")
+    PASS_REGULAR_EXPRESSION "Usage: ${SIDEMAN_ENGINE_NAME} \\[--idle-timeout <seconds>\\] \\| --probe \\| --version \\| --help")

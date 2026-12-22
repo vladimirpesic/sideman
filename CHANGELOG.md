@@ -52,6 +52,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Engine job system (P2.1): heavy, light and download workers; job states, progress, partial results, cancel, pause
   and resume; `POST /v1/jobs`, `GET /v1/jobs/{id}` with long-polling, pause, resume and cancel routes; JSON Schemas
   for the API embedded in the engine and checked by a built-in validator.
+- Hardware probe and tiers (P2.2): the engine finds the processor, memory and graphics cards and chooses the device,
+  model sets, default quality and memory budget for the computer; `GET /v1/system`; settings in
+  `<app data>/settings.json` with `GET/PUT /v1/settings` (device, memory budget, default quality, idle shutdown); a
+  store of measured timings per device for time estimates; `sideman-engine --probe`, recorded on every CI runner.
 
 ### Changed
 
@@ -74,3 +78,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   spacing, so the description editor keeps two lines.
 - UX specification D22 and D23 (owner decisions after the prototype): the description check line has its own line under
   the guidance strip, and More options opens in a popover with segmented controls.
+- JSON values compare numbers by value (`4` equals `4.0`), so the engine's schemas accept a fixed number written either
+  way.

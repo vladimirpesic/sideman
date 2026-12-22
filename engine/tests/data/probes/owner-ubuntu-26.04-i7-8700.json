@@ -1,0 +1,43 @@
+{
+  "os": "Linux",
+  "architecture": "x86_64",
+  "cpu": {
+    "name": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+    "logical_cores": 12,
+    "physical_cores": 6,
+    "features": [
+      "SSE3",
+      "SSSE3",
+      "AVX",
+      "AVX2",
+      "F16C",
+      "FMA",
+      "BMI2",
+      "OPENMP",
+      "REPACK"
+    ]
+  },
+  "memory_total_bytes": 33496760320,
+  "gpus": [
+    {
+      "id": "0000:00:02.0",
+      "name": "Vulkan0",
+      "description": "Intel(R) UHD Graphics 630 (CFL GT2)",
+      "backend": "Vulkan",
+      "kind": "integrated",
+      "unified_memory": false,
+      "memory_total_bytes": 25123252224,
+      "memory_free_bytes": 14409531392
+    },
+    {
+      "id": "0000:01:00.0",
+      "name": "Vulkan1",
+      "description": "NVIDIA GeForce GTX 1050",
+      "backend": "Vulkan",
+      "kind": "discrete",
+      "unified_memory": false,
+      "memory_total_bytes": 2405433344,
+      "memory_free_bytes": 2285240320
+    }
+  ]
+}

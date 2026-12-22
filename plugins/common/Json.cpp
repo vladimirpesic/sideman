@@ -3,6 +3,7 @@
 #include <yyjson.h>
 
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <limits>
 #include <new>
@@ -106,9 +107,70 @@ void Value::forEachMember(const std::function<void(std::string_view key, Value m
         visit(std::string_view(yyjson_get_str(key), yyjson_get_len(key)), Value(yyjson_obj_iter_get_val(key)));
 }
 
+namespace
+{
+// Numbers are equal when they have the same mathematical value, whatever their notation: 4, 4.0 and 4e0 are one number
+// (the JSON data model, and JSON Schema's const and enum). yyjson keeps integers and reals apart.
+bool numbersEqual(yyjson_val* a, yyjson_val* b) noexcept
+{
+    if (yyjson_is_int(a) && yyjson_is_int(b))
+        return yyjson_equals(a, b); // yyjson compares signed and unsigned integers by value
+    if (yyjson_is_real(a) && yyjson_is_real(b))
+        return yyjson_get_real(a) == yyjson_get_real(b);
+    const double real = yyjson_is_real(a) ? yyjson_get_real(a) : yyjson_get_real(b);
+    const yyjson_val* integer = yyjson_is_real(a) ? b : a;
+    if (!std::isfinite(real) || std::floor(real) != real)
+        return false;
+    constexpr double twoTo63 = 9223372036854775808.0;
+    if (yyjson_is_uint(integer))
+        return real >= 0.0 && real < 2.0 * twoTo63 && static_cast<std::uint64_t>(real) == yyjson_get_uint(integer);
+    return real >= -twoTo63 && real < twoTo63 && static_cast<std::int64_t>(real) == yyjson_get_sint(integer);
+}
+
+// A value nests as deep as its document; each call descends one level of both values, so the recursion ends at the
+// shallower of the two.
+// NOLINTNEXTLINE(misc-no-recursion): see above
+bool sameContent(yyjson_val* a, yyjson_val* b) noexcept
+{
+    if (a == nullptr || b == nullptr)
+        return a == b;
+    if (yyjson_is_num(a) && yyjson_is_num(b))
+        return numbersEqual(a, b);
+    if (yyjson_get_type(a) != yyjson_get_type(b))
+        return false;
+    if (yyjson_is_arr(a))
+    {
+        if (yyjson_arr_size(a) != yyjson_arr_size(b))
+            return false;
+        yyjson_arr_iter left = yyjson_arr_iter_with(a);
+        yyjson_arr_iter right = yyjson_arr_iter_with(b);
+        for (yyjson_val* item = yyjson_arr_iter_next(&left); item != nullptr; item = yyjson_arr_iter_next(&left))
+        {
+            if (!sameContent(item, yyjson_arr_iter_next(&right)))
+                return false;
+        }
+        return true;
+    }
+    if (yyjson_is_obj(a))
+    {
+        if (yyjson_obj_size(a) != yyjson_obj_size(b))
+            return false;
+        yyjson_obj_iter members = yyjson_obj_iter_with(a);
+        for (yyjson_val* key = yyjson_obj_iter_next(&members); key != nullptr; key = yyjson_obj_iter_next(&members))
+        {
+            if (!sameContent(yyjson_obj_iter_get_val(key),
+                             yyjson_obj_getn(b, yyjson_get_str(key), yyjson_get_len(key))))
+                return false;
+        }
+        return true;
+    }
+    return yyjson_equals(a, b); // strings, booleans and null
+}
+} // namespace
+
 bool Value::equals(Value other) const noexcept
 {
-    return yyjson_equals(value, other.value);
+    return sameContent(value, other.value);
 }
 
 std::string Value::toJson() const

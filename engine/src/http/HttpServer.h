@@ -19,6 +19,7 @@ class Server;
 namespace sideman::engine
 {
 class Scheduler;
+struct SystemServices;
 
 // The engine's HTTP/1.1 API on 127.0.0.1 (plan §8.6). Every request must carry "Authorization: Bearer <token>";
 // errors use {"error":{"code","message","details"}} with a matching status.
@@ -30,6 +31,7 @@ public:
         std::function<std::string()> health; // body of GET /v1/health
         std::function<void()> shutdown;      // POST /v1/shutdown (after the response is sent)
         Scheduler* jobs = nullptr;           // the job routes (plan §8.6), when set
+        SystemServices* system = nullptr;    // GET /v1/system and GET/PUT /v1/settings, when set
     };
 
     // Long-polls hold a thread for up to 30 s, so the pool leaves room for several waiting plugin instances next to

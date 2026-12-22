@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "settings.json",
+  "title": "The engine's settings: GET /v1/settings, the body of PUT /v1/settings, and <app data>/settings.json",
+  "description": "device auto follows the hardware tiers of plan §8.7; gpu names a graphics device by the id of GET /v1/system. Absent budget or quality (null) means the tier's.",
+  "type": "object",
+  "properties": {
+    "version": { "const": 1 },
+    "device": { "enum": ["auto", "cpu", "gpu"] },
+    "gpu_id": { "type": ["string", "null"] },
+    "memory_budget_gb": { "type": ["number", "null"], "minimum": 2, "maximum": 1024 },
+    "default_quality": { "enum": ["draft", "good", "best", null] },
+    "timeouts": {
+      "type": "object",
+      "properties": {
+        "idle_shutdown_s": { "type": "integer", "minimum": 60, "maximum": 86400 }
+      },
+      "required": ["idle_shutdown_s"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["version", "device", "gpu_id", "memory_budget_gb", "default_quality", "timeouts"],
+  "additionalProperties": false,
+  "anyOf": [
+    { "properties": { "device": { "enum": ["auto", "cpu"] }, "gpu_id": { "type": "null" } } },
+    { "properties": { "device": { "const": "gpu" }, "gpu_id": { "type": "string", "minLength": 1 } } }
+  ]
+}

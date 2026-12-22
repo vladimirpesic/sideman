@@ -1,4 +1,6 @@
+#include "app/Backends.h"
 #include "app/EngineApp.h"
+#include "system/Hardware.h"
 
 #include <juce_core/juce_core.h>
 #include <sideman/Product.h>
@@ -23,10 +25,12 @@ std::string helpText()
 {
     const std::string name = sideman::product::engineName;
     return versionText() + "\n" + sideman::product::copyright + "\n\n" + "Usage: " + name
-           + " [--idle-timeout <seconds>] | --version | --help\n\n"
+           + " [--idle-timeout <seconds>] | --probe | --version | --help\n\n"
              "Runs the Sideman sound engine. Plugin instances start it on demand and find it through the discovery\n"
              "file in the per-user application data folder.\n\n"
-             "  --idle-timeout <seconds>  stop after this many seconds without requests (default 600)\n"
+             "  --idle-timeout <seconds>  stop after this many seconds without requests or jobs\n"
+             "                            (default: the engine's settings, 600 unless changed)\n"
+             "  --probe                   print what the engine finds on this computer as JSON and exit\n"
              "  --version                 print the version and exit\n"
              "  --help, -h                print this help and exit\n";
 }
@@ -71,6 +75,14 @@ int main(int argc, char* argv[])
     if (arguments.containsOption("--help|-h"))
     {
         std::cout << helpText();
+        return sideman::engine::exitSuccess;
+    }
+    if (arguments.containsOption("--probe"))
+    {
+        // The compute backends live beside the executable (plan §9.4); their messages go to standard error.
+        sideman::engine::loadComputeBackends(
+            juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory());
+        std::cout << sideman::engine::toJson(sideman::engine::probeHardware()) << '\n';
         return sideman::engine::exitSuccess;
     }
     const auto options = parseOptions(arguments);

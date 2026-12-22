@@ -1,13 +1,15 @@
 #pragma once
 
 #include <chrono>
+#include <optional>
 
 namespace sideman::engine
 {
 struct EngineOptions
 {
-    // Stop after this long without requests (plan §8.3: 10 minutes).
-    std::chrono::seconds idleTimeout{std::chrono::minutes(10)};
+    // Stop after this long without requests or jobs; when absent, the setting of <app data>/settings.json applies
+    // (plan §8.3: 10 minutes by default).
+    std::optional<std::chrono::seconds> idleTimeout;
 };
 
 // Process exit codes of sideman-engine.

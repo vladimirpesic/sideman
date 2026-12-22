@@ -745,3 +745,51 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences:** Plugin clients long-poll with `since` and show partial results as they arrive. Each job type adds
   its params schema to `engine/src/http/schemas/`. The plan's §8.4 numbers are superseded by this ADR (download worker,
   16 HTTP threads).
+
+## ADR-040: Hardware probe, tiers, settings and timings
+
+- **Date:** 2026-12-22 · **Status:** accepted · **Task:** P2.2
+- **Context:** Plan §8.7 gives the hardware rows by memory size ("≥ 12 GB free VRAM", "6–12 GB", RAM 24 and 12 GB) and
+  §8.6 the routes `GET /v1/system` and `GET/PUT /v1/settings`. The numbers need an exact reading: a 12 GB card never
+  has 12 GB free while it drives a display, and computers report less memory than they are sold with (the owner's
+  32 GB computer reports 31.2 GiB; a 12 GB laptop about 11.6 GiB). P2.2 tests the choice on real probes of every CI
+  runner and the owner's computer.
+- **Decision:**
+  - **Probe** (`engine/src/system/Hardware`): after the compute backends load, ggml's device registry gives the
+    processor's name and features (`ggml_backend_get_features` of the CPU backend) and every GPU and integrated GPU
+    (accelerator and meta devices are skipped) with its backend, type and memory; the operating system gives physical
+    memory and cores. A GPU's `id` is its PCI bus id when the backend knows it (stable across runs), else the backend's
+    device name. Metal on arm64 is unified memory, counted as graphics memory (§8.7). `sideman-engine --probe` prints
+    the snapshot (`hardware.json`); every CI job records it as the artifact `probe-<runner>`, and the snapshots
+    committed in `engine/tests/data/probes/` are tested with each machine's expected choice.
+  - **Rows** (`engine/src/system/Tiers`): GPU rows are classified by the card's total memory (Apple Silicon: what
+    Metal may use) and also need free memory for their model sets: the 12 GB row needs 8 GiB free, the 6 GB row
+    4.5 GiB (re-measured in P10.1). This replaces the literal "12 GB free", which would keep the large sets from every
+    12 GB card. Row sizes are the sizes computers are sold with: physical memory counts down to 1/8 below the row's
+    size (firmware and integrated graphics reserve part of it), graphics memory down to 1/16 below (reported almost
+    exactly; an 11 GB card stays out of the 12 GB row). Among several cards the larger row wins, then the most free
+    memory. Integrated GPUs other than Apple Silicon are used only when chosen in Settings; a chosen card below the rows
+    runs the 6 GB row's sets at Draft; a chosen card that is missing gives the automatic choice and a `notice`. Songs
+    are limited to 60 s only in the processor row below 12 GB. The sketch performer (no-song mode) is the turbo DiT in
+    the performer's quantisation.
+  - **Memory budget:** on the processor 75 % of physical memory, leaving at least 4 GiB to the system and the DAW,
+    never below 2 GiB; on a GPU 90 % of its memory. A budget set in Settings is kept within 2 GiB and the device's
+    memory. Model loading (P3.2) works within it.
+  - **Settings** (`engine/src/system/Settings`, `settings.json` schema): `<app data>/settings.json` with `device`
+    (auto, cpu or gpu with `gpu_id`), `memory_budget_gb`, `default_quality` and `timeouts.idle_shutdown_s` (60–86400,
+    default 600; the `--idle-timeout` option overrides it). `PUT /v1/settings` replaces the whole object after
+    validation (400 `invalid_request` with the failing place); files are written atomically (temporary file and rename,
+    `plugins/common/AtomicFile`, shared with the discovery file). An invalid file is moved aside to
+    `settings.json.invalid`, logged, and the defaults apply.
+  - **Timings** (`engine/src/system/Timings`, `timings.json` schema): seconds per unit of work per device
+    (`cpu:<name>` or `gpu:<id>`) and measure; each measurement moves the stored value a third of the way towards it,
+    so estimates follow the computer without jumping on one slow run. An invalid file is moved aside. ETAs use it from
+    P3.2 on.
+  - **`GET /v1/system`** answers `{hardware, selection}`, or 503 `backends_loading` with `Retry-After: 1` until the
+    compute backends have loaded (they load in the background after the engine reports ready, ADR-026).
+  - JSON values compare numbers by value (`4` equals `4.0`), as JSON Schema's `const` and `enum` require; settings
+    accept integral numbers in either notation.
+- **Consequences:** P2.3 downloads the selection's model sets; P3.2 loads models within the budget and estimates times
+  from the timings store; Settings → Performance (UX_SPEC §6.13) shows `GET /v1/system` and saves through
+  `PUT /v1/settings`. P10.1 re-measures the rows and the free memory each set needs. When a CI runner image changes,
+  its probe artifact replaces the committed snapshot. This ADR refines the reading of plan §8.7's table.

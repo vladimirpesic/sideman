@@ -51,7 +51,8 @@ public:
     [[nodiscard]] std::size_t memberCount() const noexcept;
     void forEachMember(const std::function<void(std::string_view key, Value member)>& visit) const;
 
-    // True when both values have the same JSON content (object members compared regardless of order).
+    // True when both values have the same JSON content: object members compared regardless of order, numbers by
+    // their value (4 equals 4.0). Two values that do not exist are equal.
     [[nodiscard]] bool equals(Value other) const noexcept;
 
     // The value as compact JSON text ("null" for a value that does not exist).

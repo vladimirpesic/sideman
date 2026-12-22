@@ -109,6 +109,16 @@ jobs:
         run: cmake --build --preset ci-linux
       - name: Unit, integration and host-load tests (T1, T2, T5)
         run: ctest --preset ci-linux -L "unit|integration|hostload"
+      - name: Hardware probe snapshot (P2.2)
+        run: |
+          mkdir -p probe
+          "build/ci-linux/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3/Contents/Resources/engine/x86_64-linux/sideman-engine" --probe > probe/ci-ubuntu-24.04.json
+          python3 -m json.tool probe/ci-ubuntu-24.04.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: probe-ubuntu-24.04
+          path: probe/ci-ubuntu-24.04.json
+          retention-days: 30
       - name: Install pluginval
         run: |
           curl -fsSL -o "$RUNNER_TEMP/pluginval.zip" \
@@ -169,6 +179,16 @@ jobs:
           sudo apt-get install -y python3 xvfb xauth libasound2t64 libfreetype6 libfontconfig1 libx11-6 libxext6 \
             libxinerama1 libxrandr2 libxcursor1 libxrender1 libxcomposite1 libxi6 libvulkan1 mesa-vulkan-drivers
           mkdir -p artifact && tar -xzf sideman-linux-x86_64.tar.gz -C artifact
+      - name: Hardware probe snapshot (P2.2)
+        run: |
+          mkdir -p probe
+          "artifact/Sideman.vst3/Contents/Resources/engine/x86_64-linux/sideman-engine" --probe > probe/ci-ubuntu-26.04.json
+          python3 -m json.tool probe/ci-ubuntu-26.04.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: probe-ubuntu-26.04
+          path: probe/ci-ubuntu-26.04.json
+          retention-days: 30
       - name: Host-load tests (T5)
         run: |
           artifact/sideman-testhost artifact/Sideman.vst3
@@ -279,6 +299,17 @@ jobs:
         run: cmake --build --preset ci-windows
       - name: Unit and host-load tests (T1, T5)
         run: ctest --preset ci-windows -L "unit|hostload"
+      - name: Hardware probe snapshot (P2.2)
+        shell: bash
+        run: |
+          mkdir -p probe
+          "build/ci-windows/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3/Contents/Resources/engine/x86_64-win/sideman-engine.exe" --probe > probe/ci-windows-2025.json
+          python -m json.tool probe/ci-windows-2025.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: probe-windows-2025
+          path: probe/ci-windows-2025.json
+          retention-days: 30
       - name: pluginval, strictness 10 (T4)
         shell: pwsh
         run: |
@@ -357,6 +388,16 @@ jobs:
         run: auval -v aufx Sdmn B1st
       - name: Unit and host-load tests, VST3, AU and CLAP (T1, T5)
         run: ctest --preset ci-macos-universal -L "unit|hostload"
+      - name: Hardware probe snapshot (P2.2)
+        run: |
+          mkdir -p probe
+          "build/ci-macos-universal/plugins/sideman/Sideman_artefacts/Release/VST3/Sideman.vst3/Contents/Resources/engine/macos/sideman-engine" --probe > probe/ci-macos-26.json
+          python3 -m json.tool probe/ci-macos-26.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: probe-macos-26
+          path: probe/ci-macos-26.json
+          retention-days: 30
       - name: Engine crash reports
         if: failure()
         run: |
@@ -431,6 +472,16 @@ jobs:
           ditto -x -k sideman-macos-universal.zip .
           sudo cp -R artifact/Sideman.component "$COMPONENT"
           killall -9 AudioComponentRegistrar || true
+      - name: Hardware probe snapshot (P2.2)
+        run: |
+          mkdir -p probe
+          "artifact/Sideman.vst3/Contents/Resources/engine/macos/sideman-engine" --probe > probe/ci-macos-15-intel.json
+          python3 -m json.tool probe/ci-macos-15-intel.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: probe-macos-15-intel
+          path: probe/ci-macos-15-intel.json
+          retention-days: 30
       - name: auval on the x86_64 slice (T4)
         run: auval -v aufx Sdmn B1st
       - name: pluginval on the x86_64 slice, VST3 and AU (T4)

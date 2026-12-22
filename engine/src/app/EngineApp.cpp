@@ -9,7 +9,10 @@
 #include "common/StorageLocations.h"
 #include "common/Time.h"
 #include "http/HttpServer.h"
+#include "http/SystemRoutes.h"
 #include "jobs/Scheduler.h"
+#include "system/Hardware.h"
+#include "system/Settings.h"
 
 #include <sideman/Product.h>
 
@@ -18,6 +21,7 @@
 #include <atomic>
 #include <csignal>
 #include <iostream>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -155,8 +159,27 @@ int runEngine(const EngineOptions& options)
         return exitFailure;
     }
 
+    SettingsStore settings(locations.value().appData.getChildFile("settings.json"));
+    if (const auto loaded = settings.load(); !loaded.ok())
+        log.warning(loaded.error().message);
+
     // Job types register here as their tasks implement them (models.download in P2.3, audio jobs from P3.3).
     Scheduler scheduler;
+
+    // ggml's device queries are not documented as thread-safe; requests probe one at a time.
+    std::mutex probeMutex;
+    SystemServices system{.settings = &settings,
+                          .hardware = [&]() -> std::optional<HardwareSnapshot>
+                          {
+                              if (!backends.names().has_value())
+                                  return std::nullopt;
+                              const std::scoped_lock probing(probeMutex);
+                              return probeHardware();
+                          }};
+    const auto idleTimeout = [&]
+    {
+        return options.idleTimeout.value_or(std::chrono::seconds(settings.get().idleShutdownSeconds));
+    };
 
     std::atomic<bool> shutdownRequested{false};
     HttpServer server(
@@ -165,7 +188,8 @@ int runEngine(const EngineOptions& options)
             .health = [&]
             { return healthJson(pid, startedSteady, backends.names().value_or(std::vector<std::string>{})); },
             .shutdown = [&] { shutdownRequested = true; },
-            .jobs = &scheduler});
+            .jobs = &scheduler,
+            .system = &system});
 
     const auto port = server.bind();
     if (!port.ok())
@@ -186,7 +210,7 @@ int runEngine(const EngineOptions& options)
         return exitFailure;
     }
     log.info("Listening on 127.0.0.1:" + std::to_string(port.value()) + "; idle shutdown after "
-             + std::to_string(options.idleTimeout.count()) + " s");
+             + std::to_string(idleTimeout().count()) + " s");
 
     std::atomic<bool> serving{true};
     std::string stopReason = "the server stopped";
@@ -199,7 +223,7 @@ int runEngine(const EngineOptions& options)
                     stopReason = "shutdown requested";
                 else if (stopSignal != 0)
                     stopReason = "stop signal received";
-                else if (std::chrono::steady_clock::now() - server.lastActivity() >= options.idleTimeout
+                else if (std::chrono::steady_clock::now() - server.lastActivity() >= idleTimeout()
                          && !scheduler.hasActiveJobs())
                     stopReason = "idle"; // plan §8.3: idle means no requests and no jobs
                 else

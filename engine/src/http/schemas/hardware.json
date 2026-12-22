@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hardware.json",
+  "title": "What the engine knows about the computer (sideman-engine --probe; the hardware member of GET /v1/system)",
+  "type": "object",
+  "properties": {
+    "os": { "enum": ["Linux", "macOS", "Windows"] },
+    "architecture": { "enum": ["x86_64", "arm64"] },
+    "cpu": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "logical_cores": { "type": "integer", "minimum": 1 },
+        "physical_cores": { "type": "integer", "minimum": 1 },
+        "features": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      },
+      "required": ["name", "logical_cores", "physical_cores", "features"],
+      "additionalProperties": false
+    },
+    "memory_total_bytes": { "type": "integer", "minimum": 1 },
+    "gpus": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "backend": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["discrete", "integrated"] },
+          "unified_memory": { "type": "boolean" },
+          "memory_total_bytes": { "type": "integer", "minimum": 0 },
+          "memory_free_bytes": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["id", "name", "description", "backend", "kind", "unified_memory", "memory_total_bytes",
+          "memory_free_bytes"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["os", "architecture", "cpu", "memory_total_bytes", "gpus"],
+  "additionalProperties": false
+}

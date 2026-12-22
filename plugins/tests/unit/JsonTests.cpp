@@ -4,6 +4,8 @@
 
 #include <cmath>
 #include <limits>
+#include <utility>
+#include <vector>
 
 using sideman::json::Document;
 using sideman::json::Writer;
@@ -74,4 +76,63 @@ TEST_CASE("Non-finite numbers are written as null", "[json]")
         .set("nan", std::numeric_limits<double>::quiet_NaN())
         .set("infinity", std::numeric_limits<double>::infinity());
     CHECK(writer.toString() == R"({"nan":null,"infinity":null})");
+}
+
+namespace
+{
+// Both ways round, since equality must not depend on the order of its operands.
+bool sameContent(const char* left, const char* right)
+{
+    const auto a = Document::parse(left);
+    const auto b = Document::parse(right);
+    REQUIRE(a.ok());
+    REQUIRE(b.ok());
+    return a.value().root().equals(b.value().root()) && b.value().root().equals(a.value().root());
+}
+
+using Pairs = std::vector<std::pair<const char*, const char*>>;
+} // namespace
+
+TEST_CASE("Values are equal by content: members in any order, numbers by their value", "[json]")
+{
+    for (const auto& [left, right] : Pairs{{R"({"a":1,"b":[true,null,"x"]})", R"({"b":[true,null,"x"],"a":1})"},
+                                           {"4", "4.0"},
+                                           {"4", "4e0"},
+                                           {"-3", "-3.0"},
+                                           {"0", "-0.0"},
+                                           {"0.5", "5e-1"},
+                                           {"18446744073709551615", "18446744073709551615"},
+                                           {"9223372036854775807", "9223372036854775807"},
+                                           {R"({"budget":[4]})", R"({"budget":[4.0]})"}})
+    {
+        INFO(left << " and " << right);
+        CHECK(sameContent(left, right));
+    }
+
+    const auto parsed = Document::parse(R"({"a":1})");
+    REQUIRE(parsed.ok());
+    CHECK(parsed.value().root()["missing"].equals(parsed.value().root()["absent"]));
+    CHECK_FALSE(parsed.value().root()["missing"].equals(parsed.value().root()["a"]));
+}
+
+TEST_CASE("Values with different content are not equal", "[json]")
+{
+    for (const auto& [left, right] :
+         Pairs{{"4", "4.5"},
+               {"4", "\"4\""},
+               {"-1", "18446744073709551615"},
+               {"1e300", "1"},
+               {"18446744073709551615", "1.8446744073709552e19"}, // the real is 2^64, one above the integer
+               {"-9223372036854775808", "-9.3e18"},
+               {"[1,2]", "[2,1]"},
+               {"[1,2]", "[1,2,3]"},
+               {R"({"a":1})", R"({"a":1,"b":2})"},
+               {R"({"a":1})", R"({"b":1})"},
+               {"true", "false"},
+               {"null", "0"},
+               {"[]", "{}"}})
+    {
+        INFO(left << " and " << right);
+        CHECK_FALSE(sameContent(left, right));
+    }
 }

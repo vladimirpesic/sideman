@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "timings.json",
+  "title": "<app data>/timings.json: measured seconds per unit of work, per device and measure (plan §8.7)",
+  "type": "object",
+  "properties": {
+    "version": { "const": 1 },
+    "devices": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "seconds": { "type": "number", "minimum": 0 },
+            "samples": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["seconds", "samples"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "required": ["version", "devices"],
+  "additionalProperties": false
+}

@@ -3,6 +3,7 @@
 #include "common/Json.h"
 #include "http/Auth.h"
 #include "http/JobRoutes.h"
+#include "http/SystemRoutes.h"
 
 #include <httplib.h>
 
@@ -124,6 +125,8 @@ HttpServer::HttpServer(std::string sessionToken, Routes routes)
 
     if (handlers.jobs != nullptr)
         addJobRoutes(*server, *handlers.jobs);
+    if (handlers.system != nullptr)
+        addSystemRoutes(*server, *handlers.system);
 }
 
 HttpServer::~HttpServer()

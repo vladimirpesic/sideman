@@ -5,6 +5,7 @@
 # tests) that links the modules, so linking this library never duplicates JUCE symbols.
 
 add_library(sideman-common STATIC
+    AtomicFile.cpp
     DiscoveryFile.cpp
     EngineClient.cpp
     EngineLauncher.cpp
