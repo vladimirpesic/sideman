@@ -1,0 +1,24 @@
+{
+  "os": "Windows",
+  "architecture": "x86_64",
+  "cpu": {
+    "name": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "logical_cores": 4,
+    "physical_cores": 2,
+    "features": [
+      "SSE3",
+      "SSSE3",
+      "AVX",
+      "AVX2",
+      "F16C",
+      "FMA",
+      "BMI2",
+      "AVX512",
+      "AVX512_VNNI",
+      "OPENMP",
+      "REPACK"
+    ]
+  },
+  "memory_total_bytes": 17174626304,
+  "gpus": []
+}

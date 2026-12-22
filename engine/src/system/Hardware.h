@@ -21,7 +21,7 @@ struct GpuInfo
     std::string id;          // stable across runs: the PCI bus id when known, else the backend's device name
     std::string name;        // the backend's device name, e.g. "Vulkan0", "MTL0"
     std::string description; // the product name, e.g. "NVIDIA GeForce GTX 1050"
-    std::string backend;     // "Vulkan", "Metal", …
+    std::string backend;     // the backend's registry name: "Vulkan", "MTL" (Metal), …
     Kind kind = Kind::discrete;
     bool unifiedMemory = false; // Apple Silicon: its memory is the system's, counted as VRAM (plan §8.7)
     std::uint64_t memoryTotalBytes = 0;

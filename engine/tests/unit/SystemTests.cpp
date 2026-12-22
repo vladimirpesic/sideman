@@ -41,6 +41,11 @@ struct Expected
 // The choice each recorded machine must get with default settings.
 const std::map<std::string, Expected>& expectedChoices()
 {
+    static const Expected processorBetween12And24{.device = TierChoice::DeviceKind::cpu,
+                                                  .arranger = "ace-lm-0.6B",
+                                                  .performer = "ace-dit-base-Q4_K_M",
+                                                  .quality = "draft",
+                                                  .lowMemory = false};
     static const std::map<std::string, Expected> expected{
         // 31 GiB, a GTX 1050 with 2 GiB (too small) and an integrated UHD 630 (never chosen automatically).
         {"owner-ubuntu-26.04-i7-8700.json",
@@ -49,6 +54,11 @@ const std::map<std::string, Expected>& expectedChoices()
           .performer = "ace-dit-base-Q8_0",
           .quality = "good",
           .lowMemory = false}},
+        // CI runners: 14 to 16 GiB and no graphics card, so the processor row for 12 to 24 GB.
+        {"ci-macos-15-intel.json", processorBetween12And24},
+        {"ci-ubuntu-24.04.json", processorBetween12And24},
+        {"ci-ubuntu-26.04.json", processorBetween12And24},
+        {"ci-windows-2025.json", processorBetween12And24},
     };
     return expected;
 }
@@ -88,7 +98,7 @@ GpuInfo gpu(const std::string& id, GpuInfo::Kind kind, std::uint64_t total, std:
     return GpuInfo{.id = id,
                    .name = "Vulkan0",
                    .description = "Card " + id,
-                   .backend = unified ? "Metal" : "Vulkan",
+                   .backend = unified ? "MTL" : "Vulkan",
                    .kind = kind,
                    .unifiedMemory = unified,
                    .memoryTotalBytes = total,
@@ -120,6 +130,11 @@ HardwareSnapshot recordedSnapshot(const std::string& text)
     const auto snapshot = hardwareFromJson(text);
     REQUIRE(snapshot.ok());
     CHECK(parse(toJson(snapshot.value())).root().equals(parse(text).root()));
+    for (const auto& gpu : snapshot.value().gpus)
+    {
+        if (gpu.backend == "MTL") // Metal: unified memory exactly on Apple Silicon
+            CHECK(gpu.unifiedMemory == (snapshot.value().architecture == "arm64"));
+    }
     return snapshot.value();
 }
 

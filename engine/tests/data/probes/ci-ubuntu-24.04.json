@@ -1,0 +1,26 @@
+{
+  "os": "Linux",
+  "architecture": "x86_64",
+  "cpu": {
+    "name": "AMD EPYC 9V45 96-Core Processor",
+    "logical_cores": 4,
+    "physical_cores": 2,
+    "features": [
+      "SSE3",
+      "SSSE3",
+      "AVX",
+      "AVX2",
+      "F16C",
+      "FMA",
+      "BMI2",
+      "AVX512",
+      "AVX512_VBMI",
+      "AVX512_VNNI",
+      "AVX512_BF16",
+      "OPENMP",
+      "REPACK"
+    ]
+  },
+  "memory_total_bytes": 16759390208,
+  "gpus": []
+}

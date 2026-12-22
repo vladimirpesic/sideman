@@ -7,6 +7,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <string_view>
 #include <utility>
 
 namespace sideman::engine
@@ -34,6 +35,8 @@ constexpr const char* architecture()
 #error "Sideman builds for x86_64 and arm64 only"
 #endif
 }
+
+constexpr std::string_view metalBackend = "MTL"; // GGML_METAL_NAME in ggml-metal.cpp
 
 std::string text(const char* value)
 {
@@ -100,7 +103,9 @@ HardwareSnapshot probeHardware()
         gpu.description = text(props.description);
         gpu.backend = backend;
         gpu.kind = props.type == GGML_BACKEND_DEVICE_TYPE_IGPU ? GpuInfo::Kind::integrated : GpuInfo::Kind::discrete;
-        gpu.unifiedMemory = backend == "Metal" && snapshot.architecture == "arm64";
+        // ggml registers Metal as "MTL". Every Apple Silicon GPU shares the system's memory; ggml keeps its own
+        // has_unified_memory flag private, so the architecture decides.
+        gpu.unifiedMemory = backend == metalBackend && snapshot.architecture == "arm64";
         gpu.memoryTotalBytes = props.memory_total;
         gpu.memoryFreeBytes = props.memory_free;
         snapshot.gpus.push_back(std::move(gpu));

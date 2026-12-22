@@ -1,0 +1,17 @@
+{
+  "os": "macOS",
+  "architecture": "x86_64",
+  "cpu": {
+    "name": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
+    "logical_cores": 4,
+    "physical_cores": 4,
+    "features": [
+      "SSE3",
+      "SSSE3",
+      "ACCELERATE",
+      "REPACK"
+    ]
+  },
+  "memory_total_bytes": 15032385536,
+  "gpus": []
+}
