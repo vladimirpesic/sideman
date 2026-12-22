@@ -38,7 +38,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Licence notices: `docs/THIRD_PARTY_NOTICES.md`, generated from `tools/licenses/notices.yaml` and shipped in every
   plugin package.
 - UX specification (P1.1): `design/UX_SPEC.md` with every state, flow and message, the description guidance, the
-  tooltip catalogue, keyboard map, accessibility, motion and host variations, in final copy.
+  tooltip catalogue, keyboard map, accessibility, motion and host variations, in final copy, and the owner's
+  decisions on the choices the plan left open.
 
 ### Changed
 

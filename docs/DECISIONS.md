@@ -564,7 +564,8 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 
 ## ADR-034: UX specification
 
-- **Date:** 2026-12-22 · **Status:** proposed (owner approval in P1.4) · **Task:** P1.1
+- **Date:** 2026-12-22 · **Status:** accepted (decisions D1–D21 by the owner, 2026-12-22; the whole specification is
+  approved with the prototype in P1.4) · **Task:** P1.1
 - **Context:** Plan §5, §6.8–§6.9 and Appendix J describe the user experience and draft its copy; P1.1 asks for a
   complete specification with final copy, which the prototype (P1.3) and the UI tasks (P6.5, Phase 7, P8.7) follow.
 - **Decision:** `design/UX_SPEC.md` specifies the window and layout, components, every state with its copy, every
@@ -572,12 +573,18 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   accessibility, motion and the host-specific variations.
   - Copy carries string IDs: `ui.*` labels, `msg.*` messages, `err.*` errors, `phase.*` progress phases, `a11y.*`
     announcements, `tip.<area>.<control>` tooltips (Strings.h) and `hint.<rule>` check hints (`guidance.json`).
-  - Where the plan leaves a choice open, the specification proposes one (its §14, D1–D17). The main ones: takes are
-    auditioned only while the DAW plays (Sideman has no transport control); a *Takes* settings section holds the
-    auto-selection and embedding settings; Ctrl/Cmd+D offers three chip-level variations; *Compare* is an A/B toggle;
-    the existing *Song monitor*, *Take gain* and *Take playback* parameters appear in the tray header; generating
-    without a song has a *Length* control; the user guide opens from the installation, not a web address.
+  - The choices the plan left open were decided by the owner through a questionnaire with recommendations (all
+    recommendations taken); the specification's §14 records them as D1–D21. The main ones: takes play only while the
+    DAW plays, with a REAPER-only ▶ that moves REAPER's play cursor to a take and plays it (which adds `GetPlayStateEx`,
+    `SetEditCurPos2` and `OnPlayButtonEx` to plan Appendix B); the first new take is selected at once; 1 take by
+    default on the processor, 2 on a graphics card; an A/B *Compare* toggle; Ctrl/Cmd+D offers three chip-level
+    variations; an edited description survives an instrument change; a new Sideman picks its instrument from the
+    track name; a new song keeps the takes; generating without a song covers the loop or time selection, else a
+    *Length* choice; Esc cancels a generation only while the progress has focus; *Fit all* for tempo changes; the tray
+    shows *With song / Alone* and a level slider, with a "Takes muted" badge for automated playback; a *Takes*
+    settings section with per-project embedding; the welcome card with *Not now*; the user guide opens from the
+    installation; the engine chip says "CPU" or "GPU".
   - Copy corrections to the plan's drafts: the G1 hint and the guide footer say the key comes from the song, not the
     project; the *Embed takes* warning avoids a word the UI-terms gate forbids.
 - **Consequences:** The prototype (P1.3) is built from the specification; changes the owner asks for in P1.4 are made
-  in the specification first. Approval is recorded in P1.4.
+  in the specification first. Plan Appendix B lists the three REAPER transport functions for P6.2.

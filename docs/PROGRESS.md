@@ -11,7 +11,7 @@
 | P0.7 | Model manifest and fetch tool | done | ADR-031. Manifest pinned to `666ac70` (7 sets, 11.80 GB); `fetch_models.py --set ace-core` succeeded locally (interrupted and resumed); CI fetch of `ace-core` in P0.8 |
 | P0.8 | CI | done | 8269b7f, 26614ea, 93da4a8, 2b42276, 31df319, cc89c87, 99c42a5; ADR-032. First green run of all nine jobs: 50826983758 (Linux, newest Ubuntu, asan, tsan, coverage, Windows, macOS universal and x86_64: T1, T2 on Linux, T5 VST3 and AU, pluginval 10, auval). CI found and fixed: engine never launched on macOS (descriptor loop), engine ready only after Metal shader compilation, CRLF fixtures on Windows. Branch protection set by the owner (2026-12-21): linear history, no force pushes or deletions, no required pull requests or status checks, enforced for admins |
 | P0.9 | CLAP format | done | dc93d87, 44d2780; ADR-029 (amended: denormal warning accepted), ADR-033. CI run 50847361484 green on all nine jobs: clap-validator 0 problems on Linux, Windows, macOS arm64 and x86_64 (only warnings accepted by ADR-029); T5 CLAP on every OS and on the Linux artifact; licence notices generated and checked. Owner loaded the CLAP in REAPER on Ubuntu and saw "Engine ready" (2026-12-21) |
-| P1.1 | UX spec | review | ADR-034 (proposed). `design/UX_SPEC.md`: layout, components, all states and flows with final copy, description guidance, tooltip catalogue (§8), message and error catalogue (§9), keyboard, accessibility, motion, host variations; proposed decisions D1–D17 (§14) await the owner (P1.4) |
+| P1.1 | UX spec | done | 240a152; ADR-034. `design/UX_SPEC.md`: layout, components, all states and flows with final copy, description guidance, tooltip catalogue (§8), message and error catalogue (§9), keyboard, accessibility, motion, host variations. Open choices decided by the owner 2026-12-22 (§14, D1–D21); the specification as a whole is approved with the prototype in P1.4 |
 | P1.2 | Tokens and assets | todo | |
 | P1.3 | Clickable prototype | todo | |
 | P1.4 | Owner review | todo | |
@@ -76,5 +76,4 @@
 
 ## Pending owner checks
 
-- P1.1: read `design/UX_SPEC.md`, above all the proposed decisions D1–D17 in its §14; changes go into the
-  specification before the prototype (P1.3) uses them, and approval is recorded in P1.4.
+(none)

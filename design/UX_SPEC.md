@@ -1,11 +1,12 @@
 # Sideman UX specification
 
-Status: proposed for owner review (task P1.4). Task P1.1 of the development plan.
+Status: task P1.1 of the development plan. The open choices were decided by the owner on 2026-12-22 (§14); the
+specification as a whole is approved with the prototype in P1.4.
 
 This document turns plan §5 (user experience), §6.8–§6.9 (description guidance) and Appendix J (guidance content) into
 a complete specification of the plugin's screens, states, flows and copy. It also draws on plan §2 (product), §6.7
 (how a request is built), §8.5 (data flow), §8.9 (storage) and §8.10 (notes). Where the plan leaves a choice open,
-this specification makes it and lists it in §14 for the owner's decision. The clickable prototype (P1.3) is built from
+§14 records the owner's decision. The clickable prototype (P1.3) is built from
 this document, and the plugin's UI tasks (P6.5, Phase 7, P8.7) implement it.
 
 ## 1. How to read this specification
@@ -130,8 +131,8 @@ Some controls exist only if a later task confirms that they work. They are marke
 - **Generate:** Quality (Draft, Good, Best), Takes (1, 2, 3), the *More options* row toggle and the *Generate* button
   with its shortcut. While generating, the controls cross-fade into the progress ring, the phase list, the time
   estimate and *Cancel*.
-- **Takes:** the tray header ("Takes" with a count, *With song* / *Alone*, *Compare*, take level, take playback) and a
-  horizontally scrolling row of take cards. The tray footer holds *Place on track* (REAPER) or the drag hint (other
+- **Takes:** the tray header ("Takes" with a count, *With song* / *Alone*, the take level slider, *Compare*, and the
+  "Takes muted" badge when take playback is off) and a horizontally scrolling row of take cards. The tray footer holds *Place on track* (REAPER) or the drag hint (other
   hosts).
 
 ### 3.3 Overlays
@@ -185,7 +186,7 @@ tooltip that gives the reason).
 | Check line | Up to two hints; each: icon, text, fix button, × | warning (amber icon), tip (neutral icon), empty | Reserved height of one line; a second hint shares the line, truncated with its full text in the tooltip. |
 | Progress ring | Circular progress with a percentage or an indeterminate sweep | determinate, indeterminate, done (tick), cancelled | Replaces *Generate* while generating; small version on the ♪ chip and on take cards that are being fitted. |
 | Phase list | 3–5 lines; done (tick), current (bold, animated dots), upcoming (secondary text) | | Next to the ring. |
-| Take card | Number, instrument icon, quality label, mini waveform, length, ♪ chip, badges, ⋯ | default, hover, selected (accent outline), playing (moving playhead), lifted (dragging), new (dot), tempo changed (badge), fitting (ring), missing file (placeholder waveform) | §6.9. |
+| Take card | Number, instrument icon, quality label, mini waveform, length, ♪ chip, ▶ (REAPER), badges, ⋯ | default, hover, selected (accent outline), playing (moving playhead), lifted (dragging), new (dot), tempo changed (badge), fitting (ring), missing file (placeholder waveform) | §6.9. |
 | ♪ chip | Note icon on a small pill | writing (ring), ready, showing notes (inverted), failed (warning colour), off (hollow, when *Write out notes automatically* is off) | Click toggles the notes preview; drag starts a MIDI drag; absent for instruments without notes. |
 | Notes preview | Piano roll in place of the card's waveform | | Pitch lanes with the lowest and highest note named; the playhead runs through it as through the waveform. |
 | Waveform view | Peaks at the needed resolution | default, live (listening), skeleton | Song card, take cards. |
@@ -251,7 +252,7 @@ by the popover's status line.
 
 | State | What the user sees |
 | --- | --- |
-| No instrument chosen | Tiles unselected; carousel area: "Choose the instrument Sideman should play."; editor disabled with the ghost text "Choose an instrument first." Generate disabled with that reason. Only before the first choice in a project; afterwards the last instrument stays selected. |
+| No instrument chosen | Tiles unselected; carousel area: "Choose the instrument Sideman should play."; editor disabled with the ghost text "Choose an instrument first." Generate disabled with that reason. Only in a new Sideman whose track name names no instrument (§6.6); afterwards the last instrument stays selected. |
 | Instrument chosen, no song | General suggestions for the instrument; the top suggestion is in the editor; balance dots and check line active. |
 | Suggestions refreshing | After analysis or ↻: cards cross-fade in place; the focused card keeps its position. |
 | Editing | Check line recomputed 300 ms after typing stops; balance dots light as dimensions are covered; counter from 300 characters ("312 / 400"). |
@@ -268,7 +269,7 @@ by the popover's status line.
 | Cannot generate | *Generate* is disabled and a one-line reason replaces the time estimate (copy in §9.1): engine files missing, engine not ready, no instrument, empty description, song shorter than 10 seconds, song longer than 60 seconds on a computer with little memory. | the reason's action, if any |
 | Starting | The button morphs into the progress ring (200 ms); the phase list appears with its first line. | *Cancel* |
 | Waiting for another Sideman | First phase line: "Waiting for another Sideman to finish…" (another instance on this computer is generating; the engine works on one generation at a time). | *Cancel* |
-| Generating | Ring with percentage; phase list (§9.2); "Take {n} of {count}"; "{eta} left". | *Cancel* (Esc) |
+| Generating | Ring with percentage; phase list (§9.2); "Take {n} of {count}"; "{eta} left". | *Cancel* (Esc while the progress or *Cancel* has focus) |
 | Cancelling | "Stopping…"; within a second the controls return. Finished takes stay in the tray. | none |
 | Generation failed | Controls return; banner in the Generate region with the error (§9.4) and *Try again*. Finished takes stay. | *Try again* |
 
@@ -452,6 +453,27 @@ again; the chip shows "Restarting the sound engine…".
 
 ### 6.6 Describe: instrument and suggestions
 
+**Starting instrument:** a new Sideman reads its track's name from the host (VST3, AU and CLAP report it; in REAPER
+also through REAPER's functions). When the name contains exactly one instrument's keyword as a whole word, ignoring
+case, that instrument is selected and its top suggestion loaded. Keywords come from the content library
+(`vocabulary.json`, P5.1); the starting set:
+
+| Instrument | Track-name keywords |
+| --- | --- |
+| Drums | drum, drums, kit, dr |
+| Bass | bass, bs |
+| Guitar | guitar, guitars, gtr, gt |
+| Keys | keys, key, piano, pno, keyboard, organ, rhodes, ep, clav |
+| Strings | strings, string, str, violin, viola, cello, orchestra |
+| Synth | synth, synths, syn, pad, lead |
+| Brass | brass, horns, horn, trumpet, tpt, trombone, tbn |
+| Woodwinds | winds, woodwinds, sax, saxophone, flute, clarinet, ww |
+| Percussion | perc, percussion, conga, congas, shaker, bongos |
+| FX | fx, sfx, effects, risers |
+
+A name with no keyword, or with keywords of two instruments ("synth bass"), selects nothing. Renaming the track later
+changes nothing; the user's choice is stored with the project.
+
 - **Choosing an instrument:** the tile fills (120 ms). If the editor is empty, or still holds a suggestion the user has
   not changed, the instrument's top suggestion replaces it. If the user has written or changed the description, the
   text stays and the check line may suggest switching (rule G3). *Undo* (Ctrl/Cmd+Z) restores the previous
@@ -507,27 +529,38 @@ again; the chip shows "Restarting the sound engine…".
 - **Generate** (Ctrl/Cmd+Enter): checks the reasons of §5.5, then submits one generation with the chosen number of
   takes. The button morphs into the progress ring and the phase list (§9.2). Take cards appear in the tray as each take
   finishes.
-- **Cancel** (the button, or Esc when no menu, popover or panel is open) stops the generation; finished takes stay; toast
+- **Cancel** (the button, or Esc while the progress ring or *Cancel* has keyboard focus) stops the generation; Esc
+  elsewhere only closes tooltips, menus, popovers and panels. Finished takes stay; toast
   "Generation cancelled. Finished takes are kept." (`msg.generate.cancelled`).
 - **Closing the window** never stops a generation. Reopening shows the progress where it is, or the finished takes
   with their "new" dots.
 - **Without a song:** when no song is captured, *Generate* still works: Sideman plays the part on its own at the
-  project tempo. A *Length* control appears in the Generate row (15 s, 30 s, 1 min, 2 min; default 30 s;
-  `ui.generate.length`), and the line under Quality says "No song yet: Sideman plays the part on its own." The first
-  time, a popover asks for the extra component: "To play without a song, Sideman needs the Sketch performer: {size}."
-  [Download and generate] [Cancel] (`ui.generate.sketchNeeded`, `ui.generate.downloadAndGenerate`).
+  project tempo, and the line under Quality says "No song yet: Sideman plays the part on its own."
+  - When the DAW has a time selection (REAPER) or a loop between 10 seconds and 4 minutes long, the part covers it:
+    the Generate row shows "Length: time selection, {length} (bars {first}–{last})" or "Length: loop, {length} (bars
+    {first}–{last})" (`ui.generate.lengthFromSelection`, `ui.generate.lengthFromLoop`), and the take starts at its
+    start.
+  - Otherwise a *Length* control appears in the Generate row (15 s, 30 s, 1 min, 2 min; default 30 s;
+    `ui.generate.length`), and the take starts at the beginning of the bar where the playhead is.
+  - The first time, a popover asks for the extra component: "To play without a song, Sideman needs the Sketch
+    performer: {size}." [Download and generate] [Cancel] (`ui.generate.sketchNeeded`,
+    `ui.generate.downloadAndGenerate`).
 - **Low memory** (tier with less than 12 GB): songs longer than 60 seconds cannot be generated; the reason replaces the
   time estimate (`ui.generate.reasonLowMemory`).
 
 ### 6.9 Takes: audition, compare, organise
 
 - **Selecting** a card (click, or ←/→ in the tray) makes it the selected take: the one Sideman plays while the DAW
-  plays, starting at the take's position in the project (plan §8.5). Sideman never starts or stops the DAW.
+  plays, starting at the take's position in the project (plan §8.5).
+- **▶ Play from the take's start (REAPER):** each card has a ▶ button that selects the take, moves REAPER's play cursor
+  to the take's start and starts playback (or jumps there when REAPER is already playing). In other hosts there is no
+  ▶; Sideman never starts or stops their transport.
 - **With song / Alone** (tray header, the *Song monitor* parameter): with song, the DAW's audio on this track passes
   through with the take; alone, only the take is heard.
-- **Take level** (tray header slider, the *Take gain* parameter, −60 to +12 dB, default 0 dB) and **take playback**
-  (tray header toggle, the *Take playback* parameter): turning playback off silences takes without changing the
-  selection (useful for automation).
+- **Take level** (tray header slider, the *Take gain* parameter, −60 to +12 dB, default 0 dB).
+- **Take playback** (the *Take playback* parameter) has no control of its own: it is for host automation. While it is
+  off, the tray header shows a "Takes muted" badge (`ui.takes.mutedBadge`); clicking it turns take playback on
+  (automation in the DAW may turn it off again).
 - **Compare:** the *Compare* toggle marks the selected take as A; the next card clicked becomes B. ←/→ or clicking A
   or B switches between them at the same song position (5 ms crossfade). Turning *Compare* off keeps the take last
   heard selected.
@@ -606,7 +639,7 @@ A slide-over from the header's Settings button. Sections in this order; every co
 | Notes | MIDI timing | As played; Quantised | MIDI timing | `ui.settings.midiTiming` |
 | Notes | Include pitch bends | off; on | Include pitch bends (single-line instruments) | `ui.settings.pitchBends` |
 | Takes | Hear the first take automatically | on; off | Hear the first take automatically | `ui.settings.autoSelect` |
-| Takes | Embed takes in project | off; on | Embed takes in project | `ui.settings.embed` |
+| Takes | Embed takes in this project | off; on (this project only) | Embed takes in this project | `ui.settings.embed` |
 | Appearance | Theme | Dark; Light; Match system | Theme | `ui.settings.theme` |
 | Appearance | Reduce motion & effects | Match system; On; Off | Reduce motion & effects | `ui.settings.reduceMotion` |
 | Help | Show tips and hints | on; off | Show tips and hints | `ui.settings.tips` |
@@ -622,7 +655,8 @@ A slide-over from the header's Settings button. Sections in this order; every co
   them in the project makes the project file about this much larger." (`ui.settings.embedWarning`).
 - *Verbose logging* has the description "Writes more detail to Sideman's log, including your descriptions. Turn it on
   only when support asks." (`ui.settings.verboseNote`).
-- Settings marked per project (none above) are stored with the project; all others are stored for the user.
+- *Embed takes in this project* is stored with the project and carries a "This project" label
+  (`ui.settings.thisProject`); all other settings are stored for the user and apply to every project.
 
 ### 6.14 Reopening a project
 
@@ -971,7 +1005,8 @@ not cover the focused field. A disabled control's tooltip adds its reason (§9.1
 | `tip.takes.notesUnavailable` | Notes items, instruments without notes | Notes | Notes are written out for pitched instruments. | | |
 | `tip.takes.monitor` | With song / Alone | With song or alone | Hear the take with the rest of the song on this track, or on its own. | | |
 | `tip.takes.level` | Take level | Take level | How loud the takes play, from −60 to +12 dB. | | |
-| `tip.takes.playback` | Take playback | Take playback | Turn off to silence the takes without changing your choice. | | |
+| `tip.takes.muted` | Takes muted badge | Takes muted | Take playback is off, so the takes are silent. Click to turn it on; if your DAW automates it, the automation decides. | | |
+| `tip.takes.playFromStart` | ▶ on a take card (REAPER) | Play from the take's start | Moves REAPER's play cursor to where this take starts and plays it with your song. | | |
 | `tip.takes.compare` | Compare | Compare | Switch between two takes in time with the song. | | ←/→ |
 | `tip.takes.fitAll` | Fit all | Fit all to {bpm} BPM | Stretches every take marked *Tempo changed* to the project tempo. | | |
 | `tip.takes.tempoBadge` | Tempo changed badge | Fit to new tempo | Your project tempo changed since this take was made; Sideman stretches it to match. | | |
@@ -1007,7 +1042,7 @@ not cover the focused field. A disabled control's tooltip adds its reason (§9.1
 | `tip.settings.midiTiming` | MIDI timing | MIDI timing | As played keeps the feel; Quantised snaps notes to the grid. | | |
 | `tip.settings.pitchBends` | Include pitch bends | Include pitch bends | Adds bends and slides to single-line parts. | | |
 | `tip.settings.autoSelect` | Hear the first take automatically | Hear the first take automatically | When takes are ready, the first one becomes the take you hear while your DAW plays. | | |
-| `tip.settings.embed` | Embed takes in project | Embed takes in project | Stores the takes inside the project, so it opens complete on another computer. Makes the project larger. | | |
+| `tip.settings.embed` | Embed takes in this project | Embed takes in this project | Stores this project's takes inside the project, so it opens complete on another computer. Makes the project file larger. | | |
 | `tip.settings.theme` | Theme | Theme | Dark, light, or the same as your system. | | |
 | `tip.settings.reduceMotion` | Reduce motion & effects | Reduce motion & effects | Shortens or turns off animations and blur. | | |
 | `tip.settings.tips` | Show tips and hints | Show tips and hints | Tip lines, description tips and the tour. Warnings always show. | | |
@@ -1067,6 +1102,9 @@ Copy that §5–§7 did not already give, and a consolidated view of the rest. P
 | `msg.generate.etaPerTake` | {eta} per take |
 | `msg.generate.etaUnknown` | Timing appears after the first take |
 | `ui.generate.noSong` | No song yet: Sideman plays the part on its own. |
+| `ui.generate.length` | Length |
+| `ui.generate.lengthFromSelection` | Length: time selection, {length} (bars {first}–{last}) |
+| `ui.generate.lengthFromLoop` | Length: loop, {length} (bars {first}–{last}) |
 | `ui.generate.reasonNoEngineFiles` | Download the sound engine to start. |
 | `ui.generate.reasonEngineNotReady` | Waiting for the sound engine… |
 | `ui.generate.reasonNoInstrument` | Choose an instrument first. |
@@ -1082,7 +1120,8 @@ Copy that §5–§7 did not already give, and a consolidated view of the rest. P
 | `ui.takes.withSong`, `ui.takes.alone` | With song · Alone |
 | `ui.takes.compare` | Compare |
 | `ui.takes.level` | Take level |
-| `ui.takes.playback` | Take playback |
+| `ui.takes.mutedBadge` | Takes muted |
+| `ui.takes.playFromStart` | Play from the take's start |
 | `ui.takes.place` | Place on track |
 | `ui.takes.placedBadge` | Placed ✓ |
 | `ui.takes.badgeTempo` | Tempo changed |
@@ -1107,6 +1146,7 @@ Copy that §5–§7 did not already give, and a consolidated view of the rest. P
 | `ui.settings.memoryAuto` | Automatic |
 | `ui.settings.asPlayed`, `ui.settings.quantised` | As played · Quantised |
 | `ui.settings.dark`, `ui.settings.light`, `ui.settings.matchSystem`, `ui.settings.on`, `ui.settings.off` | Dark · Light · Match system · On · Off |
+| `ui.settings.thisProject` | This project |
 
 ### 9.2 Progress phases
 
@@ -1214,7 +1254,8 @@ keeps its transport key, except inside text fields, where it types a space.
 | Keys | Where | Action |
 | --- | --- | --- |
 | Ctrl/Cmd+Enter | anywhere in Sideman | Generate |
-| Esc | anywhere | Closes the topmost tooltip, menu, popover, slide-over or tour step; when none is open, cancels a running generation |
+| Esc | anywhere | Closes the topmost tooltip, menu, popover, slide-over or tour step |
+| Esc | progress ring or *Cancel* focused | Cancels the running generation |
 | ←/→ | takes tray, or any focus that does not use arrow keys | Selects the previous or next take; in *Compare*, switches between A and B |
 | Ctrl/Cmd+D | anywhere | Variations of the current description (§6.7) |
 | N | anywhere outside text fields | Shows or hides the selected take's notes |
@@ -1286,7 +1327,8 @@ except continuous indicators.
 With REAPER's functions available (VST3 now; CLAP after P6.2; AU after verification in P6.2):
 
 - *Grab from project* is the primary Listen action, with the track picker and the selection/loop/project caption.
-- *Place on track* in the tray footer; *Place notes on new track* in the card menu.
+- *Place on track* in the tray footer; *Place notes on new track* in the card menu; ▶ *Play from the take's start* on
+  every take card (§6.9).
 - Positions use REAPER's tempo map; take placement and notes placement are single undo steps.
 - The tour's first and last steps use the REAPER copy (§6.16).
 
@@ -1309,29 +1351,34 @@ With REAPER's functions available (VST3 now; CLAP after P6.2; AU after verificat
 - A changed sample rate resamples the takes in the background; playback continues once the resampled take is ready.
 - A changed project tempo marks affected takes with "Tempo changed" (§6.11).
 
-## 14. Decisions made in this specification
+## 14. Decisions
 
-Choices the plan leaves open, for the owner's approval in P1.4.
+Choices the plan left open, decided by the owner on 2026-12-22 (each the recommended option of the decision
+questionnaire). The sections named in the last column carry the details.
 
-| # | Topic | Decision | Plan reference |
-| --- | --- | --- | --- |
-| D1 | Auditioning a take | Takes play only while the DAW plays, from the take's project position; selecting a card chooses the take; Sideman never starts the DAW's transport (it has no transport functions) and has no separate preview playback. A once-per-session hint explains this. | §5.4 Takes ready, §8.5 step 5 |
-| D2 | "First take auto-auditions (setting)" | The setting *Hear the first take automatically* (default on) makes the first new take the selected take. | §5.4 |
-| D3 | Settings without a section | A *Takes* section holds *Hear the first take automatically* and *Embed takes in project*; *Verbose logging* sits in *About*. | §5.3, §8.8, §8.9 |
-| D4 | Duplicate as a variation | Ctrl/Cmd+D opens three variations of the description, each changing one or two chips; the user picks one (undoable). | §5.7, P7.4 |
-| D5 | Compare (A/B) | A *Compare* toggle: the selected take is A, the next clicked is B; ←/→ switches at the same song position. | Appendix J.1 |
-| D6 | Song monitor, take gain, take playback | Shown in the tray header as *With song / Alone*, a take level slider and a take playback toggle (the existing automatable parameters). | §8.2 (parameters) |
-| D7 | Generating without a song | Allowed; a *Length* control (15 s, 30 s, 1 min, 2 min; default 30 s) appears while there is no song; the first time asks to download the Sketch performer. | §2.3, §8.5 step 3, §8.7 |
-| D8 | Takes default | 1 take on the processor, 2 on a graphics card; stored with the project. | §5.3 |
-| D9 | Listening while the DAW already plays | Starts at once, or at the next loop start when a loop is active. | §8.5 step 1 |
-| D10 | Welcome card | Covers Listen and Describe until *Download* or *Not now*; *Not now* leaves a download strip and keeps the window usable. | §5.4 |
-| D11 | Choosing an instrument after editing | A description the user wrote or changed is kept when the instrument changes; an unchanged suggestion is replaced by the new instrument's top suggestion. | §5.1 principle 2, §6.5 |
-| D12 | Replacing the song | Keeps the existing takes, with a toast saying so. | §5.4 |
-| D13 | Instrument without notes after P8.8 | Behaves like drums (no ♪ chip, same copy). | §8.10.1, P8.8 |
-| D14 | User guide | Opens the guide installed with Sideman in the system viewer (no web address in the plugin). | §14 |
-| D15 | Fit all | With two or more takes marked *Tempo changed*, the tray header offers "Fit all to {bpm} BPM". | §5.4, §8.5 step 7 |
-| D16 | Copy corrections to the draft | The G1 hint and the guide footer say the key comes from the song (listening), not the project; tooltip wording adjusted to host-driven playback (D1). | §6.9, Appendix J |
-| D17 | Narrow windows | Below 900 px wide the carousel shows two cards and the tiles scroll; no region disappears. | §5.3 |
+| # | Topic | Decision | Plan reference | Details |
+| --- | --- | --- | --- | --- |
+| D1 | Auditioning a take | Takes play only while the DAW plays, from the take's project position. In REAPER each take card adds ▶ *Play from the take's start*, which moves REAPER's play cursor to the take and starts playback; this adds REAPER's cursor, play and play-state functions to plan Appendix B. No separate preview player. | §5.4, §8.5 step 5, Appendix B | §6.9, §13.1 |
+| D2 | First take auto-auditions | *Hear the first take automatically* (default on): the first new take becomes the selected take at once, also while the DAW plays (5 ms crossfade). | §5.4 | §5.6, §6.13 |
+| D3 | Settings without a section | A *Takes* section holds *Hear the first take automatically* (for the user) and *Embed takes in this project* (stored with the project); *Verbose logging* sits in *About*. | §5.3, §8.8, §8.9 | §6.13 |
+| D4 | Duplicate as a variation | Ctrl/Cmd+D opens three variations of the description, each changing one or two chips; the user picks one (undoable). | §5.7, P7.4 | §6.7 |
+| D5 | Compare (A/B) | A *Compare* toggle: the selected take is A, the next clicked is B; ←/→ switches between them at the same song position. | Appendix J.1 | §6.9 |
+| D6 | Song monitor, take gain, take playback | The tray header shows *With song / Alone* and a take level slider; take playback stays a host parameter, with a "Takes muted" badge while it is off. | §8.2 (parameters) | §6.9 |
+| D7 | Generating without a song | Allowed. The part covers the DAW's time selection or loop when one is set (10 s to 4 min); otherwise a *Length* control (15 s, 30 s, 1 min, 2 min; default 30 s) appears. The first time asks to download the Sketch performer. | §2.3, §8.5 step 3, §8.7 | §6.8 |
+| D8 | Takes default | 1 take on the processor, 2 on a graphics card; stored with the project. | §5.3 | §6.8 |
+| D9 | Listening while the DAW already plays | Starts at once, or at the next loop start when a loop is active. | §8.5 step 1 | §6.3 |
+| D10 | Welcome card | Covers Listen and Describe until *Download* or *Not now*; *Not now* leaves a download strip and keeps the window usable. | §5.4 | §6.1 |
+| D11 | Choosing an instrument after editing | A description the user wrote or changed is kept, and the check line offers fixes; an unchanged suggestion is replaced by the new instrument's top suggestion. | §5.1 principle 2, §6.5 | §6.6 |
+| D12 | Replacing the song | Keeps the existing takes, with a toast saying so. | §5.4 | §6.5 |
+| D13 | Instrument without notes after P8.8 | Behaves like drums (no ♪ chip, same copy). | §8.10.1, P8.8 | §1.1, §5.7 |
+| D14 | User guide | Opens the guide installed with Sideman (no web address in the plugin). | §14 | §6.13 |
+| D15 | Fitting to a new tempo | Per take from its badge, plus "Fit all to {bpm} BPM" in the tray header when two or more takes need it; never automatic. | §5.4, §8.5 step 7 | §6.11 |
+| D16 | Copy corrections to the draft | The G1 hint and the guide footer say the key comes from the song (listening), not the project; tooltips are worded for DAW-driven playback. | §6.9, Appendix J | §7.4, §7.5, §8 |
+| D17 | Narrow windows | Below 900 px wide the carousel shows two cards, the tiles scroll and Quality and Takes drop their labels; no region disappears. | §5.3 | §3.4 |
+| D18 | Starting instrument | A new Sideman selects the instrument its track name names (exactly one keyword match), else none. | §5.1 principle 2, §5.9 | §6.6 |
+| D19 | Esc while generating | Esc cancels a generation only while the progress ring or *Cancel* has keyboard focus; elsewhere it only closes tooltips, menus, popovers and panels. | §5.7 | §6.8, §10 |
+| D20 | Engine chip wording | "Engine ready · CPU" or "· GPU"; the tooltip and popover spell out the processor or graphics card. | §5.3 | §5.1 |
+| D21 | Smaller defaults | Newest takes enter at the left of the tray. Theme: Dark (default), Light, Match system. *Reduce motion & effects* follows the system by default. The empty Listen area's animated hints play at most three times per project; the tour runs once after the first download. Delete undo lasts 10 s, other toasts 6 s, paused while hovered. | §5.3, §5.5, §6.8 | §3.3, §5.6, §6.13, §6.16, §12 |
 
 ## 15. Traceability
 
