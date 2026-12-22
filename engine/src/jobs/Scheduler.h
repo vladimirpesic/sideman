@@ -80,6 +80,9 @@ struct JobType
     bool pausable = false;
     JsonSchema params;
     std::function<Result<std::string>(json::Value params, JobContext& context)> run;
+    // Checks beyond the schema made before the job is queued (paths in the allowed roots, plan §8.6), when set; its
+    // error is returned by submit() as it is.
+    std::function<Result<void>(const json::Value& params)> check;
 };
 
 // A consistent copy of a job's visible state (the body of GET /v1/jobs/{id}).
@@ -124,8 +127,8 @@ public:
     // Adds a job type; error "duplicate_job_type".
     Result<void> registerType(JobType type);
 
-    // Queues a job; errors "unknown_job_type", "invalid_params" (message names the place and the problem) and
-    // "stopping".
+    // Queues a job; errors "unknown_job_type", "invalid_params" (message names the place and the problem), those of
+    // the type's check, and "stopping".
     Result<std::string> submit(std::string_view type, json::Value params);
 
     // The job's state; error "job_not_found".

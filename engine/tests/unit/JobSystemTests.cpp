@@ -115,7 +115,8 @@ JobType typeNamed(std::string name, Worker worker, std::function<Result<std::str
                    .worker = worker,
                    .pausable = pausable,
                    .params = schemaOf(R"({"type":"object"})"),
-                   .run = std::move(run)};
+                   .run = std::move(run),
+                   .check = nullptr};
 }
 
 // Counts params.steps steps with progress and an ETA, publishes a partial result, returns {"counted":steps}.

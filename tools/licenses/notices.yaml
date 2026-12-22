@@ -19,6 +19,13 @@ components:
     website: https://github.com/steinbergmedia/vst3sdk
     used_in: plugin (VST3)
     licence_file: external/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt
+  - name: acestep.cpp
+    version: dea01b4
+    licence: MIT
+    copyright: Copyright (c) 2023-2026 The acestep.cpp authors
+    website: https://github.com/ServeurpersoCom/acestep.cpp
+    used_in: sound engine
+    licence_file: external/acestep.cpp/LICENSE
   - name: ggml
     version: 9b044a1
     licence: MIT
@@ -26,6 +33,13 @@ components:
     website: https://github.com/ServeurpersoCom/ggml (fork of ggml-org/ggml used by acestep.cpp)
     used_in: sound engine
     licence_file: external/acestep.cpp/ggml/LICENSE
+  - name: r8brain-free-src
+    version: version-6.5
+    licence: MIT
+    copyright: Copyright (c) 2013-2023 Aleksey Vaneev
+    website: https://github.com/avaneev/r8brain-free-src
+    used_in: sound engine
+    licence_file: external/r8brain-free-src/LICENSE
   - name: cpp-httplib
     version: as vendored in acestep.cpp dea01b4
     licence: MIT

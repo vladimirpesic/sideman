@@ -207,6 +207,11 @@ Result<std::string> Scheduler::submit(std::string_view typeName, json::Value par
     }
     if (const auto problem = type.params.validate(params))
         return makeError("invalid_params", "params" + problem->path + " " + problem->problem);
+    if (type.check)
+    {
+        if (const auto checked = type.check(params); !checked.ok())
+            return checked.error();
+    }
 
     auto job = std::make_shared<Job>();
     job->id = juce::Uuid().toDashedString().toLowerCase().toStdString();

@@ -275,9 +275,11 @@ TEST_CASE("The job routes validate requests and report unknown jobs", "[engine][
                    "invalid_request");
     expectJobError(jobRequest(port, token, "POST", "/v1/jobs", R"({"type":"audio.analyze","params":{},"extra":1})"),
                    400, "invalid_request");
-    // No job type is registered before its task implements it (the audio jobs arrive with P3.3).
-    expectJobError(jobRequest(port, token, "POST", "/v1/jobs", R"({"type":"audio.analyze","params":{}})"), 400,
+    expectJobError(jobRequest(port, token, "POST", "/v1/jobs", R"({"type":"audio.unknown","params":{}})"), 400,
                    "unknown_job_type");
+    // A known type checks its params against its schema.
+    expectJobError(jobRequest(port, token, "POST", "/v1/jobs", R"({"type":"audio.analyze","params":{}})"), 400,
+                   "invalid_params");
 
     const std::string unknown = "/v1/jobs/00000000-0000-4000-8000-000000000000";
     expectJobError(jobRequest(port, token, "GET", unknown), 404, "job_not_found");

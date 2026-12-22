@@ -914,3 +914,101 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences:** CPU timings for P10.1 start from these numbers (10 s of the base performer at 20 steps: about 49 s on
   the owner's processor). acestep.cpp's `backend_init` calls `exit(1)` when no backend can be created; the engine selects
   only devices it has found, so that path is not reached (P3.2).
+
+## ADR-044: The adapter runs acestep.cpp in the engine
+
+- **Date:** 2026-12-22 · **Status:** accepted · **Task:** P3.2
+- **Context:** P3.2 asks for an adapter that owns acestep.cpp's model store and mirrors `tools/ace-server.cpp` in the
+  engine's process for lego, text2music, extract, understand and the arranger's text modes, with cancellation, phase
+  progress (arranger tokens, performer steps, decoder tiles), measured timings, reuse of a song's encoding keyed by
+  `analysis_id`, and the memory policy of §8.4 (reference counts, unload over the budget, full unload after five idle
+  minutes). Reading acestep.cpp `dea01b4` established:
+  - its pipelines (`pipeline-understand.h`, `pipeline-lm.h`, `pipeline-synth.h`) take a cancel callback that they call
+    once before every arranger token, performer step and decoder tile;
+  - its store has two policies: at most one module on the device (`EVICT_STRICT`, which aborts if two pipelines hold
+    conflicting modules at once) or every module kept (`EVICT_NEVER`);
+  - it selects the device by ggml name through the global `g_backend_device`, read when the first model loads;
+  - `run_lego` conditions the performer on the song's latents only: audio codes from the arranger are not used for
+    lego (they are for text2music), so a part over a song needs no arranger pass;
+  - songs of up to 1024 latent frames (about 41 s) are decoded in one pass without per-tile cancel checks;
+  - it writes its diagnostics to standard error, and plugins start the engine with standard error discarded.
+- **Decision:**
+  - `engine/src/ace/AceAdapter` links `acestep-core` into the engine (its headers as system headers) and runs **one
+    model task at a time** (heavy and light workers queue behind each other for the models; the key phase of
+    `audio.analyze`, P4.6, needs no models and is not held up). The store keeps every model (`EVICT_NEVER`) when the
+    task's model files, plus 25 % for working buffers, fit the tier's memory budget (ADR-040), and otherwise holds one
+    module at a time; a new device, a new budget or (with every model kept) new model files recreate it. A thread frees
+    the store after five idle minutes; health reports the device while models are loaded.
+  - Tasks: `understand` (song → caption, the arranger's tempo, key and metre, which jobs only log, and the song's
+    latents), `polish` (format mode; P5.4 verifies it), `arrange` (audio codes per seed for no-song mode), `perform`
+    (lego, text2music or extract; one take per seed in one batch of at most three; the song as latents or audio).
+    Requests carry Sideman's fixed values (§6.7): `lyrics` "[Instrumental]", `vocal_language` "unknown",
+    `use_cot_caption` false. Lego runs **without the arranger**; the *Variation* control of §6.7, which maps to the
+    arranger's temperature, therefore has no effect on parts over a song, which the settings study (P5.6) takes into
+    account.
+  - Progress: the cancel callback counts steps and reports them with the phase names of UX_SPEC §9.2 (`preparing`
+    until the first step, `reading` while the song is encoded, `writing`, `rendering`, `listening`, `polishing`); the
+    adapter measures seconds per performer step and per decoder tile for the timings store.
+  - `StandardErrorCapture` sends standard error into the engine log ("compute: " lines) while the engine runs, with
+    the text after "caption:" replaced so that descriptions are never logged (§8.8).
+  - `engine/src/audio/WavFile` reads WAV files with bounds checks (PCM 16/24/32, float 32/64, extensible, 1–8
+    channels) and writes 32-bit float WAV atomically.
+- **Consequences:** T3 tests (`ctest -L realmodel`, new target) run the adapter on the fixture songs on the processor:
+  listening, a part over a song that is bit-identical whether the song comes as audio or as its analysis' encoding,
+  two takes in one batch, cancellation between steps, no-song mode (arrange, sketch, pick out) and polish with idle
+  unload. Plan Appendix A's arranger fields for lego are not sent.
+
+## ADR-045: Analyze and generate jobs
+
+- **Date:** 2026-12-22 · **Status:** accepted · **Task:** P3.3
+- **Context:** P3.3 asks for `audio.analyze` (its listen phase) and `audio.generate` with request assembly exactly as
+  §6.7, modes `lego` and `text_then_extract`, takes 1–3 with seeds `seed, seed+1, …`, and reuse of the analysis'
+  encoding.
+- **Decision:**
+  - **Request assembly** (`engine/src/jobs/GenerationRequest`, `audio-generate.json`): the part is one of the ten
+    tracks Sideman plays; the description is trimmed, white space collapsed, repeated phrases (ignoring case) removed,
+    ", instrumental" appended when absent, and sent verbatim (at most 400 characters as written); the host tempo is
+    rounded and doubled below 30 or halved above 300; metres map to the numerators of §6.7 ("4" with
+    `metre_approximated` for any other); keys must read like "F# minor"; songs are 10–240 s and within the tier's
+    limit (`song_too_long`); quality gives 20, 32 or 50 steps unless `steps` (8–64) is given; shift 1.0; guidance and
+    the arranger's sampling keep acestep.cpp's defaults until P5.6. Without a seed the engine picks one and reports it.
+    `target_lufs` of Appendix D joins the schema with the loudness step (P4.4–P4.5).
+  - **Paths** are checked when the job is submitted (a new `JobType::check` hook): 400 `path_outside_allowed` or
+    `file_not_found` (ADR-042). Songs at other rates are converted to 48 kHz (P4.1).
+  - **`audio.analyze`** (light worker): reads the song, waits for the compute backends, and with the tier's files
+    present listens (`listening`), logs what the arranger heard of tempo, key and metre, keeps the song's latents in
+    `<cache>/analysis/<analysis_id>/` and returns `{analysis_id, duration_s, caption}`. Without the files it returns
+    `caption: null` (§6.4). Listening uses a fixed seed, so a song always gets the same caption.
+  - **`audio.generate`** (heavy worker): `lego` plays the part over the song with the tier's performer, from the
+    analysis' latents when `analysis_id` names one in the cache (else from `song_path`); `text_then_extract` lets the
+    arranger write the music, the sketch performer (turbo, 8 steps, shift 3) play it, and the base performer pick out
+    the part (`pickingOut`) from each take. Takes are written to `<cache>/results/<job id>/take<n>.wav`; the result
+    lists them with their seeds and the values sent (`caption_used`, `bpm`, numerator, key) and the seconds per phase.
+    Missing model files fail the job with `model_missing` (the plugin offers the download). The ETA comes from the
+    timings store (seconds per performer step per take-second, per decoder tile); each run updates it. The cache is
+    cleaned up after each generation.
+- **Consequences:** P4.5 adds alignment, tempo fit and loudness (`locking`) to `audio.generate`; P4.6 adds the key phase
+  to `audio.analyze`; P5.3 adds tags. T2 checks validation and the behaviour without model files; T3 analyses a fixture
+  song and plays a part over it through the real engine.
+
+## ADR-046: Resampler
+
+- **Date:** 2026-12-22 · **Status:** accepted · **Task:** P4.1
+- **Context:** P4.1 asks for r8brain conversion between 44.1, 48, 88.2, 96 and 192 kHz with sine-sweep ripple and
+  aliasing thresholds. Using r8brain's C++ classes directly compiles its templates into Sideman's translation units,
+  where clang-tidy's path-sensitive analyzer reports two findings inside r8brain's own headers (a virtual call during
+  construction in `CDSPBlockConvolver`, and a null dereference in the filter cache of `CDSPFIRFilter` that needs a cache
+  of one entry at its 96-entry limit); clang-tidy keeps such findings because their paths start in Sideman's code.
+- **Decision:**
+  - `sideman-r8brain` compiles `r8bbase.cpp` and r8brain's own C interface, `DLL/r8bsrc.cpp`, as plain object files
+    (`R8BSRC_DECL` empty, as the file documents). Sideman calls only that interface (`r8b_create`, `r8b_process`,
+    `r8b_delete`), so r8brain's code is compiled and checked only in its own target, with no check turned off.
+  - `engine/src/audio/Resampler` converts each channel with a 24-bit-quality resampler (`r8brr24`, 2 % transition band),
+    which consumes its latency itself; silence after the input lets the filter finish, and the output has exactly
+    round(frames × target ÷ source) frames, so a sound keeps its place in time. Rates from 8 to 384 kHz are accepted.
+  - Songs at another rate are converted to 48 kHz when a job reads them.
+  - Thresholds (T1): sines from 0.5 % to 90 % of the lower Nyquist frequency keep their level within ±0.05 dB for every
+    conversion between 48 kHz and 44.1, 88.2, 96 and 192 kHz; a sweep entirely above the new Nyquist frequency comes
+    out at least 110 dB lower (no aliases); a click keeps its time within one sample, and channels stay apart.
+  - acestep.cpp, now linked into the engine, and r8brain join `THIRD_PARTY_NOTICES.md`.
+- **Consequences:** the plugin's audition at the host rate (§8.5 step 5, Phase 7) uses the same library and interface.

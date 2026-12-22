@@ -2,6 +2,7 @@
 #include "app/InstanceLock.h"
 #include "app/Log.h"
 #include "app/SessionToken.h"
+#include "app/StandardErrorCapture.h"
 #include "common/DiscoveryFile.h"
 #include "http/Auth.h"
 #include "system/Hardware.h"
@@ -9,6 +10,8 @@
 #include "TestStorage.h"
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <cstdio>
 #include <ggml-backend.h>
 
 #include <algorithm>
@@ -191,6 +194,27 @@ TEST_CASE("A choice's compute device is found by the name models are loaded onto
         CHECK(name.value() == gpu.name);
     }
     CHECK(computeDeviceName("no-such-graphics-device").error().code == "device_missing");
+}
+
+TEST_CASE("Standard error goes to the log while it is captured, without descriptions", "[backends]")
+{
+    const sideman::test::TemporaryFolder folder;
+    const auto logs = folder.path().getChildFile("logs");
+    Log log(logs);
+    REQUIRE(log.open().ok());
+    {
+        const StandardErrorCapture capture(log);
+        REQUIRE(capture.active());
+        std::fputs("[DiT] Step 1/8 t=1.000\r\n", stderr);
+        std::fputs("[Understand-Result] caption: a secret description\n", stderr);
+        std::fputs("partial line without an end", stderr);
+    }
+    const auto written = logs.getChildFile("engine.log").loadFileAsString();
+    CHECK(written.contains("compute: [DiT] Step 1/8 t=1.000\n"));
+    CHECK(written.contains("compute: [Understand-Result] caption: (not logged)"));
+    CHECK_FALSE(written.contains("secret"));
+    CHECK(written.contains("compute: partial line without an end"));
+    CHECK(StandardErrorCapture::redacted("no description here") == "no description here");
 }
 
 TEST_CASE("The compute backend loader finishes loading before it is destroyed", "[backends]")

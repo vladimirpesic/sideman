@@ -5,7 +5,9 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
     LABEL unit
     PREFIX engine
     SOURCES
+        unit/AudioTests.cpp
         unit/EngineUnitTests.cpp
+        unit/GenerationRequestTests.cpp
         unit/JobSystemTests.cpp
         unit/ModelTests.cpp
         unit/StorageTests.cpp
@@ -39,10 +41,41 @@ if(WIN32 AND GGML_BACKEND_DL)
         VERBATIM)
 endif()
 
+# T3 real-model tests (plan §10.2): the real model files, on the processor; Linux nightly and on demand
+# (ctest -L realmodel). The models come from SIDEMAN_TEST_MODELS_DIR or Sideman's models folder.
+sideman_add_catch2_tests(sideman-engine-realmodel-tests
+    LABEL realmodel
+    PREFIX engine
+    SOURCES
+        realmodel/AceAdapterTests.cpp
+        realmodel/AudioJobRealModelTests.cpp
+    LIBRARIES
+        sideman-engine-core
+        sideman-common
+        httplib
+        ggml
+        ggml-base)
+target_include_directories(sideman-engine-realmodel-tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/integration")
+target_include_directories(sideman-engine-realmodel-tests SYSTEM PRIVATE "${SIDEMAN_ACESTEP_DIR}/vendor/cpp-httplib")
+target_compile_definitions(sideman-engine-realmodel-tests PRIVATE
+    GGML_MAX_NAME=128
+    SIDEMAN_TEST_ENGINE_DIRECTORY="$<TARGET_FILE_DIR:sideman-engine>"
+    SIDEMAN_TEST_ENGINE_PATH="$<TARGET_FILE:sideman-engine>"
+    SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures")
+add_dependencies(sideman-engine-realmodel-tests sideman-engine)
+if(WIN32 AND GGML_BACKEND_DL)
+    add_custom_command(TARGET sideman-engine-realmodel-tests POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_RUNTIME_DLLS:sideman-engine-realmodel-tests>" "$<TARGET_FILE_DIR:sideman-engine-realmodel-tests>"
+        COMMAND_EXPAND_LISTS
+        VERBATIM)
+endif()
+
 sideman_add_catch2_tests(sideman-engine-integration-tests
     LABEL integration
     PREFIX engine
     SOURCES
+        integration/AudioJobTests.cpp
         integration/CacheCleanupTests.cpp
         integration/EngineProcessTests.cpp
         integration/ModelDownloadTests.cpp
@@ -52,7 +85,8 @@ sideman_add_catch2_tests(sideman-engine-integration-tests
         httplib)
 target_include_directories(sideman-engine-integration-tests SYSTEM PRIVATE "${SIDEMAN_ACESTEP_DIR}/vendor/cpp-httplib")
 target_compile_definitions(sideman-engine-integration-tests PRIVATE
-    SIDEMAN_TEST_ENGINE_PATH="$<TARGET_FILE:sideman-engine>")
+    SIDEMAN_TEST_ENGINE_PATH="$<TARGET_FILE:sideman-engine>"
+    SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures")
 add_dependencies(sideman-engine-integration-tests sideman-engine)
 
 # The free-space check of the model downloader against a real RAM disk of 16 MiB (Linux; plan §10.1). The test case

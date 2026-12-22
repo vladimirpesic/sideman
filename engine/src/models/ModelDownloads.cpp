@@ -285,6 +285,7 @@ Result<JobType> modelDownloadJobType(ModelManager& models)
                    .pausable = true,
                    .params = *schema.value(),
                    .run = [&models](json::Value params, JobContext& context)
-                   { return runDownload(models, params, context); }};
+                   { return runDownload(models, params, context); },
+                   .check = nullptr};
 }
 } // namespace sideman::engine

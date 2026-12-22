@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "audio-generate-result.json",
+  "title": "Result of an audio.generate job (plan §8.5, Appendix D)",
+  "description": "Each take is a 48 kHz 32-bit float stereo WAV file in the cache. caption_used is the description exactly as it was sent; bpm, time_signature (numerator) and keyscale are the values sent with it. metre_approximated is true when the song's metre was sent as 4 (the metre-chip warning). timings are seconds spent in each phase.",
+  "type": "object",
+  "properties": {
+    "mode": { "enum": ["lego", "text_then_extract"] },
+    "track": { "type": "string" },
+    "caption_used": { "type": "string", "minLength": 1 },
+    "bpm": { "type": "integer", "minimum": 30, "maximum": 300 },
+    "time_signature": { "enum": ["2", "3", "4", "6"] },
+    "metre_approximated": { "type": "boolean" },
+    "keyscale": { "type": ["string", "null"] },
+    "steps": { "type": "integer", "minimum": 8, "maximum": 64 },
+    "takes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "seed": { "type": "integer", "minimum": 0 },
+          "duration_s": { "type": "number", "minimum": 0 }
+        },
+        "required": ["path", "seed", "duration_s"],
+        "additionalProperties": false
+      }
+    },
+    "timings": {
+      "type": "object",
+      "additionalProperties": { "type": "number", "minimum": 0 }
+    }
+  },
+  "required": ["mode", "track", "caption_used", "bpm", "time_signature", "metre_approximated", "keyscale", "steps", "takes", "timings"],
+  "additionalProperties": false
+}

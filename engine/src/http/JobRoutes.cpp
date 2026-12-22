@@ -31,7 +31,8 @@ int statusFor(const Error& error)
     if (error.code == "stopping")
         return 503;
     if (error.code == "unknown_job_type" || error.code == "invalid_params" || error.code == "invalid_request"
-        || error.code == "invalid_query")
+        || error.code == "invalid_query" || error.code == "path_outside_allowed" || error.code == "file_not_found"
+        || error.code == "analysis_not_found" || error.code == "song_too_long")
         return 400;
     return 500;
 }

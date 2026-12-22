@@ -1,0 +1,58 @@
+#pragma once
+
+#include "common/Json.h"
+#include "common/Result.h"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace sideman::engine
+{
+// The parts Sideman plays (plan §2.3, UX instrument tiles), as the generator's track names.
+inline constexpr std::array<std::string_view, 10> allowedTracks{"drums", "bass",  "guitar",    "keyboard",   "strings",
+                                                                "synth", "brass", "woodwinds", "percussion", "fx"};
+
+// An audio.generate request assembled exactly as plan §6.7 prescribes, from params valid against
+// engine/src/http/schemas/audio-generate.json.
+struct GenerationRequest
+{
+    enum class Mode
+    {
+        lego,            // a part over the song
+        textThenExtract, // no song: write the part, then pick the instrument out of it
+    };
+
+    Mode mode = Mode::lego;
+    std::string track;
+    std::string caption; // normalised, sent verbatim
+    int bpm = 0;         // host tempo mapped into 30–300
+    std::optional<std::string> keyscale;
+    std::string timeSignature;      // the numerator string
+    bool metreApproximated = false; // the metre had no direct equivalent and is sent as "4" (metre-chip warning)
+    double durationSeconds = 0.0;
+    int steps = 0;
+    double shift = 1.0;
+    std::vector<std::int64_t> seeds; // seed, seed+1, … one per take
+    std::optional<std::string> songPath;
+    std::optional<std::string> analysisId;
+
+    // From validated params; `randomSeed` is used when the params name no seed. `maxSongSeconds` is the tier's limit
+    // (60 s on computers with little memory, plan §8.7). Errors "invalid_params" (with the reason) and
+    // "song_too_long".
+    static Result<GenerationRequest> fromParams(const json::Value& params, std::uint32_t randomSeed,
+                                                int maxSongSeconds);
+};
+
+// §6.7 rules, exposed for their tests.
+std::string normaliseCaption(std::string_view caption); // trimmed, spaces collapsed, repeated phrases removed,
+                                                        // ", instrumental" appended when absent
+int mapBpm(double hostBpm);                             // rounded, doubled below 30, halved above 300
+// "2/4" → "2" … ; nothing for a metre that is not N/D with positive numbers.
+std::optional<std::pair<std::string, bool>> mapTimeSignature(std::string_view metre);
+bool isKeyscale(std::string_view keyscale);    // "F# minor", "Bb major"
+int stepsForQuality(std::string_view quality); // Draft 20, Good 32, Best 50
+} // namespace sideman::engine

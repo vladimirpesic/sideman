@@ -91,6 +91,22 @@ else()
     endif()
 endif()
 
+# --- r8brain-free-src (sample-rate conversion, MIT; plan §7, task P4.1) ------------------------------------------------
+# Built with its own C interface (DLL/r8bsrc.cpp as a plain object file: R8BSRC_DECL empty), which is all Sideman calls,
+# so r8brain's templates are compiled only here (ADR-046).
+add_library(sideman-r8brain STATIC
+    "${SIDEMAN_EXTERNAL_DIR}/r8brain-free-src/r8bbase.cpp"
+    "${SIDEMAN_EXTERNAL_DIR}/r8brain-free-src/DLL/r8bsrc.cpp")
+target_include_directories(sideman-r8brain SYSTEM PUBLIC "${SIDEMAN_EXTERNAL_DIR}/r8brain-free-src/DLL")
+target_include_directories(sideman-r8brain PRIVATE "${SIDEMAN_EXTERNAL_DIR}/r8brain-free-src")
+target_compile_definitions(sideman-r8brain PUBLIC "R8BSRC_DECL=")
+set_target_properties(sideman-r8brain PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(sideman-r8brain PRIVATE /w)
+else()
+    target_compile_options(sideman-r8brain PRIVATE -w)
+endif()
+
 # --- Catch2 (F-10) ------------------------------------------------------------------------------------------------------
 if(SIDEMAN_BUILD_TESTS)
     add_subdirectory("${SIDEMAN_EXTERNAL_DIR}/Catch2" "${PROJECT_BINARY_DIR}/external/Catch2" EXCLUDE_FROM_ALL)

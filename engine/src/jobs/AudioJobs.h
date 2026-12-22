@@ -1,0 +1,39 @@
+#pragma once
+
+#include "common/Result.h"
+#include "system/Hardware.h"
+
+#include <functional>
+#include <optional>
+
+namespace sideman::engine
+{
+class AceAdapter;
+class CacheStore;
+class Log;
+class ModelManager;
+class PathGuard;
+class Scheduler;
+class SettingsStore;
+class TimingsStore;
+
+// What the audio jobs use from the engine.
+struct AudioServices
+{
+    PathGuard* paths = nullptr;
+    CacheStore* cache = nullptr;
+    ModelManager* models = nullptr;
+    AceAdapter* ace = nullptr;
+    TimingsStore* timings = nullptr;
+    SettingsStore* settings = nullptr;
+    Log* log = nullptr;
+    // The computer as probed now, or nothing while the compute backends are still loading.
+    std::function<std::optional<HardwareSnapshot>()> hardware;
+};
+
+// Registers audio.analyze (light worker; the listen phase of plan §6.4) and audio.generate (heavy worker; plan §6.7,
+// §8.5) with their schemas (engine/src/http/schemas/audio-*.json). Paths are checked when a job is submitted
+// (400 path_outside_allowed, file_not_found). Takes go to <cache>/results/<job id>/take<n>.wav; a song's encoding is
+// kept in <cache>/analysis/<analysis id>/ and reused by generations that name it.
+Result<void> registerAudioJobs(Scheduler& scheduler, AudioServices& services);
+} // namespace sideman::engine

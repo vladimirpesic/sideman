@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "audio-analyze-result.json",
+  "title": "Result of an audio.analyze job (plan §6.4, Appendix D)",
+  "description": "analysis_id names the song's encoding kept in the cache for later generations (audio.generate analysis_id). caption is what the arranger heard, or null when the model sets are not downloaded (the job then ends without listening).",
+  "type": "object",
+  "properties": {
+    "analysis_id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "duration_s": { "type": "number", "minimum": 0 },
+    "caption": { "type": ["string", "null"] }
+  },
+  "required": ["analysis_id", "duration_s", "caption"],
+  "additionalProperties": false
+}

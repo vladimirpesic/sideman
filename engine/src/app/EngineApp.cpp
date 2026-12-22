@@ -1,22 +1,27 @@
 #include "app/EngineApp.h"
 
+#include "ace/AceAdapter.h"
 #include "app/Backends.h"
 #include "app/InstanceLock.h"
 #include "app/Log.h"
 #include "app/SessionToken.h"
+#include "app/StandardErrorCapture.h"
 #include "common/DiscoveryFile.h"
 #include "common/Json.h"
 #include "common/StorageLocations.h"
 #include "common/Time.h"
 #include "http/HttpServer.h"
 #include "http/SystemRoutes.h"
+#include "jobs/AudioJobs.h"
 #include "jobs/Scheduler.h"
 #include "models/Manifest.h"
 #include "models/ModelDownloads.h"
 #include "models/ModelManager.h"
 #include "storage/CacheStore.h"
+#include "storage/PathGuard.h"
 #include "system/Hardware.h"
 #include "system/Settings.h"
+#include "system/Timings.h"
 
 #include <sideman/Product.h>
 
@@ -26,6 +31,7 @@
 #include <csignal>
 #include <iostream>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -82,7 +88,7 @@ std::int64_t currentProcessId()
 
 // `backends` lists the compute backends loaded so far: none while they are still loading.
 std::string healthJson(std::int64_t pid, std::chrono::steady_clock::time_point started,
-                       const std::vector<std::string>& backends)
+                       const std::vector<std::string>& backends, const std::optional<std::string>& activeDevice)
 {
     const std::chrono::duration<double> uptime = std::chrono::steady_clock::now() - started;
     const json::Writer writer;
@@ -94,23 +100,27 @@ std::string healthJson(std::int64_t pid, std::chrono::steady_clock::time_point s
     auto names = root.setArray("backends");
     for (const auto& name : backends)
         names.append(name);
-    root.setNull("active_device");
+    if (activeDevice)
+        root.set("active_device", *activeDevice);
+    else
+        root.setNull("active_device"); // no models loaded
     return writer.toString();
 }
 
 // Job types register here as their tasks implement them (the audio jobs arrive with P3.3).
-Result<void> registerJobTypes(Scheduler& scheduler, ModelManager& models)
+Result<void> registerJobTypes(Scheduler& scheduler, ModelManager& models, AudioServices& audio)
 {
     const auto download = modelDownloadJobType(models);
     if (!download.ok())
         return download.error();
-    return scheduler.registerType(download.value());
+    if (const auto added = scheduler.registerType(download.value()); !added.ok())
+        return added;
+    return registerAudioJobs(scheduler, audio);
 }
 
 // Keeps the cache within its size limit (ADR-042); kept takes and exports are never touched.
-void cleanUpCache(const StorageLocations& locations, const EngineSettings& settings, Log& log)
+void cleanUpCache(const CacheStore& cache, const EngineSettings& settings, Log& log)
 {
-    const CacheStore cache(locations.cache, {locations.keptTakesDirectory(), locations.exportsDirectory()});
     const auto cleanup = cache.cleanUp(settings.cacheLimitBytes());
     if (cleanup.removedEntries > 0)
     {
@@ -118,6 +128,19 @@ void cleanUpCache(const StorageLocations& locations, const EngineSettings& setti
                  + (cleanup.removedEntries == 1 ? " entry (" : " entries (") + std::to_string(cleanup.removedBytes)
                  + " bytes); " + std::to_string(cleanup.remainingBytes) + " bytes remain");
     }
+}
+
+// A discovery file left behind means the engine that wrote it stopped without shutting down (plan §8.3 crash recovery):
+// logged as a crash marker, and the file is removed. The caller holds the instance lock.
+void reportCrashMarker(const juce::File& discoveryFile, Log& log)
+{
+    if (!discoveryFile.existsAsFile())
+        return;
+    const auto previous = readDiscoveryFile(discoveryFile);
+    log.warning(previous.ok() ? "Crash marker: the previous engine (pid " + std::to_string(previous.value().pid)
+                                    + ", started " + previous.value().startedAt + ") stopped without shutting down"
+                              : "Crash marker: a previous engine stopped without shutting down");
+    discoveryFile.deleteFile();
 }
 
 // Removes the discovery file if it still describes this engine.
@@ -160,6 +183,9 @@ int runEngine(const EngineOptions& options)
     }
     log.info(std::string("Engine ") + product::version + " starting (protocol "
              + std::to_string(product::engineProtocol) + ", pid " + std::to_string(pid) + ")");
+    const StandardErrorCapture errorCapture(log); // ends before `log`; acestep.cpp's diagnostics go to the log
+    if (!errorCapture.active())
+        log.warning("Standard error could not be captured; compute diagnostics are not logged");
     const ComputeLibraryLogRoute computeLibraryLog(log); // ends before `log`, also for messages logged at exit
     // Ends before the route: the backends load while the engine starts up and serves (plan §8.3).
     const ComputeBackendLoader backends(
@@ -168,15 +194,7 @@ int runEngine(const EngineOptions& options)
         log.warning("Stop signals could not be handled; the engine stops on request or when idle");
 
     const auto discoveryFile = locations.value().discoveryFile(product::engineProtocol);
-    if (discoveryFile.existsAsFile())
-    {
-        // This engine holds the lock, so the engine that wrote the file is gone without having shut down.
-        const auto previous = readDiscoveryFile(discoveryFile);
-        log.warning(previous.ok() ? "Crash marker: the previous engine (pid " + std::to_string(previous.value().pid)
-                                        + ", started " + previous.value().startedAt + ") stopped without shutting down"
-                                  : "Crash marker: a previous engine stopped without shutting down");
-        discoveryFile.deleteFile();
-    }
+    reportCrashMarker(discoveryFile, log);
 
     const auto token = generateSessionToken();
     if (!token.ok())
@@ -188,7 +206,19 @@ int runEngine(const EngineOptions& options)
     SettingsStore settings(locations.value().appData.getChildFile("settings.json"));
     if (const auto loaded = settings.load(); !loaded.ok())
         log.warning(loaded.error().message);
-    cleanUpCache(locations.value(), settings.get(), log);
+    CacheStore cache(locations.value().cache,
+                     {locations.value().keptTakesDirectory(), locations.value().exportsDirectory()});
+    cleanUpCache(cache, settings.get(), log);
+    auto paths = PathGuard::create(locations.value().cache, locations.value().keptTakesDirectory(),
+                                   locations.value().exportsDirectory());
+    if (!paths.ok())
+    {
+        log.error(paths.error().message);
+        return exitFailure;
+    }
+    TimingsStore timings(locations.value().appData.getChildFile("timings.json"));
+    if (const auto loaded = timings.load(); !loaded.ok())
+        log.warning(loaded.error().message);
 
     // The manifest is part of the engine; an incomplete one is refused (.claude/rules/engine.md).
     const auto& manifest = Manifest::embedded();
@@ -202,38 +232,51 @@ int runEngine(const EngineOptions& options)
                         locations.value().appData.getChildFile("model-checks.json"));
     models.startVerifier();
 
+    // ggml's device queries are not documented as thread-safe; requests and jobs probe one at a time.
+    std::mutex probeMutex;
+    const auto probe = [&]() -> std::optional<HardwareSnapshot>
+    {
+        if (!backends.names().has_value())
+            return std::nullopt;
+        const std::scoped_lock probing(probeMutex);
+        return probeHardware();
+    };
+
+    // Declared before the scheduler: jobs use them until the scheduler has stopped.
+    AceAdapter ace;
+    AudioServices audio{.paths = &paths.value(),
+                        .cache = &cache,
+                        .models = &models,
+                        .ace = &ace,
+                        .timings = &timings,
+                        .settings = &settings,
+                        .log = &log,
+                        .hardware = probe};
     Scheduler scheduler;
-    if (const auto registered = registerJobTypes(scheduler, models); !registered.ok())
+    if (const auto registered = registerJobTypes(scheduler, models, audio); !registered.ok())
     {
         log.error(registered.error().message);
         return exitFailure;
     }
-
-    // ggml's device queries are not documented as thread-safe; requests probe one at a time.
-    std::mutex probeMutex;
-    SystemServices system{.settings = &settings,
-                          .hardware = [&]() -> std::optional<HardwareSnapshot>
-                          {
-                              if (!backends.names().has_value())
-                                  return std::nullopt;
-                              const std::scoped_lock probing(probeMutex);
-                              return probeHardware();
-                          }};
+    SystemServices system{.settings = &settings, .hardware = probe};
     const auto idleTimeout = [&]
     {
         return options.idleTimeout.value_or(std::chrono::seconds(settings.get().idleShutdownSeconds));
     };
 
     std::atomic<bool> shutdownRequested{false};
-    HttpServer server(
-        token.value(),
-        HttpServer::Routes{
-            .health = [&]
-            { return healthJson(pid, startedSteady, backends.names().value_or(std::vector<std::string>{})); },
-            .shutdown = [&] { shutdownRequested = true; },
-            .jobs = &scheduler,
-            .system = &system,
-            .models = &models});
+    HttpServer server(token.value(),
+                      HttpServer::Routes{.health =
+                                             [&]
+                                         {
+                                             return healthJson(pid, startedSteady,
+                                                               backends.names().value_or(std::vector<std::string>{}),
+                                                               ace.activeDevice());
+                                         },
+                                         .shutdown = [&] { shutdownRequested = true; },
+                                         .jobs = &scheduler,
+                                         .system = &system,
+                                         .models = &models});
 
     const auto port = server.bind();
     if (!port.ok())

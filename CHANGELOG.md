@@ -66,6 +66,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   cache, kept takes or exports.
 - Compute device selection (P3.1): the engine finds the processor or the chosen graphics device by its id for running
   the models; each build is checked for its backends (Metal on Apple Silicon, the Vulkan module on Windows and Linux).
+- The models run inside the engine (P3.2): listening to a song, playing a part over it, writing a part without a song,
+  polishing a description; one model task at a time, cancellable between steps, with progress per phase, measured
+  timings, and every model unloaded after five idle minutes; the engine's diagnostics go to its log without any
+  description.
+- Analyze and generate jobs (P3.3): `audio.analyze` listens to a song and keeps its encoding for later generations;
+  `audio.generate` plays one to three takes of a part over the song (or without a song) from the description, the
+  host's tempo and metre and the key, exactly as the development plan's request rules prescribe; paths are checked when
+  a job is submitted.
+- Sample-rate conversion (P4.1): songs recorded at 44.1, 88.2, 96 or 192 kHz are converted to 48 kHz with 24-bit
+  quality, keeping every sound in its place.
 
 ### Changed
 

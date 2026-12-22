@@ -30,11 +30,15 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_
 configure_file(src/models/EmbeddedManifest.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedManifest.cpp" @ONLY)
 
 add_library(sideman-engine-core STATIC
+    src/ace/AceAdapter.cpp
     src/app/Backends.cpp
     src/app/EngineApp.cpp
     src/app/InstanceLock.cpp
     src/app/Log.cpp
     src/app/SessionToken.cpp
+    src/app/StandardErrorCapture.cpp
+    src/audio/Resampler.cpp
+    src/audio/WavFile.cpp
     src/http/Auth.cpp
     src/http/HttpServer.cpp
     src/http/JobRoutes.cpp
@@ -42,6 +46,8 @@ add_library(sideman-engine-core STATIC
     src/http/ModelRoutes.cpp
     src/http/Schemas.cpp
     src/http/SystemRoutes.cpp
+    src/jobs/AudioJobs.cpp
+    src/jobs/GenerationRequest.cpp
     src/jobs/Scheduler.cpp
     src/models/Downloader.cpp
     src/models/Manifest.cpp
@@ -58,15 +64,22 @@ add_library(sideman-engine-core STATIC
     "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedManifest.cpp")
 
 target_include_directories(sideman-engine-core PUBLIC src)
+# acestep.cpp's headers (src/, and its root and binary directory for "mp3/…" and version.h, ADR-024) are third-party
+# code: included as system headers so that Sideman's warnings apply to Sideman's code only.
 target_include_directories(sideman-engine-core SYSTEM PRIVATE
     "${SIDEMAN_ACESTEP_DIR}/vendor/cpp-httplib"
-    "${GGML_SOURCE_DIR}/include")
+    "${GGML_SOURCE_DIR}/include"
+    "${SIDEMAN_ACESTEP_DIR}/src"
+    "${SIDEMAN_ACESTEP_DIR}"
+    "${SIDEMAN_ACESTEP_BINARY_DIR}")
 # acestep.cpp builds ggml with GGML_MAX_NAME=128; code that includes ggml headers must agree (ADR-024).
 target_compile_definitions(sideman-engine-core PRIVATE GGML_MAX_NAME=128)
 target_link_libraries(sideman-engine-core
     PUBLIC
         sideman-common
     PRIVATE
+        acestep-core
+        sideman-r8brain
         httplib
         ggml
         ggml-base)
