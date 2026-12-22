@@ -21,7 +21,8 @@ this document, and the plugin's UI tasks (P6.5, Phase 7, P8.7) implement it.
   UI copy goes into `plugins/sideman/ui/Strings.h`; content-library text (templates, chips, guidance, the check hints)
   comes from `engine/prompts/*.json`.
 - **Case:** sentence case everywhere (only the first word and names capitalised). Step headings are written "Listen",
-  "Describe", "Generate" and rendered in the section-heading style (small caps).
+  "Describe", "Generate" and rendered in the section-heading style (capitals at caption size with wide letter spacing;
+  the font has no small capitals).
 - **Ellipsis:** a label ends in "…" when the action asks for more input before it acts (*Export audio…*); a status
   ends in "…" while something is in progress ("Listening…").
 - **Shortcuts** are written per OS: "Ctrl+Enter" on Windows and Linux, "⌘↩" on macOS. In this document they appear as

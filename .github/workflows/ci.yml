@@ -58,6 +58,8 @@ jobs:
         run: python3 tools/models/fetch_models.py --validate
       - name: Licence notices up to date
         run: python3 tools/licenses/generate_notices.py --check
+      - name: Design values up to date
+        run: python3 tools/design/generate_tokens.py --check
       - name: Shell scripts
         run: shellcheck tools/dev/check_prereqs.sh
       - name: Markdown

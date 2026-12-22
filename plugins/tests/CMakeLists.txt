@@ -4,6 +4,7 @@ sideman_add_catch2_tests(sideman-common-tests
     LABEL unit
     PREFIX common
     SOURCES
+        unit/DesignTokensTests.cpp
         unit/DiscoveryFileTests.cpp
         unit/EngineClientTests.cpp
         unit/EnginePackageTests.cpp

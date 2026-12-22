@@ -29,6 +29,7 @@ ctest --preset dev-linux -L unit           # tests by label: unit, integration, 
 python3 tools/ci/run_pluginval.py ~/.vst3/Sideman.vst3   # pluginval, strictness 10
 python3 tools/ci/run_clap_validator.py ~/.clap/Sideman/Sideman.clap   # clap-validator
 python3 tools/licenses/generate_notices.py   # regenerate docs/THIRD_PARTY_NOTICES.md
+python3 tools/design/generate_tokens.py      # check design/tokens.json, regenerate plugins/sideman/ui/DesignTokens.h
 python3 tools/fixtures/verify_fixtures.py  # check the fixture corpus (fixtures/FIXTURES_LICENSES.md)
 ```
 

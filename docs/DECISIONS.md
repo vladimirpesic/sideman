@@ -588,3 +588,37 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     project; the *Embed takes* warning avoids a word the UI-terms gate forbids.
 - **Consequences:** The prototype (P1.3) is built from the specification; changes the owner asks for in P1.4 are made
   in the specification first. Plan Appendix B lists the three REAPER transport functions for P6.2.
+
+## ADR-035: Design values, font and icons
+
+- **Date:** 2026-12-22 · **Status:** accepted (the owner approves the values with the prototype in P1.4) · **Task:** P1.2
+- **Context:** Plan §5.5 defines the dark palette, elevation, shape, type and motion and asks for a light theme at WCAG
+  AA (text ≥ 4.5:1); plan §7 asks for the latest Inter and Lucide releases; the UX specification adds layout and timing
+  values.
+- **Decision:**
+  - `design/tokens.json` holds both themes, the contrast rules, elevation, radii, spacing, type styles, motion, layout,
+    timing and the icon list. `tools/design/generate_tokens.py` checks it (every contrast rule in both themes, with
+    translucent colours composited over the page; durations ≤ 400 ms; regions filling the default window; ordered
+    sizes; C++-safe names; every icon a 24 × 24 SVG) and writes `plugins/sideman/ui/DesignTokens.h`: JUCE-free
+    `constexpr` values, colours as 0xAARRGGBB. CI's lint job runs it with `--check`; a unit test checks contrast,
+    layout and motion on the generated values.
+  - The plan's dark colours are kept. Two uses of the accent fall short of AA with them: #7C5CFF as text is 4.41:1 on
+    the background, and white on #7C5CFF is 4.35:1 (3.44:1 on the hover colour). #7C5CFF therefore stays the accent
+    for graphics (focus rings, outlines, indicators; ≥ 3:1), text in the accent colour uses `accentText` #9B85FF
+    (5.5–6.6:1), and primary buttons and selected tiles use `accentFill` #6A4AF0 (white 5.45:1, the plan's pressed
+    colour), hover #7151F5 (5.0:1) and pressed #5B3BE0 (6.7:1).
+  - Light theme: background #F5F6F8, surface-1 white at 85 %, surface-2 #EBEDF1, text #15171C and #555B66, accent
+    #6A4AF0, accent text #5B3BE0, success #0E7A45, warning #9A5800, danger #C42537 (all ≥ 4.5:1 on every surface),
+    lighter shadows (10 % and 18 %).
+  - Inter 4.1 variable font, upright only (`wght` 100–900, `opsz` 14–32, `tnum` for tabular numerals), with its OFL
+    licence in `design/fonts/`. It has no small capitals, so step headings are capitals at caption size with wide
+    letter spacing.
+  - Lucide 1.95.0: the 50 icons named in `tokens.json`, unchanged, with its licence (ISC; MIT for Feather-derived
+    icons) in `design/icons/lucide/`. Lucide 1.x renamed some icons (`triangle-exclamation-point`,
+    `circle-exclamation-point`, `trash`, `eighth-note`). Instrument tiles: Drums `drum`, Bass `guitar-electric`,
+    Guitar `guitar`, Keys `piano`, Synth `audio-waveform`, Woodwinds `wind`, FX `sparkles`; Lucide has no icon for
+    Strings, Brass or Percussion, so `design/icons/sideman/` adds Sideman's own (an upright violin, a trumpet, a pair
+    of maracas) on Lucide's grid and stroke.
+  - Inter and Lucide enter the licence notices when the plugin embeds them (P6.5).
+- **Consequences:** UI code takes every visual value from `DesignTokens.h`; changing a value means changing
+  `tokens.json` and regenerating, and a value that breaks a contrast rule cannot be generated.

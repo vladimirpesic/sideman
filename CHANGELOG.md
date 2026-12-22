@@ -40,6 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - UX specification (P1.1): `design/UX_SPEC.md` with every state, flow and message, the description guidance, the
   tooltip catalogue, keyboard map, accessibility, motion and host variations, in final copy, and the owner's
   decisions on the choices the plan left open.
+- Design values and assets (P1.2): `design/tokens.json` with dark and light themes that meet WCAG AA, the generator
+  `tools/design/generate_tokens.py` and the generated `plugins/sideman/ui/DesignTokens.h`, the Inter font and the
+  icon set (Lucide icons and Sideman's own instrument icons) with their licences.
 
 ### Changed
 
