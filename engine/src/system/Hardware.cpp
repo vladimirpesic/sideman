@@ -63,6 +63,17 @@ std::vector<std::string> cpuFeatures(ggml_backend_reg_t registry)
     }
     return features;
 }
+
+// A GPU's id: its PCI bus id when the backend knows it (stable across runs), else the backend's device name.
+std::string deviceId(const ggml_backend_dev_props& props)
+{
+    return props.device_id != nullptr ? text(props.device_id) : text(props.name);
+}
+
+bool isGraphicsDevice(const ggml_backend_dev_props& props) noexcept
+{
+    return props.type == GGML_BACKEND_DEVICE_TYPE_GPU || props.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+}
 } // namespace
 
 std::string_view toString(GpuInfo::Kind kind) noexcept
@@ -95,11 +106,11 @@ HardwareSnapshot probeHardware()
             snapshot.cpuFeatures = cpuFeatures(ggml_backend_dev_backend_reg(device));
             continue;
         }
-        if (props.type != GGML_BACKEND_DEVICE_TYPE_GPU && props.type != GGML_BACKEND_DEVICE_TYPE_IGPU)
+        if (!isGraphicsDevice(props))
             continue; // accelerators such as BLAS run beside a device; they are not one to choose
         GpuInfo gpu;
         gpu.name = text(props.name);
-        gpu.id = props.device_id != nullptr ? text(props.device_id) : gpu.name;
+        gpu.id = deviceId(props);
         gpu.description = text(props.description);
         gpu.backend = backend;
         gpu.kind = props.type == GGML_BACKEND_DEVICE_TYPE_IGPU ? GpuInfo::Kind::integrated : GpuInfo::Kind::discrete;
@@ -140,6 +151,23 @@ std::string toJson(const HardwareSnapshot& snapshot)
             .set("memory_free_bytes", static_cast<std::int64_t>(gpu.memoryFreeBytes));
     }
     return writer.toString();
+}
+
+Result<std::string> computeDeviceName(std::string_view gpuId)
+{
+    for (std::size_t index = 0; index < ggml_backend_dev_count(); ++index)
+    {
+        ggml_backend_dev_t device = ggml_backend_dev_get(index);
+        ggml_backend_dev_props props{};
+        ggml_backend_dev_get_props(device, &props);
+        const bool wanted = gpuId.empty() ? props.type == GGML_BACKEND_DEVICE_TYPE_CPU
+                                          : isGraphicsDevice(props) && deviceId(props) == gpuId;
+        if (wanted)
+            return text(ggml_backend_dev_name(device));
+    }
+    return makeError("device_missing", gpuId.empty()
+                                           ? std::string("The processor's compute backend is not loaded.")
+                                           : "The graphics device " + std::string(gpuId) + " is not present.");
 }
 
 Result<HardwareSnapshot> hardwareFromJson(std::string_view jsonText)

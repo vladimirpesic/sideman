@@ -49,4 +49,9 @@ HardwareSnapshot probeHardware();
 // The snapshot as JSON (engine/src/http/schemas/hardware.json), and back; error code "invalid_snapshot".
 std::string toJson(const HardwareSnapshot& snapshot);
 Result<HardwareSnapshot> hardwareFromJson(std::string_view text);
+
+// The name ggml gives the compute device a choice runs on ("CPU", "Vulkan0", "MTL0"), by which models are loaded onto
+// it (P3.2): the processor when `gpuId` is empty, else the graphics device with that id (GpuInfo::id). Error
+// "device_missing" when no such graphics device is present. Call only after the compute backends have loaded.
+Result<std::string> computeDeviceName(std::string_view gpuId);
 } // namespace sideman::engine

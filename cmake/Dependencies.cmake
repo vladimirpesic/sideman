@@ -37,6 +37,12 @@ if(SIDEMAN_BUILD_ENGINE OR SIDEMAN_BUILD_ACESTEP_TOOLS)
         message(FATAL_ERROR "GGML_NATIVE must be OFF (plan §9.4); configure with a preset from CMakePresets.json.")
     endif()
     set(GGML_NATIVE OFF CACHE BOOL "ggml: optimize the build for the current system")
+    # Engines use ggml's own thread pool: OpenMP measured no faster (ADR-043) and would add a runtime library to ship
+    # (libgomp on Linux, vcomp140.dll on Windows; Apple Clang has none).
+    if(GGML_OPENMP)
+        message(FATAL_ERROR "GGML_OPENMP must be OFF (ADR-043); configure with a preset from CMakePresets.json.")
+    endif()
+    set(GGML_OPENMP OFF CACHE BOOL "ggml: use OpenMP")
 
     # acestep.cpp resolves its ggml checkout from CMAKE_SOURCE_DIR unless GGML_SOURCE_DIR is already cached (ADR-024).
     set(GGML_SOURCE_DIR "${SIDEMAN_ACESTEP_DIR}/ggml" CACHE PATH "ggml source tree")
@@ -54,16 +60,17 @@ if(SIDEMAN_BUILD_ENGINE OR SIDEMAN_BUILD_ACESTEP_TOOLS)
     # acestep.cpp adds its own source and binary directories through CMAKE_SOURCE_DIR and CMAKE_BINARY_DIR, which point at
     # Sideman's directories when it is a subproject. Its headers include "mp3/…" from its root and "version.h" from its
     # binary directory, so both are added to the targets Sideman builds (ADR-024).
-    foreach(target acestep-core ace-understand)
+    foreach(target acestep-core ace-understand ace-synth)
         target_include_directories(${target} PRIVATE
             "${SIDEMAN_ACESTEP_DIR}/src"
             "${SIDEMAN_ACESTEP_DIR}"
             "${SIDEMAN_ACESTEP_BINARY_DIR}")
     endforeach()
 
-    # ace-understand: developer tool for recording song captions (plan §9.2; used in P1.3 and for fixtures).
+    # Developer tools (plan §9.2): ace-understand records song captions (P1.3, fixtures); ace-synth times generation
+    # (P3.1 measurements).
     if(SIDEMAN_BUILD_ACESTEP_TOOLS)
-        set_target_properties(ace-understand PROPERTIES EXCLUDE_FROM_ALL FALSE)
+        set_target_properties(ace-understand ace-synth PROPERTIES EXCLUDE_FROM_ALL FALSE)
     endif()
 else()
     # Without the engine, only the HTTP and JSON libraries acestep.cpp vendors are needed (by sideman-common); they are

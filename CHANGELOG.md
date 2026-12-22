@@ -64,8 +64,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   within a size limit (`cache_limit_gb` in the settings, 8 GB by default), removing what was used least recently but
   nothing used in the last day, and never kept takes or exports; request paths are resolved and must stay inside the
   cache, kept takes or exports.
+- Compute device selection (P3.1): the engine finds the processor or the chosen graphics device by its id for running
+  the models; each build is checked for its backends (Metal on Apple Silicon, the Vulkan module on Windows and Linux).
 
 ### Changed
+
+- Engines use ggml's own thread pool instead of OpenMP (measured equally fast, ADR-043): no OpenMP runtime is needed
+  on users' computers.
 
 - Development plan revision 6: the CLAP format alongside VST3 and AU (F-18, task P0.9, ADR-029).
 - Development plan revision 7: the song's key comes from Sideman's own key estimator (F-19, §8.11, task P4.6, ADR-037);

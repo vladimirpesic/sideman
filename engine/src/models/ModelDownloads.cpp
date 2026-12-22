@@ -180,7 +180,7 @@ Result<std::string> runDownload(ModelManager& models, const json::Value& params,
     std::vector<const ModelFile*> pending;
     for (std::size_t i = 0; i < files.size(); ++i)
     {
-        context.setProgress("verifying", static_cast<std::int64_t>(i), static_cast<std::int64_t>(files.size()));
+        context.setProgress("checking", static_cast<std::int64_t>(i), static_cast<std::int64_t>(files.size()));
         auto condition = models.condition(*files[i]);
         if (condition == FileCondition::unverified)
         {

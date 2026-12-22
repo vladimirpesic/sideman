@@ -816,8 +816,9 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     implementation (FIPS 180-4, tested with the NIST vectors), fed incrementally, so a download is hashed while it
     arrives and a check can be cancelled between 1 MiB chunks.
   - **Downloads** (`models.download`, download worker, pausable): the job first checks what is present (phase
-    `verifying`), turns a truncated file into the partial download it continues and removes a damaged one, refuses to
-    start when the volume lacks the missing bytes plus 256 MiB (`insufficient_space`, sizes in the message), then
+    `checking`, the name of UX_SPEC §9.2), turns a truncated file into the partial download it continues and removes
+    a damaged one, refuses to start when the volume lacks the missing bytes plus 256 MiB (`insufficient_space`, sizes
+    in the message), then
     downloads each missing file to `<name>.part` through `juce::WebInputStream` (HTTPS with certificate verification;
     up to 8 redirects to the storage servers) with `Range: bytes=<held>-`. A 200 answer to a range request, a 416, or a
     `Content-Range` that does not start at the held size empties the partial file and starts over. A pause closes the
@@ -878,3 +879,38 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences:** the jobs of P3.3, P4.3 and P8.6 resolve their paths through the guard and write into
   `results/<job id>/` or beside the input take; P3.2 keeps analysis data in `analysis/<id>/`. Symbolic-link escapes are
   tested on macOS and Linux; Windows restricts link creation and is covered by the canonicalisation tests.
+
+## ADR-043: Compute device selection and no OpenMP
+
+- **Date:** 2026-12-22 · **Status:** accepted · **Task:** P3.1
+- **Context:** P3.1 asks for `acestep-core` and ggml on every OS per §9.4 with the backend libraries embedded (done in
+  P0.4–P0.8, ADR-024, ADR-032) and for device selection; ADR-024 left open whether shipped engines use OpenMP (GCC and
+  MSVC find it, Apple Clang does not) until it was measured. acestep.cpp selects its compute device by the name ggml
+  gives it (`backend_set_device("Vulkan0")`, `"MTL0"`, `"CPU"`), otherwise it takes the "best" device itself.
+- **Measurement** (owner's i7-8700, six threads as acestep.cpp uses one per physical core, CPU only, `dev-linux-release`
+  built with and without `GGML_OPENMP`, same commit, idle machine):
+
+  | Workload | With OpenMP | ggml's thread pool |
+  | --- | --- | --- |
+  | `ace-understand`, 0.6B Arranger, fixture songs blues_01, funk_01, jazz_01 (20 s each), two rounds | 162.1 s | 164.9 s (+1.7 %) |
+  | `ace-synth`, base performer Q8_0, 10 s, 20 steps, two runs | 52.7 s, 49.4 s | 49.1 s, 48.5 s |
+  | of which the 20 generation steps | 30.7 s, 33.9 s | 33.7 s, 33.6 s |
+
+  The differences are within run-to-run variation.
+- **Decision:**
+  - Every engine build uses ggml's own thread pool: `GGML_OPENMP` is OFF in the base preset and
+    `cmake/Dependencies.cmake` refuses it, like `GGML_NATIVE`. Shipped engines therefore need no OpenMP runtime
+    (`libgomp.so.1` is not on every Linux system; `vcomp140.dll` would have to be installed on Windows), and every OS
+    and the instrumented builds run the same threading code.
+  - **Device selection** (`computeDeviceName` in `engine/src/system/Hardware`): the tier choice (ADR-040) names a
+    device kind and, for a graphics card, its id (PCI bus id or ggml device name); the engine finds the ggml device with
+    that id and passes its name to acestep.cpp when models load (P3.2); a card that has disappeared gives
+    `device_missing`. The processor is the CPU device.
+  - **Backends per build:** CPU everywhere; the Vulkan module is shipped beside the engine on Windows and Linux and
+    registers wherever a Vulkan device is present; Metal (ggml's name `MTL`) is built into the macOS arm64 engine and
+    always registered. The engine unit tests check this per build (`MTL` registered on Metal builds, the Vulkan module
+    present on Vulkan builds) and that every graphics device the probe lists is found by its id.
+  - `ace-synth` joins `ace-understand` as a developer tool (`SIDEMAN_BUILD_ACESTEP_TOOLS`) for such measurements.
+- **Consequences:** CPU timings for P10.1 start from these numbers (10 s of the base performer at 20 steps: about 49 s on
+  the owner's processor). acestep.cpp's `backend_init` calls `exit(1)` when no backend can be created; the engine selects
+  only devices it has found, so that path is not reached (P3.2).

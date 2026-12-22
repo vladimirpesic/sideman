@@ -20,6 +20,15 @@ target_compile_definitions(sideman-engine-unit-tests PRIVATE
     GGML_MAX_NAME=128
     SIDEMAN_TEST_ENGINE_DIRECTORY="$<TARGET_FILE_DIR:sideman-engine>"
     SIDEMAN_TEST_DATA_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/data")
+# The backends each build must provide (P3.1): Metal on macOS arm64, the Vulkan module beside the engine where it is
+# built with Vulkan (it registers wherever a Vulkan device is present).
+if(GGML_METAL)
+    target_compile_definitions(sideman-engine-unit-tests PRIVATE SIDEMAN_TEST_EXPECT_METAL=1)
+endif()
+if(GGML_VULKAN AND GGML_BACKEND_DL)
+    target_compile_definitions(sideman-engine-unit-tests PRIVATE
+        SIDEMAN_TEST_VULKAN_MODULE="$<TARGET_FILE_NAME:ggml-vulkan>")
+endif()
 # Windows finds a program's DLLs in its own folder, not through an rpath: when ggml is a shared library, its DLLs go
 # beside the test program.
 if(WIN32 AND GGML_BACKEND_DL)

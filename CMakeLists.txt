@@ -16,7 +16,7 @@ option(SIDEMAN_BUILD_ENGINE "Build sideman-engine (OFF: embed the prebuilt engin
 option(SIDEMAN_BUILD_PLUGINS "Build the plugin and its test host" ON)
 set(SIDEMAN_ENGINE_PREBUILT_DIR "" CACHE PATH "Prebuilt engine folder embedded when SIDEMAN_BUILD_ENGINE is OFF")
 option(SIDEMAN_BUILD_TESTS "Build the tests and register them with CTest" ON)
-option(SIDEMAN_BUILD_ACESTEP_TOOLS "Build the acestep.cpp developer tools (ace-understand)" OFF)
+option(SIDEMAN_BUILD_ACESTEP_TOOLS "Build the acestep.cpp developer tools (ace-understand, ace-synth)" OFF)
 option(SIDEMAN_WARNINGS_AS_ERRORS "Treat compiler warnings in Sideman's own sources as errors" ON)
 
 set(CMAKE_CXX_STANDARD 20)

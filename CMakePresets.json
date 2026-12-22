@@ -12,7 +12,8 @@
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
         "SIDEMAN_BUILD_TESTS": "ON",
-        "GGML_NATIVE": "OFF"
+        "GGML_NATIVE": "OFF",
+        "GGML_OPENMP": "OFF"
       }
     },
     {
@@ -55,12 +56,11 @@
     {
       "name": "ggml-cpu-static",
       "hidden": true,
-      "description": "CPU backend only, linked statically, ggml's own thread pool (instrumented Linux variants, ADR-024)",
+      "description": "CPU backend only, linked statically (instrumented Linux variants, ADR-024)",
       "cacheVariables": {
         "GGML_BACKEND_DL": "OFF",
         "GGML_CPU_ALL_VARIANTS": "OFF",
-        "GGML_VULKAN": "OFF",
-        "GGML_OPENMP": "OFF"
+        "GGML_VULKAN": "OFF"
       }
     },
     {

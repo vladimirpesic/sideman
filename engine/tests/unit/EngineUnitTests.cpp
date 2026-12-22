@@ -4,6 +4,7 @@
 #include "app/SessionToken.h"
 #include "common/DiscoveryFile.h"
 #include "http/Auth.h"
+#include "system/Hardware.h"
 
 #include "TestStorage.h"
 
@@ -167,7 +168,29 @@ TEST_CASE("Compute backends load in the background and are logged", "[backends]"
     REQUIRE(names.has_value());
     const auto loaded = names.value_or(std::vector<std::string>{});
     CHECK(std::ranges::find(loaded, "CPU") != loaded.end());
+#if defined(SIDEMAN_TEST_EXPECT_METAL)
+    CHECK(std::ranges::find(loaded, "MTL") != loaded.end()); // ggml's name for Metal, always present on Apple Silicon
+#endif
+#if defined(SIDEMAN_TEST_VULKAN_MODULE)
+    CHECK(engineDirectory().getChildFile(SIDEMAN_TEST_VULKAN_MODULE).existsAsFile());
+#endif
     CHECK(logs.getChildFile("engine.log").loadFileAsString().contains("Compute backends: "));
+}
+
+TEST_CASE("A choice's compute device is found by the name models are loaded onto", "[backends]")
+{
+    const auto loaded = loadComputeBackends(engineDirectory());
+    REQUIRE(std::ranges::find(loaded, "CPU") != loaded.end());
+    CHECK(computeDeviceName("").value() == "CPU");
+    // Every graphics device the probe reports is found by its id (none on most CI runners).
+    for (const auto& gpu : probeHardware().gpus)
+    {
+        INFO(gpu.id);
+        const auto name = computeDeviceName(gpu.id);
+        REQUIRE(name.ok());
+        CHECK(name.value() == gpu.name);
+    }
+    CHECK(computeDeviceName("no-such-graphics-device").error().code == "device_missing");
 }
 
 TEST_CASE("The compute backend loader finishes loading before it is destroyed", "[backends]")
