@@ -793,3 +793,88 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   from the timings store; Settings → Performance (UX_SPEC §6.13) shows `GET /v1/system` and saves through
   `PUT /v1/settings`. P10.1 re-measures the rows and the free memory each set needs. When a CI runner image changes,
   its probe artifact replaces the committed snapshot. This ADR refines the reading of plan §8.7's table.
+
+## ADR-041: Model manager and downloader
+
+- **Date:** 2026-12-22 · **Status:** accepted · **Task:** P2.3
+- **Context:** Plan §8.6 lists `GET /v1/models` (statuses missing, downloading, paused, verifying, ready, corrupt) and
+  `POST /v1/models/download`; P2.3 asks for the embedded manifest, HTTPS through JUCE with range resume, `.part`
+  files, SHA-256 verification, atomic rename, pause and resume, progress, a free-space check and the macOS backup
+  exclusion, and `.claude/rules/engine.md` requires every model file to be verified by SHA-256 before use. Hashing the
+  3–5 GB of a tier on every status request or engine start is too slow.
+- **Decision:**
+  - **Manifest:** `engine/models/manifest.json` is embedded at build time (like the API schemas) and checked when
+    parsed: format 1, a 40-digit commit, unique set IDs, the display names of plan §5.8 only, and for every file a
+    plain name, exactly the pinned URL `https://huggingface.co/<repository>/resolve/<commit>/<name>`, a positive size
+    and a SHA-256. The engine does not start with an incomplete manifest.
+  - **Verification records** (`engine/src/models/ModelManager`): the result of each check is kept in
+    `<app data>/model-checks.json` with the file's path, size and modification time; a file is hashed again only when
+    one of them changes. A file present with the manifest's size but no valid record is *verifying*: a background
+    thread checks it (at start and whenever a status request finds one), so models copied in by `fetch_models.py` or
+    by hand become *ready* without a download. A file of another size, or with another SHA-256, is *corrupt*. Loading
+    a model (P3.2) asks the manager for the verified file and checks it first when needed. SHA-256 is Sideman's own
+    implementation (FIPS 180-4, tested with the NIST vectors), fed incrementally, so a download is hashed while it
+    arrives and a check can be cancelled between 1 MiB chunks.
+  - **Downloads** (`models.download`, download worker, pausable): the job first checks what is present (phase
+    `verifying`), turns a truncated file into the partial download it continues and removes a damaged one, refuses to
+    start when the volume lacks the missing bytes plus 256 MiB (`insufficient_space`, sizes in the message), then
+    downloads each missing file to `<name>.part` through `juce::WebInputStream` (HTTPS with certificate verification;
+    up to 8 redirects to the storage servers) with `Range: bytes=<held>-`. A 200 answer to a range request, a 416, or a
+    `Content-Range` that does not start at the held size empties the partial file and starts over. A pause closes the
+    connection and resumes with a new range request; a watcher thread aborts a blocked read within 100 ms on pause or
+    cancel. Network failures are retried with back-off 2, 4, 8, 16 s, resuming each time, and the job fails after five
+    attempts in a row without a byte. The finished file's size and SHA-256 are checked before `.part` is renamed to
+    the final name (an existing file is replaced atomically); a mismatch removes the partial file
+    (`corrupt_download`). Progress is in bytes (step and total over the job's files), at most four reports a second,
+    with the ETA from the rate measured since the job started or was resumed. Cancel keeps the partial file for the
+    next download.
+  - **Routes:** `GET /v1/models` (`models.json`): folder, free bytes, total on disk (a file shared by two sets counts
+    once) and every set with display name, status, size, bytes on disk, licence, the job types that use it and the
+    download job working on it. `POST /v1/models/download` (`models-download.json`) refuses unknown sets with 400
+    `unknown_model_set` and answers 202 with the job id; progress, pause, resume and cancel use the job routes.
+  - **Platform details:** on Linux the engine loads libcurl only when it downloads (plan §9.2) and reports
+    `network_unavailable` with the package to install when it is missing (JUCE would otherwise dereference a null
+    symbol table). On macOS the models folder is excluded from Time Machine (`NSURLIsExcludedFromBackupKey`).
+  - **Tests:** T1 covers SHA-256, the manifest rules and every file condition and set status on real files; T2
+    downloads the real `vae-BF16.gguf`, kills the engine in the middle, resumes in a new engine, pauses and resumes,
+    checks that only the missing bytes travelled, truncates the file and checks the repair downloads only the missing
+    half. The free-space test runs against a real 16 MiB RAM disk: CI mounts it with `sudo`, and locally
+    `engine/tests/run_on_small_volume.sh` mounts it in a private user and mount namespace without administrator
+    rights. `JobContext` gained `pauseRequested()` and `jobId()` for this.
+- **Consequences:** P3.2 loads models through `ModelManager::readyFile`; P7.1 shows `GET /v1/models` on the first-run
+  card and starts the tier's sets with `POST /v1/models/download`. The T2 download test needs the network on every
+  Linux CI run (about 500 MB from the model repository). The weekly manifest check (§11) remains the guard against
+  files that disappear from the pinned commit.
+
+## ADR-042: Cache and file contract
+
+- **Date:** 2026-12-22 · **Status:** accepted · **Task:** P2.4
+- **Context:** Plan §8.6 requires every request path to be canonicalised and to stay inside `<cache>`,
+  `<app data>/takes` or `<app data>/exports`, with outputs only in the cache or beside an input take; P2.4 adds a
+  size-limited LRU cleanup that never touches kept takes or exports. The plan names neither the cache's layout in full
+  nor its limit.
+- **Decision:**
+  - **Layout** (`engine/src/storage/CacheStore`): `<cache>/inputs/<uuid>/` (song captures and their notes, written by
+    the plugin), `<cache>/results/<job id>/` (job outputs) and `<cache>/analysis/<id>/` (analysis data for later
+    generations, P3.2). Ids become a single folder name; anything that could leave the folder is replaced.
+  - **Limit:** `cache_limit_gb` in `settings.json`, default 8 GB (1–1024), as part of the settings object that
+    `PUT /v1/settings` replaces. A song capture of four minutes is about 90 MB and each take as much again, so 8 GB
+    holds many sessions.
+  - **Cleanup:** when the engine starts (and after jobs that write to the cache, from P3.3), entries are removed least
+    recently used first until the cache is within the limit. An entry's time of use is the newest modification time in
+    it; jobs and routes that use an entry refresh it with an empty `.last-used` marker. Entries used in the last
+    24 hours are kept even above the limit, so an open session never loses its song or its takes (takes a project
+    keeps move to `<app data>/takes` on save, §8.9). Removal never follows symbolic links (`std::filesystem::remove_all`)
+    and skips the kept-takes and exports folders even if the cache and the app data were pointed at the same folder;
+    an entry that cannot be removed (a file still open on Windows) waits for the next cleanup.
+  - **Path guard** (`engine/src/storage/PathGuard`): the roots are created and canonicalised when the guard is made (a
+    root may lie below a link, as `/var` does on macOS). A request path must be absolute and free of NUL characters; it
+    is canonicalised with every link resolved and must lie component by component inside a root (a sibling named
+    `cache-other` is outside `cache`; case is ignored on Windows) and must not be a root itself. Paths outside give
+    `path_outside_allowed`; paths inside a root that name nothing, or a folder, give `file_not_found`. Outputs need an
+    existing folder inside the cache or the kept takes (never the exports, which belong to the plugin), and an existing
+    output must be a regular file, not a link. Conversions between JUCE strings and `std::filesystem` paths keep
+    non-ASCII names intact on every OS.
+- **Consequences:** the jobs of P3.3, P4.3 and P8.6 resolve their paths through the guard and write into
+  `results/<job id>/` or beside the input take; P3.2 keeps analysis data in `analysis/<id>/`. Symbolic-link escapes are
+  tested on macOS and Linux; Windows restricts link creation and is covered by the canonicalisation tests.

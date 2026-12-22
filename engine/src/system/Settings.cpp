@@ -55,8 +55,15 @@ std::string EngineSettings::toJson() const
         root.set("default_quality", *defaultQuality);
     else
         root.setNull("default_quality");
+    root.set("cache_limit_gb", cacheLimitGb);
     root.setObject("timeouts").set("idle_shutdown_s", idleShutdownSeconds);
     return writer.toString();
+}
+
+std::int64_t EngineSettings::cacheLimitBytes() const noexcept
+{
+    constexpr double gib = 1024.0 * 1024.0 * 1024.0;
+    return static_cast<std::int64_t>(cacheLimitGb * gib);
 }
 
 Result<EngineSettings> EngineSettings::fromJson(json::Value value)
@@ -71,6 +78,7 @@ Result<EngineSettings> EngineSettings::fromJson(json::Value value)
     settings.gpuId = value["gpu_id"].asString().value_or("");
     settings.memoryBudgetGb = value["memory_budget_gb"].asNumber();
     settings.defaultQuality = value["default_quality"].asString();
+    settings.cacheLimitGb = value["cache_limit_gb"].asNumber().value_or(defaultCacheLimitGb);
     // The schema admits integral numbers in either notation (900 or 900.0) between 60 and 86400.
     settings.idleShutdownSeconds = static_cast<int>(
         std::llround(value["timeouts"]["idle_shutdown_s"].asNumber().value_or(defaultIdleShutdownSeconds)));

@@ -7,6 +7,8 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
     SOURCES
         unit/EngineUnitTests.cpp
         unit/JobSystemTests.cpp
+        unit/ModelTests.cpp
+        unit/StorageTests.cpp
         unit/SystemTests.cpp
     LIBRARIES
         sideman-engine-core
@@ -32,7 +34,9 @@ sideman_add_catch2_tests(sideman-engine-integration-tests
     LABEL integration
     PREFIX engine
     SOURCES
+        integration/CacheCleanupTests.cpp
         integration/EngineProcessTests.cpp
+        integration/ModelDownloadTests.cpp
     LIBRARIES
         sideman-engine-core
         sideman-common
@@ -41,6 +45,15 @@ target_include_directories(sideman-engine-integration-tests SYSTEM PRIVATE "${SI
 target_compile_definitions(sideman-engine-integration-tests PRIVATE
     SIDEMAN_TEST_ENGINE_PATH="$<TARGET_FILE:sideman-engine>")
 add_dependencies(sideman-engine-integration-tests sideman-engine)
+
+# The free-space check of the model downloader against a real RAM disk of 16 MiB (Linux; plan §10.1). The test case
+# is hidden from the default run and needs the wrapper, which mounts the RAM disk without administrator rights.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_test(NAME engine.models.small_volume
+        COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run_on_small_volume.sh"
+            "$<TARGET_FILE:sideman-engine-integration-tests>" "[.small-volume]")
+    set_tests_properties(engine.models.small_volume PROPERTIES LABELS integration)
+endif()
 
 # The engine's command line.
 string(REGEX REPLACE "([][+.*?()^$|\\\\])" "\\\\\\1" escaped_version "${SIDEMAN_VERSION_STRING}")

@@ -56,6 +56,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   model sets, default quality and memory budget for the computer; `GET /v1/system`; settings in
   `<app data>/settings.json` with `GET/PUT /v1/settings` (device, memory budget, default quality, idle shutdown); a
   store of measured timings per device for time estimates; `sideman-engine --probe`, recorded on every CI runner.
+- Model manager and downloader (P2.3): `GET /v1/models` with every model set's status, sizes and folder;
+  `POST /v1/models/download` starts a download that resumes after interruptions, can be paused and cancelled, checks
+  free space first, verifies every file by SHA-256 and repairs truncated files; verified files are remembered so they
+  are not hashed again; the models folder is kept out of Time Machine on macOS.
+- Cache and file contract (P2.4): fixed places in the cache for song captures, results and analyses; the cache is kept
+  within a size limit (`cache_limit_gb` in the settings, 8 GB by default), removing what was used least recently but
+  nothing used in the last day, and never kept takes or exports; request paths are resolved and must stay inside the
+  cache, kept takes or exports.
 
 ### Changed
 

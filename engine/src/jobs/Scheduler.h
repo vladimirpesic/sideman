@@ -55,8 +55,13 @@ public:
 
     // True once the job was cancelled; long loops poll it and return an error with code "cancelled".
     [[nodiscard]] virtual bool cancelled() const noexcept = 0;
+    // True once a pause was requested (pausable types only): the handler stops what it holds open (a download's
+    // connection), then calls waitWhilePaused().
+    [[nodiscard]] virtual bool pauseRequested() const = 0;
     // Blocks while the job is paused (pausable types only); returns false when the job was cancelled meanwhile.
     virtual bool waitWhilePaused() = 0;
+    // The job's id, as the API reports it.
+    [[nodiscard]] virtual const std::string& jobId() const noexcept = 0;
     // The current phase and its position ("download", 3, 11).
     virtual void setProgress(std::string_view phase, std::int64_t step, std::int64_t total) = 0;
     // Estimated seconds left, or nothing when unknown.

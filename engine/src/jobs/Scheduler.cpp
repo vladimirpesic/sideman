@@ -111,6 +111,14 @@ public:
 
     [[nodiscard]] bool cancelled() const noexcept override { return job->cancelRequested.load(); }
 
+    [[nodiscard]] bool pauseRequested() const override
+    {
+        const std::scoped_lock lock(scheduler.mutex);
+        return job->pauseRequested;
+    }
+
+    [[nodiscard]] const std::string& jobId() const noexcept override { return job->id; }
+
     bool waitWhilePaused() override
     {
         std::unique_lock lock(scheduler.mutex);

@@ -120,4 +120,14 @@ juce::File StorageLocations::logsDirectory() const
 {
     return appData.getChildFile("logs");
 }
+
+juce::File StorageLocations::keptTakesDirectory() const
+{
+    return appData.getChildFile("takes");
+}
+
+juce::File StorageLocations::exportsDirectory() const
+{
+    return appData.getChildFile("exports");
+}
 } // namespace sideman

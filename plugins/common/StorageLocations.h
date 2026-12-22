@@ -43,5 +43,9 @@ struct StorageLocations
     [[nodiscard]] juce::File lockFile(int protocol) const;
 
     [[nodiscard]] juce::File logsDirectory() const;
+
+    // Kept takes (<app data>/takes, plan §8.9) and exports (<app data>/exports): never cleaned up automatically.
+    [[nodiscard]] juce::File keptTakesDirectory() const;
+    [[nodiscard]] juce::File exportsDirectory() const;
 };
 } // namespace sideman

@@ -20,6 +20,15 @@ foreach(schema IN LISTS sideman_engine_schemas)
 endforeach()
 configure_file(src/http/SchemaTexts.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/generated/SchemaTexts.cpp" @ONLY)
 
+# The model manifest (task P0.7) is embedded the same way; the engine downloads only what it lists (plan §8.9).
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/models/manifest.json" SIDEMAN_MANIFEST_TEXT)
+string(LENGTH "${SIDEMAN_MANIFEST_TEXT}" manifest_length)
+if(manifest_length GREATER 16000)
+    message(FATAL_ERROR "engine/models/manifest.json is larger than 16 000 bytes, the limit of one MSVC string literal")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/models/manifest.json")
+configure_file(src/models/EmbeddedManifest.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedManifest.cpp" @ONLY)
+
 add_library(sideman-engine-core STATIC
     src/app/Backends.cpp
     src/app/EngineApp.cpp
@@ -30,14 +39,23 @@ add_library(sideman-engine-core STATIC
     src/http/HttpServer.cpp
     src/http/JobRoutes.cpp
     src/http/JsonSchema.cpp
+    src/http/ModelRoutes.cpp
     src/http/Schemas.cpp
     src/http/SystemRoutes.cpp
     src/jobs/Scheduler.cpp
+    src/models/Downloader.cpp
+    src/models/Manifest.cpp
+    src/models/ModelDownloads.cpp
+    src/models/ModelManager.cpp
+    src/models/Sha256.cpp
+    src/storage/CacheStore.cpp
+    src/storage/PathGuard.cpp
     src/system/Hardware.cpp
     src/system/Settings.cpp
     src/system/Tiers.cpp
     src/system/Timings.cpp
-    "${CMAKE_CURRENT_BINARY_DIR}/generated/SchemaTexts.cpp")
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/SchemaTexts.cpp"
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedManifest.cpp")
 
 target_include_directories(sideman-engine-core PUBLIC src)
 target_include_directories(sideman-engine-core SYSTEM PRIVATE
@@ -54,6 +72,9 @@ target_link_libraries(sideman-engine-core
         ggml-base)
 if(WIN32)
     target_link_libraries(sideman-engine-core PRIVATE bcrypt)
+elseif(APPLE)
+    # NSURLIsExcludedFromBackupKey for the models folder (plan §8.9).
+    target_link_libraries(sideman-engine-core PRIVATE "-framework CoreFoundation")
 endif()
 sideman_enable_warnings(sideman-engine-core)
 

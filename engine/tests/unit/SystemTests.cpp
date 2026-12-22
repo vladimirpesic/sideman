@@ -127,9 +127,16 @@ bool near(std::optional<double> actual, double expected)
     return actual.has_value() && std::abs(*actual - expected) <= 1e-6 * std::max(1.0, std::abs(expected));
 }
 
+void checkInvalidSettings(const char* text)
+{
+    INFO(text);
+    const auto document = parse(text);
+    CHECK(EngineSettings::fromJson(document.root()).error().code == "invalid_settings");
+}
+
 constexpr const char* gpuSettings =
     R"({"version":1,"device":"gpu","gpu_id":"igpu","memory_budget_gb":null,"default_quality":null,)"
-    R"("timeouts":{"idle_shutdown_s":600}})";
+    R"("cache_limit_gb":8,"timeouts":{"idle_shutdown_s":600}})";
 
 // Reads a recorded snapshot: valid against hardware.json, and nothing is lost when it is written again.
 HardwareSnapshot recordedSnapshot(const std::string& text)
@@ -334,27 +341,28 @@ TEST_CASE("Settings are checked against their schema and written as JSON", "[sys
     const auto again = settingsFrom(defaults);
     CHECK(again.device == EngineSettings::Device::automatic);
     CHECK(again.idleShutdownSeconds == 600);
+    CHECK(again.cacheLimitGb == 8.0);
+    CHECK(again.cacheLimitBytes() == static_cast<std::int64_t>(8 * gib));
     CHECK(settingsFrom(gpuSettings).gpuId == "igpu");
     CHECK(settingsFrom(settingsFrom(gpuSettings).toJson()).toJson() == settingsFrom(gpuSettings).toJson());
     // Numbers count by value, whatever their notation.
-    const auto decimal = settingsFrom(R"({"version":1.0,"device":"auto","gpu_id":null,"memory_budget_gb":4,)"
-                                      R"("default_quality":null,"timeouts":{"idle_shutdown_s":900.0}})");
+    const auto decimal =
+        settingsFrom(R"({"version":1.0,"device":"auto","gpu_id":null,"memory_budget_gb":4,)"
+                     R"("default_quality":null,"cache_limit_gb":8,"timeouts":{"idle_shutdown_s":900.0}})");
     CHECK(decimal.idleShutdownSeconds == 900);
     CHECK(decimal.memoryBudgetGb == 4.0);
 
     for (
         const auto* invalid :
-        {R"({"version":1,"device":"gpu","gpu_id":null,"memory_budget_gb":null,"default_quality":null,"timeouts":{"idle_shutdown_s":600}})",
-         R"({"version":1,"device":"cpu","gpu_id":"x","memory_budget_gb":null,"default_quality":null,"timeouts":{"idle_shutdown_s":600}})",
-         R"({"version":1,"device":"auto","gpu_id":null,"memory_budget_gb":1,"default_quality":null,"timeouts":{"idle_shutdown_s":600}})",
-         R"({"version":1,"device":"auto","gpu_id":null,"memory_budget_gb":null,"default_quality":"great","timeouts":{"idle_shutdown_s":600}})",
-         R"({"version":1,"device":"auto","gpu_id":null,"memory_budget_gb":null,"default_quality":null,"timeouts":{"idle_shutdown_s":10}})",
-         R"({"version":2,"device":"auto","gpu_id":null,"memory_budget_gb":null,"default_quality":null,"timeouts":{"idle_shutdown_s":600}})"})
-    {
-        INFO(invalid);
-        const auto document = parse(invalid);
-        CHECK(EngineSettings::fromJson(document.root()).error().code == "invalid_settings");
-    }
+        {R"({"version":1,"device":"gpu","gpu_id":null,"memory_budget_gb":null,"default_quality":null,"cache_limit_gb":8,"timeouts":{"idle_shutdown_s":600}})",
+         R"({"version":1,"device":"cpu","gpu_id":"x","memory_budget_gb":null,"default_quality":null,"cache_limit_gb":8,"timeouts":{"idle_shutdown_s":600}})",
+         R"({"version":1,"device":"auto","gpu_id":null,"memory_budget_gb":1,"default_quality":null,"cache_limit_gb":8,"timeouts":{"idle_shutdown_s":600}})",
+         R"({"version":1,"device":"auto","gpu_id":null,"memory_budget_gb":null,"default_quality":"great","cache_limit_gb":8,"timeouts":{"idle_shutdown_s":600}})",
+         R"({"version":1,"device":"auto","gpu_id":null,"memory_budget_gb":null,"default_quality":null,"cache_limit_gb":8,"timeouts":{"idle_shutdown_s":10}})",
+         R"({"version":2,"device":"auto","gpu_id":null,"memory_budget_gb":null,"default_quality":null,"cache_limit_gb":8,"timeouts":{"idle_shutdown_s":600}})",
+         R"({"version":1,"device":"auto","gpu_id":null,"memory_budget_gb":null,"default_quality":null,"cache_limit_gb":0.5,"timeouts":{"idle_shutdown_s":600}})",
+         R"({"version":1,"device":"auto","gpu_id":null,"memory_budget_gb":null,"default_quality":null,"timeouts":{"idle_shutdown_s":600}})"})
+        checkInvalidSettings(invalid);
 }
 
 TEST_CASE("The settings file is created, replaced and read back; an invalid one is set aside", "[system]")

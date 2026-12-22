@@ -11,6 +11,10 @@
 #include "http/HttpServer.h"
 #include "http/SystemRoutes.h"
 #include "jobs/Scheduler.h"
+#include "models/Manifest.h"
+#include "models/ModelDownloads.h"
+#include "models/ModelManager.h"
+#include "storage/CacheStore.h"
 #include "system/Hardware.h"
 #include "system/Settings.h"
 
@@ -94,6 +98,28 @@ std::string healthJson(std::int64_t pid, std::chrono::steady_clock::time_point s
     return writer.toString();
 }
 
+// Job types register here as their tasks implement them (the audio jobs arrive with P3.3).
+Result<void> registerJobTypes(Scheduler& scheduler, ModelManager& models)
+{
+    const auto download = modelDownloadJobType(models);
+    if (!download.ok())
+        return download.error();
+    return scheduler.registerType(download.value());
+}
+
+// Keeps the cache within its size limit (ADR-042); kept takes and exports are never touched.
+void cleanUpCache(const StorageLocations& locations, const EngineSettings& settings, Log& log)
+{
+    const CacheStore cache(locations.cache, {locations.keptTakesDirectory(), locations.exportsDirectory()});
+    const auto cleanup = cache.cleanUp(settings.cacheLimitBytes());
+    if (cleanup.removedEntries > 0)
+    {
+        log.info("Cache cleanup: removed " + std::to_string(cleanup.removedEntries)
+                 + (cleanup.removedEntries == 1 ? " entry (" : " entries (") + std::to_string(cleanup.removedBytes)
+                 + " bytes); " + std::to_string(cleanup.remainingBytes) + " bytes remain");
+    }
+}
+
 // Removes the discovery file if it still describes this engine.
 void removeOwnDiscoveryFile(const juce::File& file, const std::string& token)
 {
@@ -162,9 +188,26 @@ int runEngine(const EngineOptions& options)
     SettingsStore settings(locations.value().appData.getChildFile("settings.json"));
     if (const auto loaded = settings.load(); !loaded.ok())
         log.warning(loaded.error().message);
+    cleanUpCache(locations.value(), settings.get(), log);
 
-    // Job types register here as their tasks implement them (models.download in P2.3, audio jobs from P3.3).
+    // The manifest is part of the engine; an incomplete one is refused (.claude/rules/engine.md).
+    const auto& manifest = Manifest::embedded();
+    if (!manifest.ok())
+    {
+        log.error(manifest.error().message);
+        return exitFailure;
+    }
+    // Declared before the scheduler: download jobs use it until the scheduler has stopped.
+    ModelManager models(manifest.value(), locations.value().models,
+                        locations.value().appData.getChildFile("model-checks.json"));
+    models.startVerifier();
+
     Scheduler scheduler;
+    if (const auto registered = registerJobTypes(scheduler, models); !registered.ok())
+    {
+        log.error(registered.error().message);
+        return exitFailure;
+    }
 
     // ggml's device queries are not documented as thread-safe; requests probe one at a time.
     std::mutex probeMutex;
@@ -189,7 +232,8 @@ int runEngine(const EngineOptions& options)
             { return healthJson(pid, startedSteady, backends.names().value_or(std::vector<std::string>{})); },
             .shutdown = [&] { shutdownRequested = true; },
             .jobs = &scheduler,
-            .system = &system});
+            .system = &system,
+            .models = &models});
 
     const auto port = server.bind();
     if (!port.ok())

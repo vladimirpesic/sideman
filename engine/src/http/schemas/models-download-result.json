@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "models-download-result.json",
+  "title": "Result of a models.download job (plan §8.6)",
+  "description": "folder is the models folder shown with the completion message (plan §8.9); downloaded_bytes counts what this job received over the network, total_bytes the size of the sets' files.",
+  "type": "object",
+  "properties": {
+    "sets": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "folder": { "type": "string", "minLength": 1 },
+    "downloaded_bytes": { "type": "integer", "minimum": 0 },
+    "total_bytes": { "type": "integer", "minimum": 1 }
+  },
+  "required": ["sets", "folder", "downloaded_bytes", "total_bytes"],
+  "additionalProperties": false
+}

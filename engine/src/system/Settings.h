@@ -5,6 +5,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <cstdint>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -23,14 +24,17 @@ struct EngineSettings
     };
 
     static constexpr int defaultIdleShutdownSeconds = 600;
+    static constexpr double defaultCacheLimitGb = 8.0;
 
     Device device = Device::automatic;
     std::string gpuId;
     std::optional<double> memoryBudgetGb;      // automatic when absent
     std::optional<std::string> defaultQuality; // "draft", "good" or "best"; the tier's when absent
+    double cacheLimitGb = defaultCacheLimitGb; // the cache's size limit (ADR-042)
     int idleShutdownSeconds = defaultIdleShutdownSeconds;
 
     [[nodiscard]] std::string toJson() const;
+    [[nodiscard]] std::int64_t cacheLimitBytes() const noexcept;
     // From a value valid against settings.json; error "invalid_settings" with the place and the problem.
     static Result<EngineSettings> fromJson(json::Value value);
 };

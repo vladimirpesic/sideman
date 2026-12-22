@@ -122,6 +122,8 @@ JobType typeNamed(std::string name, Worker worker, std::function<Result<std::str
 Result<std::string> countSteps(json::Value params, JobContext& context)
 {
     const auto steps = params["steps"].asInt64().value_or(0);
+    if (context.jobId().size() != 36 || context.pauseRequested())
+        return makeError("unexpected_context", "The job id is not a UUID, or a pause is requested.");
     for (std::int64_t step = 1; step <= steps; ++step)
     {
         context.setProgress("counting", step, steps);
@@ -131,13 +133,22 @@ Result<std::string> countSteps(json::Value params, JobContext& context)
     return std::string(R"({"counted":)") + std::to_string(steps) + "}";
 }
 
-// A pausable transfer of params.chunks chunks, counting them in `chunks`.
-Result<std::string> transferChunks(std::atomic<int>& chunks, json::Value params, JobContext& context)
+// A pausable transfer of params.chunks chunks, counting them in `chunks`; `pausesSeen` counts the pause requests it
+// noticed before waiting.
+Result<std::string> transferChunks(std::atomic<int>& chunks, std::atomic<int>& pausesSeen, json::Value params,
+                                   JobContext& context)
 {
     const auto total = params["chunks"].asInt64().value_or(0);
     for (std::int64_t chunk = 0; chunk < total; ++chunk)
     {
-        if (!context.waitWhilePaused())
+        // As a download does: notice the request, release what is held, then wait.
+        if (context.pauseRequested())
+        {
+            pausesSeen.fetch_add(1);
+            if (!context.waitWhilePaused())
+                return makeError("cancelled", "Stopped.");
+        }
+        if (context.cancelled())
             return makeError("cancelled", "Stopped.");
         chunks.fetch_add(1);
         context.setProgress("download", chunk + 1, total);
@@ -146,12 +157,13 @@ Result<std::string> transferChunks(std::atomic<int>& chunks, json::Value params,
     return std::string("{}");
 }
 
-// Registers "test.download" (pausable, counting into `chunks`) and "test.plain" (not pausable).
-void addTransferTypes(Scheduler& scheduler, std::atomic<int>& chunks)
+// Registers "test.download" (pausable, counting into `chunks` and `pausesSeen`) and "test.plain" (not pausable).
+void addTransferTypes(Scheduler& scheduler, std::atomic<int>& chunks, std::atomic<int>& pausesSeen)
 {
-    add(scheduler, typeNamed(
-                       "test.download", Worker::download, [&chunks](json::Value params, JobContext& context)
-                       { return transferChunks(chunks, params, context); }, true));
+    add(scheduler,
+        typeNamed(
+            "test.download", Worker::download, [&chunks, &pausesSeen](json::Value params, JobContext& context)
+            { return transferChunks(chunks, pausesSeen, params, context); }, true));
     add(scheduler, typeNamed("test.plain", Worker::light,
                              [](json::Value, JobContext&) -> Result<std::string> { return std::string("{}"); }));
 }
@@ -416,7 +428,8 @@ TEST_CASE("A running pausable job pauses and resumes", "[jobs]")
 {
     Scheduler scheduler;
     std::atomic<int> chunks{0};
-    addTransferTypes(scheduler, chunks);
+    std::atomic<int> pausesSeen{0};
+    addTransferTypes(scheduler, chunks, pausesSeen);
 
     const auto id = submitted(scheduler, "test.download", R"({"chunks":400})");
     waitForState(scheduler, id, JobState::running);
@@ -433,6 +446,7 @@ TEST_CASE("A running pausable job pauses and resumes", "[jobs]")
     CHECK(scheduler.resume(id).value().state == JobState::running);
     CHECK(finished(scheduler, id).state == JobState::succeeded);
     CHECK(chunks.load() == 400);
+    CHECK(pausesSeen.load() == 1); // the handler saw the request before it waited
     CHECK(scheduler.pause(id).error().code == "job_state_conflict");
     CHECK(scheduler.resume(id).error().code == "job_state_conflict");
 }
@@ -441,7 +455,8 @@ TEST_CASE("A queued pausable job paused in the queue waits until it is resumed",
 {
     Scheduler scheduler;
     std::atomic<int> chunks{0};
-    addTransferTypes(scheduler, chunks);
+    std::atomic<int> pausesSeen{0};
+    addTransferTypes(scheduler, chunks, pausesSeen);
 
     const auto first = submitted(scheduler, "test.download", R"({"chunks":200})");
     waitForState(scheduler, first, JobState::running);
@@ -460,7 +475,8 @@ TEST_CASE("Jobs of other types cannot be paused", "[jobs]")
 {
     Scheduler scheduler;
     std::atomic<int> chunks{0};
-    addTransferTypes(scheduler, chunks);
+    std::atomic<int> pausesSeen{0};
+    addTransferTypes(scheduler, chunks, pausesSeen);
 
     const auto plain = submitted(scheduler, "test.plain");
     CHECK(scheduler.pause(plain).error().code == "job_not_pausable");

@@ -107,6 +107,21 @@ jobs:
         run: cmake --preset ci-linux -DVulkan_GLSLC_EXECUTABLE="$(find ~/vulkan-sdk -name glslc -type f)"
       - name: Build
         run: cmake --build --preset ci-linux
+      - name: Cache the core model set
+        uses: actions/cache@v6
+        with:
+          path: ~/sideman-models
+          key: models-ace-core-${{ hashFiles('engine/models/manifest.json') }}
+      - name: Fetch and verify the core model set (P0.7)
+        run: python3 tools/models/fetch_models.py --set ace-core --dir ~/sideman-models
+      - name: Model download test prerequisites (P2.3)
+        run: |
+          # A real 16 MiB RAM disk for the free-space test (plan §10.1); the cached core set saves the download test
+          # from fetching the text encoder (it downloads the VAE itself).
+          sudo mkdir -p /mnt/sideman-small
+          sudo mount -t tmpfs -o size=16m,mode=1777 sideman-small /mnt/sideman-small
+          echo "SIDEMAN_TEST_SMALL_VOLUME=/mnt/sideman-small" >> "$GITHUB_ENV"
+          echo "SIDEMAN_TEST_MODELS_DIR=$HOME/sideman-models" >> "$GITHUB_ENV"
       - name: Unit, integration and host-load tests (T1, T2, T5)
         run: ctest --preset ci-linux -L "unit|integration|hostload"
       - name: Hardware probe snapshot (P2.2)
@@ -143,13 +158,6 @@ jobs:
         run: |
           python3 tools/ci/run_clap_validator.py --clap-validator "$RUNNER_TEMP/clap-validator/clap-validator" \
             build/ci-linux/plugins/sideman/Sideman_artefacts/Release/CLAP/Sideman/Sideman.clap
-      - name: Cache the core model set
-        uses: actions/cache@v6
-        with:
-          path: ~/sideman-models
-          key: models-ace-core-${{ hashFiles('engine/models/manifest.json') }}
-      - name: Fetch and verify the core model set (P0.7)
-        run: python3 tools/models/fetch_models.py --set ace-core --dir ~/sideman-models
       - name: Collect the plugin and test host
         run: |
           mkdir -p artifact
@@ -238,6 +246,21 @@ jobs:
         run: cmake --preset ${{ matrix.preset }}
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
+      - name: Cache the core model set
+        uses: actions/cache@v6
+        with:
+          path: ~/sideman-models
+          key: models-ace-core-${{ hashFiles('engine/models/manifest.json') }}
+      - name: Fetch and verify the core model set (P0.7)
+        run: python3 tools/models/fetch_models.py --set ace-core --dir ~/sideman-models
+      - name: Model download test prerequisites (P2.3)
+        run: |
+          # A real 16 MiB RAM disk for the free-space test (plan §10.1); the cached core set saves the download test
+          # from fetching the text encoder (it downloads the VAE itself).
+          sudo mkdir -p /mnt/sideman-small
+          sudo mount -t tmpfs -o size=16m,mode=1777 sideman-small /mnt/sideman-small
+          echo "SIDEMAN_TEST_SMALL_VOLUME=/mnt/sideman-small" >> "$GITHUB_ENV"
+          echo "SIDEMAN_TEST_MODELS_DIR=$HOME/sideman-models" >> "$GITHUB_ENV"
       - name: Unit, integration and host-load tests
         run: ctest --preset ${{ matrix.preset }} -L "unit|integration|hostload"
 
@@ -258,6 +281,21 @@ jobs:
         run: cmake --preset coverage
       - name: Build
         run: cmake --build --preset coverage
+      - name: Cache the core model set
+        uses: actions/cache@v6
+        with:
+          path: ~/sideman-models
+          key: models-ace-core-${{ hashFiles('engine/models/manifest.json') }}
+      - name: Fetch and verify the core model set (P0.7)
+        run: python3 tools/models/fetch_models.py --set ace-core --dir ~/sideman-models
+      - name: Model download test prerequisites (P2.3)
+        run: |
+          # A real 16 MiB RAM disk for the free-space test (plan §10.1); the cached core set saves the download test
+          # from fetching the text encoder (it downloads the VAE itself).
+          sudo mkdir -p /mnt/sideman-small
+          sudo mount -t tmpfs -o size=16m,mode=1777 sideman-small /mnt/sideman-small
+          echo "SIDEMAN_TEST_SMALL_VOLUME=/mnt/sideman-small" >> "$GITHUB_ENV"
+          echo "SIDEMAN_TEST_MODELS_DIR=$HOME/sideman-models" >> "$GITHUB_ENV"
       - name: Tests
         run: ctest --preset coverage -L "unit|integration|hostload"
       - name: Line coverage of at least 80 % (plan §10.5)

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "settings.json",
   "title": "The engine's settings: GET /v1/settings, the body of PUT /v1/settings, and <app data>/settings.json",
-  "description": "device auto follows the hardware tiers of plan §8.7; gpu names a graphics device by the id of GET /v1/system. Absent budget or quality (null) means the tier's.",
+  "description": "device auto follows the hardware tiers of plan §8.7; gpu names a graphics device by the id of GET /v1/system. Absent budget or quality (null) means the tier's. cache_limit_gb caps the cache of song captures, analyses and takes (entries used in the last 24 hours are kept even above it).",
   "type": "object",
   "properties": {
     "version": { "const": 1 },
@@ -10,6 +10,7 @@
     "gpu_id": { "type": ["string", "null"] },
     "memory_budget_gb": { "type": ["number", "null"], "minimum": 2, "maximum": 1024 },
     "default_quality": { "enum": ["draft", "good", "best", null] },
+    "cache_limit_gb": { "type": "number", "minimum": 1, "maximum": 1024 },
     "timeouts": {
       "type": "object",
       "properties": {
@@ -19,7 +20,7 @@
       "additionalProperties": false
     }
   },
-  "required": ["version", "device", "gpu_id", "memory_budget_gb", "default_quality", "timeouts"],
+  "required": ["version", "device", "gpu_id", "memory_budget_gb", "default_quality", "cache_limit_gb", "timeouts"],
   "additionalProperties": false,
   "anyOf": [
     { "properties": { "device": { "enum": ["auto", "cpu"] }, "gpu_id": { "type": "null" } } },
