@@ -330,6 +330,8 @@ private:
     void timerCallback() override;
     void update();
     void updateSpan();
+    // Asks the engine how long a take of the song at this quality is expected to take (msg.generate.etaPerTake).
+    void requestEstimate();
     // The row of controls: all of the region, less the note line under it.
     [[nodiscard]] juce::Rectangle<int> rowArea() const;
     [[nodiscard]] int rowEnd() const;
@@ -349,6 +351,8 @@ private:
     ui::SegmentedControl takes;
     ui::SegmentedControl length; // without a song, when the host has no usable selection or loop
     juce::String note;           // under Quality
+    juce::String etaLine;        // "{eta} per take" from the engine's measurements on this computer
+    std::string estimatedFor;    // the quality and length it was asked for
     juce::String spanText;       // the selection or loop the part covers, in place of Length
     ui::SidemanButton generate;
     ui::SidemanButton cancel;

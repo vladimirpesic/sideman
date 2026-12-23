@@ -283,7 +283,7 @@ int runEngine(const EngineOptions& options)
         log.error(registered.error().message);
         return exitFailure;
     }
-    SystemServices system{.settings = &settings, .hardware = probe};
+    SystemServices system{.settings = &settings, .timings = &timings, .hardware = probe};
     const auto idleTimeout = [&]
     {
         return options.idleTimeout.value_or(std::chrono::seconds(settings.get().idleShutdownSeconds));

@@ -337,6 +337,15 @@ TEST_CASE("GET /v1/system reports the computer and the engine's choice for it", 
     CHECK(selection["sets"]["core"].asString() == "ace-core");
     CHECK(selection["notice"].isNull());
     expectJobError(rawRequest(port, "GET", "/v1/system", ""), 401, "unauthorized");
+
+    // Before a take was measured on this computer, no estimate; bad parameters are refused.
+    const auto estimate = jobRequest(port, token, "GET", "/v1/estimate?quality=good&duration_s=30");
+    REQUIRE(estimate);
+    CHECK(estimate->status == 200);
+    expectSchemaValid(estimate, "estimate.json");
+    CHECK(parseBody(estimate).root()["seconds_per_take"].isNull());
+    expectJobError(jobRequest(port, token, "GET", "/v1/estimate?quality=great&duration_s=30"), 400, "invalid_request");
+    expectJobError(jobRequest(port, token, "GET", "/v1/estimate?quality=good&duration_s=30.5"), 400, "invalid_request");
 }
 
 TEST_CASE("Settings are replaced through the API, followed by the engine and kept across restarts", "[engine][system]")

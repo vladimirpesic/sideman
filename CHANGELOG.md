@@ -164,6 +164,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `tools/ci/validate_musicxml.py` and `check_smf.py` check every file the tests write (ADR-062).
 - Transcriber (P8.1, P8.3, in progress): the reference export of the model's weights and data runs in its own
   workflow; the engine's note creation (note events from the activation maps, with pitch bends) is in place.
+- Under Quality, Generate shows how long a take of the song takes on this computer ("About 3 min per take"), or
+  "Timing appears after the first take" before one was measured: `GET /v1/estimate` (P7.5).
 - Settings (P7.7, in progress): a slide-over from the header with the sound engine's folder and components (status,
   Download, Repair, total on disk), the device, default quality and memory budget, *Hear the first take
   automatically*, *Embed takes in this project* (a project opens complete on another computer), theme (dark,

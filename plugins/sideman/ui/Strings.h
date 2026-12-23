@@ -192,6 +192,8 @@ inline constexpr const char* etaUnderMinute = "Less than a minute";  // UX_SPEC 
 inline constexpr const char* etaMinutes = "About {n} min";
 inline constexpr const char* etaHours = "About {h} h {m} min";
 inline constexpr const char* noSong = "No song yet: Sideman plays the part on its own."; // ui.generate.noSong
+inline constexpr const char* etaPerTake = "{eta} per take";                              // msg.generate.etaPerTake
+inline constexpr const char* etaUnknown = "Timing appears after the first take";         // msg.generate.etaUnknown
 inline constexpr const char* length = "Length";                                          // ui.generate.length
 inline constexpr std::array<const char*, 4> lengthChoices{"15 s", "30 s", "1 min", "2 min"};
 inline constexpr const char* lengthFromSelection =

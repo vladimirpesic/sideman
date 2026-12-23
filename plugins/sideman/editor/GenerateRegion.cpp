@@ -1,5 +1,6 @@
 #include "editor/Regions.h"
 
+#include "common/Json.h"
 #include "ui/Format.h"
 #include "ui/Strings.h"
 #include "ui/TooltipText.h"
@@ -304,11 +305,37 @@ void GenerateRegion::timerCallback()
     }
 }
 
+void GenerateRegion::requestEstimate()
+{
+    const auto& song = session.song();
+    if (song.state == Session::SongState::none || core.engineStatus().state != SidemanCore::EngineState::ready)
+        return;
+    const auto seconds = std::clamp(static_cast<int>(std::lround(song.durationSeconds)), 1, 240);
+    const auto key = session.quality() + ":" + std::to_string(seconds);
+    if (key == estimatedFor)
+        return;
+    estimatedFor = key;
+    core.get("/v1/estimate?quality=" + session.quality() + "&duration_s=" + std::to_string(seconds),
+             [safe = juce::Component::SafePointer<GenerateRegion>(this)](Result<std::string> answer)
+             {
+                 auto* self = safe.getComponent();
+                 if (self == nullptr || !answer.ok())
+                     return;
+                 const auto document = json::Document::parse(answer.value());
+                 if (!document.ok())
+                     return;
+                 const auto perTake = document.value().root()["seconds_per_take"].asNumber();
+                 self->etaLine = perTake ? utf8(strings::editor::etaPerTake).replace("{eta}", ui::etaText(*perTake))
+                                         : utf8(strings::editor::etaUnknown);
+                 self->update();
+             });
+}
+
 void GenerateRegion::updateSpan()
 {
     const bool busy = !session.generation().jobId.empty();
     const bool withSong = session.song().state != Session::SongState::none;
-    note = withSong ? juce::String() : utf8(strings::editor::noSong);
+    note = withSong ? etaLine : utf8(strings::editor::noSong);
     spanText = {};
     if (withSong || busy)
     {
@@ -337,6 +364,7 @@ void GenerateRegion::update()
     const bool busy = !session.generation().jobId.empty();
     for (auto* control : std::initializer_list<juce::Component*>{&quality, &takes, &options, &generate})
         control->setVisible(!busy);
+    requestEstimate();
     updateSpan();
     for (auto* progress : std::initializer_list<juce::Component*>{&cancel, &ring, &phases})
         progress->setVisible(busy);

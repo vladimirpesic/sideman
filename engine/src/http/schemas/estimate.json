@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "estimate.json",
+  "title": "GET /v1/estimate?quality=…&duration_s=… response (plan §8.6, §8.7)",
+  "description": "How long one take of that length and quality is expected to take on the chosen device, from the timings measured there; null before a take was measured on it.",
+  "type": "object",
+  "properties": {
+    "seconds_per_take": { "type": ["number", "null"], "minimum": 0 }
+  },
+  "required": ["seconds_per_take"],
+  "additionalProperties": false
+}

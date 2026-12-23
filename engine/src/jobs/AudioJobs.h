@@ -16,6 +16,7 @@ class PathGuard;
 class Scheduler;
 class SettingsStore;
 class TimingsStore;
+struct TierChoice;
 
 // What the audio jobs use from the engine.
 struct AudioServices
@@ -39,4 +40,9 @@ struct AudioServices
 // (400 path_outside_allowed, file_not_found). Takes go to <cache>/results/<job id>/take<n>.wav; a song's encoding is
 // kept in <cache>/analysis/<analysis id>/ and reused by generations that name it.
 Result<void> registerAudioJobs(Scheduler& scheduler, AudioServices& services);
+
+// How long one take of `durationSeconds` at `steps` is expected to take on the chosen device, from the timings measured
+// there (plan §8.7): the performer's steps and the decoder's tiles; nothing before a take was measured.
+std::optional<double> expectedTakeSeconds(const TimingsStore& timings, const TierChoice& choice, double durationSeconds,
+                                          int steps);
 } // namespace sideman::engine

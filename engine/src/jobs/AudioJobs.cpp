@@ -412,6 +412,26 @@ Result<std::vector<std::string>> writeTakes(const AudioServices& services, const
     return paths;
 }
 
+} // namespace
+
+std::optional<double> expectedTakeSeconds(const TimingsStore& timings, const TierChoice& choice, double durationSeconds,
+                                          int steps)
+{
+    const auto device = choice.timingsKey();
+    const auto perStep = timings.estimate(device, "performer_step:" + choice.performer);
+    if (!perStep)
+        return std::nullopt;
+    double seconds = *perStep * durationSeconds * steps;
+    if (const auto perTile = timings.estimate(device, "decoder_tile"))
+    {
+        const auto frames = durationSeconds * AceAdapter::latentRate;
+        seconds += *perTile * (frames <= decoderChunk ? 1.0 : std::ceil(frames / decoderStride));
+    }
+    return seconds;
+}
+
+namespace
+{
 void recordPerformance(const AudioServices& services, const TierChoice& choice, const std::string& performer,
                        const AcePerformance& performance, std::size_t takes, double durationSeconds)
 {

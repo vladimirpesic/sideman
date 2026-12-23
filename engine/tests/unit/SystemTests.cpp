@@ -4,6 +4,7 @@
 
 #include "common/Json.h"
 #include "http/Schemas.h"
+#include "jobs/AudioJobs.h"
 #include "system/Hardware.h"
 #include "system/Settings.h"
 #include "system/Tiers.h"
@@ -418,4 +419,21 @@ TEST_CASE("Timings follow new measurements a third of the way and survive a rest
     CHECK(broken.load().error().code == "invalid_timings");
     CHECK_FALSE(broken.estimate("cpu:x", "dit_step").has_value());
     CHECK(file.getSiblingFile("timings.json.invalid").existsAsFile());
+}
+
+TEST_CASE("A take's expected time comes from the performer's and the decoder's measured timings", "[system]")
+{
+    const test::ScopedTestStorage storage;
+    TimingsStore store(storage.locations().appData.getChildFile("timings.json"));
+    REQUIRE(store.load().ok());
+    TierChoice choice;
+    choice.performer = "ace-dit-base-Q8_0";
+    CHECK_FALSE(expectedTakeSeconds(store, choice, 30.0, 32).has_value()); // nothing measured yet
+    // Seconds per step per second of take, and per decoder tile.
+    REQUIRE(store.record(choice.timingsKey(), "performer_step:ace-dit-base-Q8_0", 0.01).ok());
+    CHECK(near(expectedTakeSeconds(store, choice, 30.0, 32), 0.01 * 30.0 * 32));
+    REQUIRE(store.record(choice.timingsKey(), "decoder_tile", 4.0).ok());
+    CHECK(near(expectedTakeSeconds(store, choice, 30.0, 32), (0.01 * 30.0 * 32) + 4.0));
+    // A 60 s take needs two decoder tiles (1500 latent frames).
+    CHECK(near(expectedTakeSeconds(store, choice, 60.0, 20), (0.01 * 60.0 * 20) + 8.0));
 }
