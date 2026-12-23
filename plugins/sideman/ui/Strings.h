@@ -66,6 +66,26 @@ inline constexpr const char* chipBody =
 inline constexpr const char* chipRemove = "Remove “{chip}”";     // tip.describe.chipRemove
 } // namespace guide
 
+// Progress phases (UX_SPEC §9.2); the phase list shows the ones that apply, in this order.
+namespace phase
+{
+inline constexpr const char* queued = "Waiting for another Sideman to finish…"; // phase.queued
+inline constexpr const char* preparing = "Getting the sound engine ready…";     // phase.preparing
+inline constexpr const char* reading = "Reading the song…";                     // phase.reading
+inline constexpr const char* writing = "Writing the {part}…";                   // phase.writing
+inline constexpr const char* rendering = "Rendering audio…";                    // phase.rendering
+inline constexpr const char* pickingOut = "Picking out the {instrument}…";      // phase.pickingOut
+inline constexpr const char* locking = "Locking to the grid…";                  // phase.locking
+inline constexpr const char* listening = "Sideman is listening to the song…";   // phase.listening
+inline constexpr const char* notes = "Writing out the notes…";                  // phase.notes
+inline constexpr const char* fitting = "Fitting to {bpm} BPM…";                 // phase.fitting
+inline constexpr const char* polishing = "Polishing…";                          // phase.polishing
+inline constexpr const char* download = "Downloading the sound engine";         // phase.download
+inline constexpr const char* checking = "Checking the downloaded files…";       // phase.checking
+inline constexpr const char* stopping = "Stopping…";                            // ui.generate.stopping
+inline constexpr const char* announcement = "{phase}";                          // a11y.phase
+} // namespace phase
+
 namespace settings
 {
 inline constexpr const char* reduceMotion = "Reduce motion & effects"; // ui.settings.reduceMotion

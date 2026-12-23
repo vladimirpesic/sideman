@@ -1458,6 +1458,20 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   thumb in the on-accent colour; the thumb slides in 120 ms (at once with reduced motion); click, Space or Enter
   switches it. Tests (T1): the slide, the input and reports, disabled input, the accent fill drawn when on, the label
   and switch fitting.
+- **Progress ring** (`ui/ProgressRing`, UX_SPEC §4, §12): 40 px (3 px stroke) or 16 px (2 px) with a track of 12 %
+  primary text and an accent arc from 12 o'clock with round caps; determinate, the arc eases to each new fraction in
+  200 ms (easeInOutCubic, as in the prototype) with the percentage inside large rings (caption strong at 10 px with
+  tabular figures, the prototype's size); indeterminate, a 30 % arc turns once per 1.2 s (the shimmer period); done,
+  the full ring with a tick; cancelled, the arc keeps the last progress in secondary text. With reduced motion the
+  fill jumps and the arc stands still (§12: "static ring with percentage"). Esc while it has focus asks to cancel
+  (D19); screen readers see a read-only progress bar. Tests (T1): the eased fill and the jump, the percentage, the
+  sweep, done and cancelled, Esc, the arc drawn in the accent.
+- **Phase list** (`ui/PhaseList`, UX_SPEC §4, §9.2): three 16 px lines (the phase before the current one, the current
+  one and what follows); finished phases ticked in the success colour, the current one in caption strong with its
+  ellipsis counting up every 300 ms (a quarter of the shimmer period; it stands still with reduced motion),
+  upcoming ones bulleted in secondary text; the current phase is the accessible title and each new one is announced
+  (at most every 2 s, §9.5). The §9.2 phase copy is in `Strings.h`. Tests (T1): the window of lines, the states, the
+  ellipsis on a stepped clock and with reduced motion, the title.
 - **Accessibility:** controls that are on or off (toggle, description chip, segment) use
   `CheckableAccessibilityHandler` (`ui/Accessible.h`), so screen readers hear whether they are checked; the tooltips
   of the segmented control and the toggle are also their accessible descriptions. JUCE creates accessibility handlers

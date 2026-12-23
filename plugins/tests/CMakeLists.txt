@@ -139,6 +139,8 @@ if(SIDEMAN_BUILD_PLUGINS)
             unit/ButtonTests.cpp
             unit/CheckLineTests.cpp
             unit/DescriptionChipTests.cpp
+            unit/PhaseListTests.cpp
+            unit/ProgressRingTests.cpp
             unit/SegmentedControlTests.cpp
             unit/ThemeTests.cpp
             unit/ToggleTests.cpp
@@ -148,6 +150,8 @@ if(SIDEMAN_BUILD_PLUGINS)
             ../sideman/ui/CheckLine.cpp
             ../sideman/ui/DescriptionChip.cpp
             ../sideman/ui/Motion.cpp
+            ../sideman/ui/PhaseList.cpp
+            ../sideman/ui/ProgressRing.cpp
             ../sideman/ui/SegmentedControl.cpp
             ../sideman/ui/SidemanLookAndFeel.cpp
             ../sideman/ui/Theme.cpp

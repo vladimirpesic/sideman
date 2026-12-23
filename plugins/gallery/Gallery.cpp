@@ -11,6 +11,8 @@
 #include "ui/Buttons.h"
 #include "ui/CheckLine.h"
 #include "ui/DescriptionChip.h"
+#include "ui/PhaseList.h"
+#include "ui/ProgressRing.h"
 #include "ui/SegmentedControl.h"
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/Strings.h"
@@ -18,6 +20,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <utility>
@@ -28,7 +31,7 @@ namespace
 using namespace sideman::ui;
 
 constexpr int columnWidth = 840;
-constexpr int rowHeight = 36;
+constexpr int rowHeight = 36; // at least; taller items get their height and 8 px
 constexpr int labelWidth = 140;
 constexpr int margin = 24;
 // Longer than the longest transition (tokens motion.durations.maximum), so a render shows the settled states.
@@ -65,6 +68,13 @@ public:
                      segmented(SegmentedControl::Size::small, {"1", "2", "4"}, 2)));
         addRow("Toggle", items(toggle("Show tips and hints", false), toggle("Write out notes automatically", true),
                                disabled(toggle("Reduce motion & effects", true))));
+        addRow("Progress ring", items(ring(ProgressRing::largeDiameter, ProgressRing::State::determinate, 0.42),
+                                      ring(ProgressRing::largeDiameter, ProgressRing::State::indeterminate, 0.0),
+                                      ring(ProgressRing::largeDiameter, ProgressRing::State::done, 1.0),
+                                      ring(ProgressRing::largeDiameter, ProgressRing::State::cancelled, 0.6),
+                                      ring(ProgressRing::smallDiameter, ProgressRing::State::determinate, 0.7),
+                                      ring(ProgressRing::smallDiameter, ProgressRing::State::indeterminate, 0.0)));
+        addRow("Phase list", items(phases()), true);
         addRow("Balance dots", items(dots({false, false, false, false}), dots({true, true, false, false}),
                                      dots({true, true, true, true})));
         addRow("Description chips", items(chip("warm round tone", true, false),
@@ -83,7 +93,7 @@ public:
         std::vector<std::unique_ptr<juce::Component>> lineRow;
         lineRow.push_back(std::move(line));
         addRow("Check line", std::move(lineRow), true);
-        setSize(columnWidth, margin + 32 + (static_cast<int>(rows.size()) * rowHeight) + margin);
+        setSize(columnWidth, rowTop(rows.size()) + margin);
     }
 
     ~ThemeColumn() override
@@ -109,7 +119,7 @@ public:
         g.setColour(look.palette().textSecondary);
         for (std::size_t i = 0; i < rows.size(); ++i)
         {
-            g.drawText(rows[i].label, margin, rowTop(i), labelWidth, rowHeight, juce::Justification::centredLeft);
+            g.drawText(rows[i].label, margin, rowTop(i), labelWidth, rows[i].height, juce::Justification::centredLeft);
         }
     }
 
@@ -121,8 +131,8 @@ public:
             for (auto& item : rows[i].items)
             {
                 const int width = rows[i].fill ? getWidth() - x - margin : widthOf(*item);
-                const int height = rows[i].fill ? CheckLine::lineHeight : itemHeight(*item);
-                item->setBounds(x, rowTop(i) + ((rowHeight - height) / 2), width, height);
+                const int height = itemHeight(*item);
+                item->setBounds(x, rowTop(i) + ((rows[i].height - height) / 2), width, height);
                 x += width + static_cast<int>(tokens::spacing::m);
             }
         }
@@ -134,6 +144,7 @@ private:
         juce::String label;
         std::vector<std::unique_ptr<juce::Component>> items;
         bool fill = false;
+        int height = rowHeight;
     };
 
     // The components of one row.
@@ -191,6 +202,39 @@ private:
         return control;
     }
 
+    static std::unique_ptr<juce::Component> ring(float diameter, ProgressRing::State state, double fraction)
+    {
+        auto progress = std::make_unique<ProgressRing>(diameter);
+        switch (state)
+        {
+        case ProgressRing::State::determinate:
+            progress->setProgress(fraction);
+            break;
+        case ProgressRing::State::indeterminate:
+            progress->setIndeterminate();
+            break;
+        case ProgressRing::State::done:
+            progress->setDone();
+            break;
+        case ProgressRing::State::cancelled:
+            progress->setProgress(fraction);
+            progress->setCancelled();
+            break;
+        }
+        return progress;
+    }
+
+    static std::unique_ptr<juce::Component> phases()
+    {
+        namespace phase = sideman::strings::phase;
+        auto list = std::make_unique<PhaseList>();
+        list->setPhases({utf8(phase::preparing), utf8(phase::reading),
+                         utf8(phase::writing).replace("{part}", "bass part"), utf8(phase::rendering),
+                         utf8(phase::locking)},
+                        2);
+        return list;
+    }
+
     static std::unique_ptr<juce::Component> chip(const char* phrase, bool on, bool menuOpen)
     {
         auto descriptionChip = std::make_unique<DescriptionChip>(phrase);
@@ -209,6 +253,8 @@ private:
             return control->idealWidth();
         if (const auto* control = dynamic_cast<const Toggle*>(&item))
             return control->idealWidth();
+        if (dynamic_cast<const ProgressRing*>(&item) != nullptr)
+            return item.getWidth();
         return dynamic_cast<const BalanceDots&>(item).idealWidth();
     }
 
@@ -220,18 +266,34 @@ private:
             return control->idealHeight();
         if (dynamic_cast<const Toggle*>(&item) != nullptr)
             return tokens::layout::hitTarget;
+        if (dynamic_cast<const ProgressRing*>(&item) != nullptr)
+            return item.getHeight();
+        if (dynamic_cast<const CheckLine*>(&item) != nullptr)
+            return CheckLine::lineHeight;
+        if (dynamic_cast<const PhaseList*>(&item) != nullptr)
+            return PhaseList::idealHeight();
         if (const auto* button = dynamic_cast<const SidemanButton*>(&item))
             return button->kind() == SidemanButton::Kind::icon ? tokens::layout::hitTarget : 32;
         return 24;
     }
 
-    static int rowTop(std::size_t index) { return margin + 32 + (static_cast<int>(index) * rowHeight); }
+    [[nodiscard]] int rowTop(std::size_t index) const
+    {
+        int top = margin + 32;
+        for (std::size_t i = 0; i < index; ++i)
+            top += rows[i].height;
+        return top;
+    }
 
     void addRow(const juce::String& label, std::vector<std::unique_ptr<juce::Component>> items, bool fill = false)
     {
+        int height = rowHeight;
         for (auto& item : items)
+        {
             addAndMakeVisible(*item);
-        rows.push_back({label, std::move(items), fill});
+            height = std::max(height, itemHeight(*item) + 8);
+        }
+        rows.push_back({label, std::move(items), fill, height});
     }
 
     SidemanLookAndFeel look;

@@ -9,6 +9,8 @@ target_sources(sideman-gallery PRIVATE
     ../sideman/ui/CheckLine.cpp
     ../sideman/ui/DescriptionChip.cpp
     ../sideman/ui/Motion.cpp
+    ../sideman/ui/PhaseList.cpp
+    ../sideman/ui/ProgressRing.cpp
     ../sideman/ui/SegmentedControl.cpp
     ../sideman/ui/SidemanLookAndFeel.cpp
     ../sideman/ui/Theme.cpp
