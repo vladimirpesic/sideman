@@ -88,6 +88,7 @@ public:
                  ui::SegmentedControl::Size::small)
         , tips(utf8(copy::tips))
         , tour(ui::SidemanButton::Kind::text, utf8(copy::tour))
+        , userGuide(ui::SidemanButton::Kind::text, utf8(copy::userGuide), ui::tokens::icons::userGuide)
         , licences(ui::SidemanButton::Kind::text, utf8(copy::licences))
         , diagnostics(ui::SidemanButton::Kind::text, utf8(copy::diagnostics), ui::tokens::icons::copy)
     {
@@ -181,6 +182,15 @@ public:
             if (auto* panel = findParentComponentOfClass<SettingsPanel>())
                 panel->requestClose();
         };
+        userGuide.setTooltip(withBody(copy::userGuide, copy::userGuideBody));
+        userGuide.onClick = [this]
+        {
+            // The guide installed with Sideman, never a web address (UX_SPEC D14).
+            const auto guide = documentInPluginPackage(
+                juce::File::getSpecialLocation(juce::File::currentExecutableFile), "USER_GUIDE.md");
+            if (!guide.existsAsFile() || !guide.startAsProcess())
+                toast.show(utf8(copy::licencesMissing).replace("{document}", utf8(copy::userGuide)));
+        };
         licences.setTooltip(withBody(copy::licences, copy::licencesBody));
         licences.onClick = [this]
         {
@@ -193,7 +203,7 @@ public:
         };
         for (auto* component : std::initializer_list<juce::Component*>{
                  &showFolder, &device, &quality, &memory, &notesAuto, &midiTiming, &pitchBends, &autoSelect, &embed,
-                 &theme, &motion, &tips, &tour, &licences, &diagnostics})
+                 &theme, &motion, &tips, &tour, &userGuide, &licences, &diagnostics})
             addAndMakeVisible(component);
         setup.changes().addChangeListener(this);
         session.changes().addChangeListener(this);
@@ -302,6 +312,8 @@ public:
         control(tips, rowHeight);
         tour.setBounds(0, y, tour.idealWidth(), tour.idealHeight());
         y += tour.idealHeight() + 4;
+        userGuide.setBounds(0, y, userGuide.idealWidth(), userGuide.idealHeight());
+        y += userGuide.idealHeight() + 4;
         text(utf8(copy::sectionAbout), true);
         text(utf8(copy::version).replace("{version}", juce::String(product::version)));
         licences.setBounds(0, y, licences.idealWidth(), licences.idealHeight());
@@ -518,6 +530,7 @@ private:
     ui::SegmentedControl motion;
     ui::Toggle tips;
     ui::SidemanButton tour;
+    ui::SidemanButton userGuide;
     ui::SidemanButton licences;
     ui::SidemanButton diagnostics;
     std::vector<std::pair<std::string, std::optional<std::string>>> deviceIds; // device and GPU per item

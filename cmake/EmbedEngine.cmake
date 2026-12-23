@@ -1,6 +1,7 @@
 # Puts the engine and the licence notices into each plugin package (plan §7, §8.3, §9.5):
 #   <bundle>/Contents/Resources/engine/<platform>/sideman-engine[.exe] + ggml libraries and backend modules
 #   <bundle>/Contents/Resources/licenses/THIRD_PARTY_NOTICES.md
+#   <bundle>/Contents/Resources/docs/USER_GUIDE.md, DAW_SETUP.md, TROUBLESHOOTING.md (opened from the plugin, plan §14)
 #     (VST3 on every platform, AU, and CLAP on macOS)
 #   Sideman/Resources/… beside Sideman/Sideman.clap (CLAP on Windows and Linux: a single file)
 # and, for development presets, installs the packages to the per-user plugin folders afterwards. JUCE's own
@@ -83,14 +84,17 @@ function(sideman_embed_engine plugin)
         set(destination "${resources_parent}/Resources/engine/${platform}")
         set(licenses "${resources_parent}/Resources/licenses")
         set(notices "${PROJECT_SOURCE_DIR}/docs/THIRD_PARTY_NOTICES.md")
+        set(documents_folder "${resources_parent}/Resources/docs")
+        set(documents "${PROJECT_SOURCE_DIR}/docs/USER_GUIDE.md" "${PROJECT_SOURCE_DIR}/docs/DAW_SETUP.md"
+            "${PROJECT_SOURCE_DIR}/docs/TROUBLESHOOTING.md")
         set(stamp "${CMAKE_CURRENT_BINARY_DIR}/${package_target}_engine.stamp")
 
         if(SIDEMAN_BUILD_ENGINE)
             set(copy_engine COMMAND "${CMAKE_COMMAND}" -E copy ${engine_files} "${destination}")
-            set(depends ${package_target} ${engine_targets} "${notices}")
+            set(depends ${package_target} ${engine_targets} "${notices}" ${documents})
         else()
             set(copy_engine COMMAND "${CMAKE_COMMAND}" -E copy_directory "${SIDEMAN_ENGINE_PREBUILT_DIR}" "${destination}")
-            set(depends ${package_target} "${notices}")
+            set(depends ${package_target} "${notices}" ${documents})
         endif()
 
         set(install_package "")
@@ -108,10 +112,12 @@ function(sideman_embed_engine plugin)
             ${copy_engine}
             COMMAND "${CMAKE_COMMAND}" -E make_directory "${licenses}"
             COMMAND "${CMAKE_COMMAND}" -E copy "${notices}" "${licenses}"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${documents_folder}"
+            COMMAND "${CMAKE_COMMAND}" -E copy ${documents} "${documents_folder}"
             ${install_package}
             COMMAND "${CMAKE_COMMAND}" -E touch "${stamp}"
             DEPENDS ${depends}
-            COMMENT "Embedding the engine and the licence notices in the ${format} plugin"
+            COMMENT "Embedding the engine, the licence notices and the user documents in the ${format} plugin"
             VERBATIM)
         add_custom_target(${package_target}_engine ALL DEPENDS "${stamp}")
     endforeach()

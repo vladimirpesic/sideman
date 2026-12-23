@@ -38,3 +38,15 @@ TEST_CASE("A single-file CLAP keeps the engine in Resources beside it", "[packag
     const auto clapFolder = folder.path().getChildFile("CLAP").getChildFile("Sideman");
     CHECK(sideman::engineInPluginPackage(clapFolder.getChildFile("Sideman.clap")) == engineUnder(clapFolder));
 }
+
+TEST_CASE("The licence notices and the user documents sit in Resources beside the engine", "[package]")
+{
+    const sideman::test::TemporaryFolder folder;
+    const auto bundle = folder.path().getChildFile("Sideman.vst3/Contents/x86_64-linux/Sideman.so");
+    const auto resources = folder.path().getChildFile("Sideman.vst3/Contents/Resources");
+    CHECK(sideman::noticesInPluginPackage(bundle) == resources.getChildFile("licenses/THIRD_PARTY_NOTICES.md"));
+    CHECK(sideman::documentInPluginPackage(bundle, "USER_GUIDE.md") == resources.getChildFile("docs/USER_GUIDE.md"));
+    const auto clapFolder = folder.path().getChildFile("CLAP").getChildFile("Sideman");
+    CHECK(sideman::documentInPluginPackage(clapFolder.getChildFile("Sideman.clap"), "DAW_SETUP.md")
+          == clapFolder.getChildFile("Resources/docs/DAW_SETUP.md"));
+}

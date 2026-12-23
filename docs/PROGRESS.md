@@ -70,7 +70,7 @@
 | P10.5 | Usability study | todo | |
 | P10.6 | DAW matrix | todo | |
 | P10.7 | Prompt evaluation round 2 | todo | |
-| P11.1 | Documentation complete | todo | |
+| P11.1 | Documentation complete | in-progress | `docs/USER_GUIDE.md`, `DAW_SETUP.md`, `TROUBLESHOOTING.md` (scanned by `check_ui_terms.py`, shipped in every plugin package and opened from Settings → Help → *User guide* and the Listen hint's *How to set it up*), `ARCHITECTURE.md`, `API.md`. Next: the DAW steps checked in the DAW matrix (P10.6) |
 | P11.2 | Release candidates | todo | |
 | P11.3 | Licence audit | todo | |
 | P11.4 | Release 1.0 | todo | |

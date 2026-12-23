@@ -226,6 +226,17 @@ juce::File noticesInPluginPackage(const juce::File& pluginBinary)
         .getChildFile("THIRD_PARTY_NOTICES.md");
 }
 
+juce::File documentInPluginPackage(const juce::File& pluginBinary, const juce::String& name)
+{
+    // Resources/engine/<platform>/<engine> → Resources/docs/<name>
+    return engineInPluginPackage(pluginBinary)
+        .getParentDirectory()
+        .getParentDirectory()
+        .getParentDirectory()
+        .getChildFile("docs")
+        .getChildFile(name);
+}
+
 EngineLauncher::EngineLauncher(juce::File engineExecutable, StorageLocations locations, int protocol)
     : engine(std::move(engineExecutable))
     , storage(std::move(locations))

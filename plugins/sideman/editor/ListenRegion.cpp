@@ -1,5 +1,7 @@
 #include "editor/Regions.h"
 
+#include "common/EngineLauncher.h"
+
 #include "ui/Format.h"
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/Strings.h"
@@ -79,8 +81,15 @@ ListenRegion::ListenRegion(Session& songSession, ModelSetup& modelSetup)
              utf8(strings::editor::listen), ui::tokens::icons::listen)
     , stopListening(ui::SidemanButton::Kind::secondary, utf8(strings::editor::stop), ui::tokens::icons::stop)
     , cancelListening(ui::SidemanButton::Kind::text, utf8(strings::editor::cancel))
+    , setupGuide(ui::SidemanButton::Kind::text, utf8(strings::editor::howToSetUp))
     , replace(ui::SidemanButton::Kind::text, utf8(strings::editor::replace))
 {
+    setupGuide.setTooltip(utf8(strings::editor::howToSetUp) + "\n" + utf8(strings::editor::howToSetUpBody));
+    setupGuide.onClick = [this]
+    {
+        openSetupGuide();
+    };
+    addChildComponent(setupGuide);
     listen.setTooltip(utf8(strings::editor::listen) + "\n" + utf8(strings::editor::listenBody) + "\n"
                       + utf8(strings::editor::listenTip));
     stopListening.setTooltip(utf8(strings::editor::stopTitle) + "\n" + utf8(strings::editor::stopBody));
@@ -322,7 +331,49 @@ void ListenRegion::chooseKey()
 
 void ListenRegion::timerCallback()
 {
+    // The setup guide's link follows the hint that nothing reaches the Song input.
+    const auto listening = session.listenState();
+    const bool quiet = listening != Session::ListenState::idle && session.songInputQuiet();
+    if (quiet)
+    {
+        const auto& look = ui::lookOf(*this, &fallbackLook.get());
+        const juce::Font caption(look.typography().font(ui::tokens::type::caption));
+        const auto& anchor = listening == Session::ListenState::waiting ? cancelListening : stopListening;
+        const int textWidth =
+            juce::roundToInt(juce::GlyphArrangement::getStringWidth(caption, utf8(strings::editor::silentHint)));
+        const int height = setupGuide.idealHeight();
+        setupGuide.setBounds(textWidth + 8, anchor.getBottom() + hintGap + ((hintHeight - height) / 2),
+                             setupGuide.idealWidth(), height);
+    }
+    setupGuide.setVisible(quiet);
     repaint();
+}
+
+void ListenRegion::openSetupGuide()
+{
+    const auto guide =
+        documentInPluginPackage(juce::File::getSpecialLocation(juce::File::currentExecutableFile), "DAW_SETUP.md");
+    if (guide.existsAsFile() && guide.startAsProcess())
+        return;
+    banner = std::make_unique<ui::Banner>(
+        ui::Banner::Level::error,
+        utf8(strings::settings::licencesMissing).replace("{document}", utf8(strings::editor::setupGuideName)),
+        juce::StringArray{});
+    banner->onDismiss(
+        [this]
+        {
+            juce::MessageManager::callAsync(
+                [safe = juce::Component::SafePointer<ListenRegion>(this)]
+                {
+                    if (auto* self = safe.getComponent())
+                    {
+                        self->banner.reset();
+                        self->resized();
+                    }
+                });
+        });
+    addAndMakeVisible(*banner);
+    resized();
 }
 
 void ListenRegion::update()
@@ -389,12 +440,23 @@ void ListenRegion::showError(const Error& error, const juce::String& fileName, b
         message = utf8(strings::errors::listenSilent);
     else
         message = utf8(strings::errors::grabFailed);
+    // A silent listen offers the setup guide before Listen again (err.listenSilent).
+    const bool silent = error.code == "listen_silent";
+    juce::StringArray fixes;
+    if (fromListening && silent)
+        fixes.add(utf8(strings::editor::howToSetUp));
+    if (fromListening)
+        fixes.add(utf8(strings::editor::listenAgain));
     banner = std::make_unique<ui::Banner>(
-        error.code == "analysis_failed" ? ui::Banner::Level::warning : ui::Banner::Level::error, message,
-        fromListening ? juce::StringArray{utf8(strings::editor::listenAgain)} : juce::StringArray{});
+        error.code == "analysis_failed" ? ui::Banner::Level::warning : ui::Banner::Level::error, message, fixes);
     banner->onFix(
-        [this](int /*fix*/)
+        [this, silent, fromListening](int fix)
         {
+            if (fromListening && silent && fix == 0)
+            {
+                openSetupGuide();
+                return;
+            }
             juce::MessageManager::callAsync(
                 [safe = juce::Component::SafePointer<ListenRegion>(this)]
                 {

@@ -26,6 +26,8 @@ struct EngineConnection
 [[nodiscard]] juce::File engineInPluginPackage(const juce::File& pluginBinary);
 // The licence notices in the same package (Resources/licenses/THIRD_PARTY_NOTICES.md, cmake/EmbedEngine.cmake).
 [[nodiscard]] juce::File noticesInPluginPackage(const juce::File& pluginBinary);
+// A user document in the same package (Resources/docs/<name>: USER_GUIDE.md, DAW_SETUP.md, TROUBLESHOOTING.md).
+[[nodiscard]] juce::File documentInPluginPackage(const juce::File& pluginBinary, const juce::String& name);
 
 // Finds the running engine of this protocol, or starts one and waits until it is healthy (plan §8.3).
 class EngineLauncher

@@ -166,9 +166,13 @@ inline constexpr const char* listenTip =
 inline constexpr const char* waiting = "Waiting for Play…"; // ui.listen.waiting
 inline constexpr const char* waitingHint =
     "Press Play in your DAW. Sideman listens until you stop, the loop ends or 4 minutes pass."; // ui.listen.waitingHint
-inline constexpr const char* silentHint = "Nothing is reaching Sideman's Song input yet.";      // ui.listen.silentHint
-inline constexpr const char* stop = "Stop";                                                     // ui.listen.stop
-inline constexpr const char* stopTitle = "Stop listening";                                      // tip.listen.stop
+inline constexpr const char* howToSetUp = "How to set it up"; // the setup guide's link (ui.listen.silentHint)
+inline constexpr const char* howToSetUpBody =
+    "Opens the guide to sending your song to Sideman's Song input in your DAW.";
+inline constexpr const char* setupGuideName = "the DAW setup guide";
+inline constexpr const char* silentHint = "Nothing is reaching Sideman's Song input yet."; // ui.listen.silentHint
+inline constexpr const char* stop = "Stop";                                                // ui.listen.stop
+inline constexpr const char* stopTitle = "Stop listening";                                 // tip.listen.stop
 inline constexpr const char* stopBody = "Keeps what Sideman has heard so far.";
 inline constexpr const char* cancelBody = "Stops without changing your song.";         // tip.listen.cancel
 inline constexpr const char* listenLimit = "Sideman listened to the first 4 minutes."; // msg.listen.limit
@@ -557,6 +561,8 @@ inline constexpr const char* tips = "Show tips and hints";     // ui.settings.ti
 inline constexpr const char* tipsBody =
     "Tip lines, description tips and the tour. Warnings always show.";          // tip.settings.tips
 inline constexpr const char* tour = "Show the tour again";                      // ui.settings.tour
+inline constexpr const char* userGuide = "User guide";                          // ui.settings.userGuide
+inline constexpr const char* userGuideBody = "Opens the Sideman user guide.";   // tip.settings.userGuide
 inline constexpr const char* folder = "Folder: {path}";                         // ui.settings.folder
 inline constexpr const char* showFolderBody = "Opens the sound engine folder."; // tip.settings.showFolder
 inline constexpr const char* componentRow = "{component} · {size} · {status}";  // ui.settings.componentRow

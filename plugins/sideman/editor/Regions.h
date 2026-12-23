@@ -197,6 +197,8 @@ public:
 private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     void update();
+    // Opens DAW_SETUP.md from the plugin's package (UX_SPEC §6.3); a banner when the installation lacks it.
+    void openSetupGuide();
     void showError(const Error& error, const juce::String& fileName, bool fromListening = false);
     // After a drop: where does the audio start (UX_SPEC §6.4)?
     void askStart(const juce::File& file);
@@ -230,6 +232,7 @@ private:
     ui::SidemanButton listen;
     ui::SidemanButton stopListening;
     ui::SidemanButton cancelListening;
+    ui::SidemanButton setupGuide; // How to set it up, beside the hint that nothing reaches the Song input
     ui::SidemanButton replace;
     ui::SongChip tempo;
     ui::SongChip metre;
