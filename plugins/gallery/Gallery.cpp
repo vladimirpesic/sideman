@@ -8,6 +8,7 @@
 // Both need a display (Xvfb on CI, as for the T7 renders): the components advance their transitions on its refresh.
 
 #include "ui/BalanceDots.h"
+#include "ui/Banner.h"
 #include "ui/Buttons.h"
 #include "ui/CheckLine.h"
 #include "ui/DescriptionChip.h"
@@ -81,6 +82,8 @@ public:
                                      dots({true, true, true, true})));
         addRow("Description chips", items(chip("warm round tone", true, false),
                                           chip("locked to the kick", false, false), chip("laid-back", true, true)));
+        addRow("Banner, error", items(banner(Banner::Level::error, {"Restart engine"})), true);
+        addRow("Banner, warning", items(banner(Banner::Level::warning, {"Restart engine", "Copy diagnostics"})), true);
         auto line = std::make_unique<CheckLine>();
         line->setHints({{.id = "hint.g1",
                          .warning = true,
@@ -243,6 +246,11 @@ private:
         return list;
     }
 
+    static std::unique_ptr<juce::Component> banner(Banner::Level level, const juce::StringArray& fixes)
+    {
+        return std::make_unique<Banner>(level, utf8(sideman::strings::engine::unreachable), fixes);
+    }
+
     static std::unique_ptr<juce::Component> chip(const char* phrase, bool on, bool menuOpen)
     {
         auto descriptionChip = std::make_unique<DescriptionChip>(phrase);
@@ -278,6 +286,8 @@ private:
             return item.getHeight();
         if (dynamic_cast<const CheckLine*>(&item) != nullptr)
             return CheckLine::lineHeight;
+        if (const auto* notice = dynamic_cast<const Banner*>(&item))
+            return notice->idealHeight(columnWidth - (2 * margin) - labelWidth);
         if (dynamic_cast<const PhaseList*>(&item) != nullptr)
             return PhaseList::idealHeight();
         if (const auto* button = dynamic_cast<const SidemanButton*>(&item))

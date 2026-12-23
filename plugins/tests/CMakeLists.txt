@@ -136,6 +136,7 @@ if(SIDEMAN_BUILD_PLUGINS)
         PREFIX ui
         SOURCES
             unit/BalanceDotsTests.cpp
+            unit/BannerTests.cpp
             unit/ButtonTests.cpp
             unit/CheckLineTests.cpp
             unit/DescriptionChipTests.cpp
@@ -146,6 +147,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             unit/ToggleTests.cpp
             support/GuiTestSession.cpp
             ../sideman/ui/BalanceDots.cpp
+            ../sideman/ui/Banner.cpp
             ../sideman/ui/Buttons.cpp
             ../sideman/ui/CheckLine.cpp
             ../sideman/ui/DescriptionChip.cpp

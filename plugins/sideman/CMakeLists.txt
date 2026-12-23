@@ -43,6 +43,7 @@ target_sources(Sideman PRIVATE
     SidemanProcessor.cpp
     TakeEmbedding.cpp
     ui/BalanceDots.cpp
+    ui/Banner.cpp
     ui/Buttons.cpp
     ui/CheckLine.cpp
     ui/DescriptionChip.cpp

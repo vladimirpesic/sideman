@@ -90,9 +90,12 @@ TEST_CASE("Buttons are as tall as the design: 32 px, 28 px small, with the focus
     CHECK(generate.idealHeight() == tokens::layout::hitTarget + ring);
     CHECK(generate.idealWidth() < regularWidth); // caption text and 12 px padding
     SidemanButton replace(SidemanButton::Kind::text, "Replace");
-    replace.setSmall(true); // only filled buttons have a small size
+    replace.setSmall(true); // text buttons have one size
     CHECK_FALSE(replace.isSmall());
     CHECK(replace.idealHeight() == 24 + ring);
-    const SidemanButton settings(SidemanButton::Kind::icon, "Settings", tokens::icons::settings);
-    CHECK(settings.idealHeight() == tokens::layout::hitTarget);
+    SidemanButton close(SidemanButton::Kind::icon, "Close", tokens::icons::close);
+    close.setSmall(true); // a smaller icon in the same target
+    CHECK(close.isSmall());
+    CHECK(close.idealHeight() == tokens::layout::hitTarget);
+    CHECK(close.idealWidth() == tokens::layout::hitTarget);
 }

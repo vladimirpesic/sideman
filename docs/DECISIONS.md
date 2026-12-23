@@ -1472,6 +1472,14 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   upcoming ones bulleted in secondary text; the current phase is the accessible title and each new one is announced
   (at most every 2 s, §9.5). The §9.2 phase copy is in `Strings.h`. Tests (T1): the window of lines, the states, the
   ellipsis on a stepped clock and with reduced motion, the title.
+- **Banner** (`ui/Banner`, UX_SPEC §3.3, §4): the level's icon (error in the danger colour, warning in the warning
+  colour), the copy in caption text wrapping over as many lines as it needs, up to two small secondary fix buttons and
+  a small × ("Close", `tip.panel.close`), with the prototype's padding (6 px, 12 px before the icon) on an opaque
+  surface 1 with a border of the level's colour half over the hairline and the level-2 shadow (`juce::DropShadower`,
+  made for the theme once the banner has a parent); it fades in over 200 ms (80 ms with reduced motion) when it
+  appears and screen readers hear its copy (a11y.error). Placing it in its region's reserved space belongs to the
+  editor (P7). Tests (T1): the fixes and × with their reports, the wrapping and height, the order of the parts, the
+  fade.
 - **Accessibility:** controls that are on or off (toggle, description chip, segment) use
   `CheckableAccessibilityHandler` (`ui/Accessible.h`), so screen readers hear whether they are checked; the tooltips
   of the segmented control and the toggle are also their accessible descriptions. JUCE creates accessibility handlers

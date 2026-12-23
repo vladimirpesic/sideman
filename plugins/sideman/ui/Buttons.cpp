@@ -10,6 +10,7 @@ namespace
 constexpr float disabledOpacity = 0.4f;
 constexpr float focusRing = static_cast<float>(tokens::layout::focusRingWidth);
 constexpr float iconPixels = static_cast<float>(tokens::layout::iconSize);
+constexpr float smallIconPixels = 14.0f; // the prototype's small icon button (banners)
 constexpr float spinnerDiameter = 14.0f;
 constexpr float spinnerArc = 1.5f * std::numbers::pi_v<float>;
 constexpr double spinnerPeriodMs = 1000.0;
@@ -38,7 +39,7 @@ SidemanButton::SidemanButton(Kind kind, const juce::String& label, std::string_v
 
 void SidemanButton::setSmall(bool shouldBeSmall)
 {
-    small = shouldBeSmall && (buttonKind == Kind::primary || buttonKind == Kind::secondary);
+    small = shouldBeSmall && buttonKind != Kind::text;
     repaint();
 }
 
@@ -191,8 +192,8 @@ void SidemanButton::paintIcon(juce::Graphics& g, juce::Rectangle<float> area, bo
     const auto tint = getToggleState() ? palette.accentText : palette.textPrimary;
     if (const auto drawable = ui::icon(icon, tint))
     {
-        drawable->drawWithin(g, area.withSizeKeepingCentre(iconPixels, iconPixels), juce::RectanglePlacement::centred,
-                             1.0f);
+        const float pixels = small ? smallIconPixels : iconPixels;
+        drawable->drawWithin(g, area.withSizeKeepingCentre(pixels, pixels), juce::RectanglePlacement::centred, 1.0f);
     }
 }
 

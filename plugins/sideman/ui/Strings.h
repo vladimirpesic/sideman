@@ -66,6 +66,12 @@ inline constexpr const char* chipBody =
 inline constexpr const char* chipRemove = "Remove “{chip}”";     // tip.describe.chipRemove
 } // namespace guide
 
+// Shared controls (UX_SPEC §8).
+namespace common
+{
+inline constexpr const char* close = "Close"; // tip.panel.close (slide-overs, banners)
+} // namespace common
+
 // Progress phases (UX_SPEC §9.2); the phase list shows the ones that apply, in this order.
 namespace phase
 {

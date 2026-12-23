@@ -39,7 +39,7 @@ public:
 
     [[nodiscard]] Kind kind() const noexcept { return buttonKind; }
 
-    // The small primary or secondary button: 28 px tall, caption text, 12 px padding.
+    // The small primary or secondary button (28 px tall, caption text, 12 px padding) or icon button (14 px icon).
     void setSmall(bool small);
 
     [[nodiscard]] bool isSmall() const noexcept { return small; }
