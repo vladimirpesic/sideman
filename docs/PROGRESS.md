@@ -58,10 +58,10 @@
 | P8.6 | audio.transcribe job | todo | |
 | P8.7 | Notes in the plugin | todo | |
 | P8.8 | Notes evaluation (owner rating) | todo | |
-| P9.1 | Release workflow and installers | todo | |
-| P9.2 | macOS checks | todo | |
-| P9.3 | Windows installer | todo | |
-| P9.4 | Linux installer | todo | |
+| P9.1 | Release workflow and installers | in-progress | `release.yml` (CI through `workflow_call`, packages per system, checksums, notices, notes from CHANGELOG via `tools/release/notes.py`, rehearsal by hand); next: a rehearsal run on CI |
+| P9.2 | macOS checks | in-progress | `installers/macos/build_pkg.sh` (component packages, not relocatable, AU registry refresh), readme with the quarantine instructions, README |
+| P9.3 | Windows installer | in-progress | `installers/windows/sideman.iss` (per machine; the uninstaller asks before removing data); SmartScreen note in README |
+| P9.4 | Linux installer | in-progress | `installers/linux/install.sh` (user, system, uninstall, glibc ≥ 2.39, permissions); T6 package test `installer.linux.package` |
 | P9.5 | Pre-release | todo | |
 | P10.1 | Performance | todo | |
 | P10.2 | Robustness | todo | |

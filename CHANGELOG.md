@@ -143,6 +143,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   light, match system), Reduce motion & effects, the version, the licence notices and *Copy diagnostics*. New
   windows start with this computer's quality and number of takes; computers with little memory are held to
   60-second parts with the reason shown.
+- Release workflow and installers (P9.1–P9.4, in progress): a version tag builds and tests everything, then
+  publishes a Windows installer (Inno Setup; the uninstaller asks before removing the sound engine's files and kept
+  takes), a macOS package (VST3, AU and CLAP, with the quarantine instructions), a Linux archive with `install.sh`
+  (this user or every user, uninstall, glibc check), checksums, the licence notices and the notes from this file;
+  run by hand it rehearses without publishing.
 - UI kit (P6.5, in progress): Sideman's own look in a dark and a light theme with the Inter typeface and Sideman's
   icons, the balance dots, buttons, description check line, description chips, segmented controls, toggles, sliders, song chips, instrument tiles, suggestion cards, the progress ring, the phase list and banners
   (screen readers hear whether chips, toggles and segments are on); effects step down by themselves when the

@@ -14,6 +14,20 @@ Sideman is in development and has no releases yet. Work follows the
 [development plan](docs/DEVELOPMENT_PLAN.md); the state of every task is in [docs/PROGRESS.md](docs/PROGRESS.md) and
 every decision in [docs/DECISIONS.md](docs/DECISIONS.md).
 
+## Installing a release
+
+Releases (from version tags, by `.github/workflows/release.yml`) carry an installer per system:
+
+- **Windows:** `Sideman-<version>-windows-x64-setup.exe` installs the VST3 and the CLAP for every user. The installer is
+  not signed: if SmartScreen stops it, choose *More info*, then *Run anyway*.
+- **macOS:** `Sideman-<version>-macos-universal.pkg` installs the VST3, AU and CLAP in `/Library/Audio/Plug-Ins`. The
+  package is not notarised: if macOS refuses it, choose *Open Anyway* in System Settings → Privacy & Security. If a DAW
+  then reports a Sideman plugin as damaged, run `sudo xattr -dr com.apple.quarantine "<plugin path>"` for it.
+- **Linux:** unpack `Sideman-<version>-linux-x86_64.tar.gz` and run `./install.sh` (this user) or
+  `sudo ./install.sh --system` (every user); `./install.sh --uninstall` removes it. glibc 2.39 or later is needed.
+
+`SHA256SUMS.txt` lists every file's checksum. Each package's readme explains the same steps.
+
 ## Development
 
 - **Machine setup:** plan §1 (Ubuntu 26.04 LTS x64 with the packages of §1.1, pluginval, clap-validator and REAPER).

@@ -1,0 +1,4 @@
+#!/bin/sh
+# After installing the Audio Unit: macOS rereads its plugin registry, so DAWs find the new version at once.
+killall -9 AudioComponentRegistrar >/dev/null 2>&1 || true
+exit 0

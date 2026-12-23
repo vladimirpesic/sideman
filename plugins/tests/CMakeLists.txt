@@ -223,3 +223,13 @@ if(SIDEMAN_BUILD_PLUGINS AND SIDEMAN_BUILD_ENGINE)
         SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures")
     add_dependencies(sideman-plugin-realmodel-tests sideman-engine)
 endif()
+
+# T6 package test (tasks P9.1, P9.4): the Linux release package from the plugins this build made, installed for a user
+# into a temporary home by install.sh and uninstalled again.
+if(SIDEMAN_BUILD_PLUGINS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME installer.linux.package
+        COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/tools/release/test_package_linux.py"
+            "$<TARGET_FILE_DIR:Sideman_VST3>/../.." "$<TARGET_FILE_DIR:Sideman_CLAP>")
+    set_tests_properties(installer.linux.package PROPERTIES LABELS integration)
+endif()

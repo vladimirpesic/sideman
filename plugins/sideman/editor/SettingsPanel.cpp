@@ -189,18 +189,18 @@ public:
         const auto& look = ui::lookOf(*this, &fallbackLook.get());
         const auto& palette = look.palette();
         const juce::Font heading(look.typography().font(ui::tokens::type::sectionHeading));
-        const juce::Font body(look.typography().font(ui::tokens::type::caption));
+        const juce::Font caption(look.typography().font(ui::tokens::type::caption));
         for (const auto& line : lines)
         {
             g.setColour(line.heading ? palette.textSecondary : palette.textPrimary);
-            g.setFont(line.heading ? heading : body);
+            g.setFont(line.heading ? heading : caption);
             g.drawText(line.heading ? line.text.toUpperCase() : line.text, line.area, juce::Justification::centredLeft,
                        true);
         }
     }
 
     // Lays out the rows; returns the height they need.
-    int layout(int width)
+    int layout(int rowWidth)
     {
         lines.clear();
         componentButtons.clear();
@@ -209,14 +209,14 @@ public:
         {
             if (heading && y > 0)
                 y += sectionGap;
-            lines.push_back({.text = copyText, .area = {0, y, width, textHeight}, .heading = heading});
+            lines.push_back({.text = copyText, .area = {0, y, rowWidth, textHeight}, .heading = heading});
             y += textHeight + 4;
         };
         const auto control = [&](juce::Component& component, int height, const char* label = nullptr)
         {
             if (label != nullptr)
                 text(utf8(label));
-            component.setBounds(0, y, width, height);
+            component.setBounds(0, y, rowWidth, height);
             y += height + 6;
         };
 
@@ -230,7 +230,7 @@ public:
             if (report->sketch)
                 components.push_back(*report->sketch);
             for (const auto& component : components)
-                componentRow(component, width, y);
+                componentRow(component, rowWidth, y);
             text(utf8(copy::total).replace("{size}", ui::sizeText(report->totalOnDiskBytes)));
         }
         text(utf8(copy::sectionPerformance), true);
@@ -275,13 +275,13 @@ private:
     }
 
     // One component: "Core · 1.2 GB · Ready", with Download or Repair when it needs one.
-    void componentRow(const ModelSetup::Component& component, int width, int& y)
+    void componentRow(const ModelSetup::Component& component, int rowWidth, int& y)
     {
         lines.push_back({.text = utf8(copy::componentRow)
                                      .replace("{component}", juce::String(component.name))
                                      .replace("{size}", ui::sizeText(component.sizeBytes))
                                      .replace("{status}", statusText(component, setup)),
-                         .area = {0, y, width, rowHeight}});
+                         .area = {0, y, rowWidth, rowHeight}});
         const bool missing = component.status == "missing";
         if (missing || component.status == "corrupt")
         {
@@ -297,7 +297,7 @@ private:
             {
                 setup.downloadComponent(id);
             };
-            button.setBounds(width - button.idealWidth(), y, button.idealWidth(), rowHeight);
+            button.setBounds(rowWidth - button.idealWidth(), y, button.idealWidth(), rowHeight);
             addAndMakeVisible(button);
         }
         y += rowHeight;

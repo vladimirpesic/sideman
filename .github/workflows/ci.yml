@@ -9,6 +9,7 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call: # release.yml builds and tests through this workflow
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -61,7 +62,9 @@ jobs:
       - name: Design values up to date
         run: python3 tools/design/generate_tokens.py --check
       - name: Shell scripts
-        run: shellcheck tools/dev/check_prereqs.sh tools/reaper/run_acceptance.sh
+        run: |
+          shellcheck tools/dev/check_prereqs.sh tools/reaper/run_acceptance.sh installers/linux/install.sh \
+            installers/macos/build_pkg.sh installers/macos/scripts/postinstall
       - name: Markdown
         run: npx --yes "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}" $(git ls-files '*.md')
       - name: clang-format

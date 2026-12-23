@@ -1,0 +1,156 @@
+# Release (plan §11, task P9.1): on a version tag the full CI matrix builds and tests Sideman, then the installers are
+# made from the plugins it built and published as a GitHub release with their checksums, the licence notices and the
+# notes from CHANGELOG.md (a pre-release for -rc tags). Run by hand, it makes the installers without publishing them, as
+# a rehearsal whose packages are kept as an artifact. No signing secrets are needed for 1.0 (plan §9.2).
+
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.0.0-rehearsal.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+
+  package-linux:
+    name: Linux package
+    needs: [build, version]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: sideman-linux-x86_64
+          path: artifact
+      - name: Package
+        run: |
+          mkdir -p unpacked packages
+          tar -xzf artifact/sideman-linux-x86_64.tar.gz -C unpacked
+          python3 -I tools/release/package_linux.py "$VERSION" unpacked/Sideman.vst3 unpacked/Sideman packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-linux
+          path: packages/*
+          retention-days: 7
+
+  package-windows:
+    name: Windows installer
+    needs: [build, version]
+    runs-on: windows-2025
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: sideman-windows-x64
+          path: plugins
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          New-Item -ItemType Directory -Force packages | Out-Null
+          & $iscc "/DVersion=$env:VERSION" "/DPlugins=$PWD\plugins" "/DOutput=$PWD\packages" installers\windows\sideman.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path plugins\VST3\Sideman.vst3, plugins\CLAP\Sideman, docs\THIRD_PARTY_NOTICES.md `
+            -DestinationPath "packages\Sideman-$env:VERSION-windows-x64.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-windows
+          path: packages/*
+          retention-days: 7
+
+  package-macos:
+    name: macOS installer
+    needs: [build, version]
+    runs-on: macos-26
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: sideman-macos-universal
+          path: artifact
+      - name: Package
+        run: |
+          mkdir -p unpacked packages
+          ditto -x -k artifact/sideman-macos-universal.zip unpacked
+          installers/macos/build_pkg.sh "$VERSION" unpacked/artifact "packages/Sideman-$VERSION-macos-universal.pkg"
+          cp docs/THIRD_PARTY_NOTICES.md unpacked/artifact/
+          ditto -c -k --keepParent unpacked/artifact "packages/Sideman-$VERSION-macos-universal.zip"
+          pkgutil --check-signature "packages/Sideman-$VERSION-macos-universal.pkg" || true
+          pkgutil --payload-files "packages/Sideman-$VERSION-macos-universal.pkg" | head -20
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-macos
+          path: packages/*
+          retention-days: 7
+
+  publish:
+    name: Publish
+    needs: [version, package-linux, package-windows, package-macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: packages
+      - name: Notices, checksums and notes
+        run: |
+          cp docs/THIRD_PARTY_NOTICES.md packages/
+          (cd packages && sha256sum -- * > SHA256SUMS.txt)
+          python3 -I tools/release/notes.py "$VERSION" > notes.md
+          cat packages/SHA256SUMS.txt
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" packages/* --title "Sideman $VERSION" --notes-file notes.md $prerelease
+      - name: Keep the rehearsal's packages
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-rehearsal
+          path: |
+            packages
+            notes.md
+          retention-days: 7
