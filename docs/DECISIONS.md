@@ -1515,6 +1515,12 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   appears and screen readers hear its copy (a11y.error). Placing it in its region's reserved space belongs to the
   editor (P7). Tests (T1): the fixes and × with their reports, the wrapping and height, the order of the parts, the
   fade.
+- **Adaptive quality** (`ui/AdaptiveQuality`, plan §5.2, UX_SPEC §12): the editor reports each frame's drawing time;
+  after 30 frames in a row over 12 ms the monitor reduces the effects once, and only reopening the window restores
+  them. The look's `reducedEffects()` is true with *Reduce motion & effects* or when the monitor degraded the effects
+  (`setEffectsDegraded`); raised surfaces then use the level-1 shadow (`raisedShadow()`, used by the banner), and
+  glass becomes opaque surface 1 once the glass panel exists. Measuring the frames belongs to the editor (P7). Tests
+  (T1): the run of slow frames, the reset, the look's reduced effects and shadow.
 - **Accessibility:** controls that are on or off (toggle, description chip, segment) use
   `CheckableAccessibilityHandler` (`ui/Accessible.h`), so screen readers hear whether they are checked; the tooltips
   of the segmented control and the toggle are also their accessible descriptions. JUCE creates accessibility handlers

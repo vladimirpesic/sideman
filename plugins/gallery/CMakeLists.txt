@@ -4,6 +4,7 @@
 juce_add_gui_app(sideman-gallery PRODUCT_NAME "Sideman Gallery")
 target_sources(sideman-gallery PRIVATE
     Gallery.cpp
+    ../sideman/ui/AdaptiveQuality.cpp
     ../sideman/ui/BalanceDots.cpp
     ../sideman/ui/Banner.cpp
     ../sideman/ui/Buttons.cpp

@@ -135,6 +135,7 @@ if(SIDEMAN_BUILD_PLUGINS)
         LABEL unit
         PREFIX ui
         SOURCES
+            unit/AdaptiveQualityTests.cpp
             unit/BalanceDotsTests.cpp
             unit/BannerTests.cpp
             unit/ButtonTests.cpp
@@ -150,6 +151,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             unit/ToggleTests.cpp
             unit/ValueSliderTests.cpp
             support/GuiTestSession.cpp
+            ../sideman/ui/AdaptiveQuality.cpp
             ../sideman/ui/BalanceDots.cpp
             ../sideman/ui/Banner.cpp
             ../sideman/ui/Buttons.cpp

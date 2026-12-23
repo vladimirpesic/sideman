@@ -154,10 +154,10 @@ void Banner::parentHierarchyChanged()
     if (getParentComponent() == nullptr)
         return;
     const auto& look = lookOf(*this, &fallbackLook.get());
-    const auto& level2 = look.theme().level2;
-    shadow = std::make_unique<juce::DropShadower>(juce::DropShadow(look.palette().shadow.withAlpha(level2.opacity),
-                                                                   static_cast<int>(level2.blur),
-                                                                   {0, static_cast<int>(level2.offsetY)}));
+    const auto& raised = look.raisedShadow();
+    shadow = std::make_unique<juce::DropShadower>(juce::DropShadow(look.palette().shadow.withAlpha(raised.opacity),
+                                                                   static_cast<int>(raised.blur),
+                                                                   {0, static_cast<int>(raised.offsetY)}));
     shadow->setOwner(this);
     if (announced)
         return;

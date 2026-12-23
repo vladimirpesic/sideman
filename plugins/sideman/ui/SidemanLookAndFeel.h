@@ -26,6 +26,19 @@ public:
 
     [[nodiscard]] bool reduceMotion() const noexcept { return reducedMotion; }
 
+    // The adaptive quality monitor reduced the effects (until the window opens again).
+    void setEffectsDegraded(bool degraded) noexcept { effectsDegraded = degraded; }
+
+    // Glass, noise and level-2 shadows give way to opaque surfaces and the level-1 shadow (UX_SPEC §12): with Reduce
+    // motion & effects, or when the adaptive quality monitor degraded them.
+    [[nodiscard]] bool reducedEffects() const noexcept { return reducedMotion || effectsDegraded; }
+
+    // The shadow of a raised surface: level 2, or level 1 with reduced effects.
+    [[nodiscard]] const tokens::Shadow& raisedShadow() const noexcept
+    {
+        return reducedEffects() ? current->level1 : current->level2;
+    }
+
     [[nodiscard]] MotionSpec motion(Transition transition) const noexcept
     {
         return motionFor(transition, reducedMotion);
@@ -36,6 +49,7 @@ private:
     Palette colours;
     juce::SharedResourcePointer<Typography> fonts;
     bool reducedMotion = false;
+    bool effectsDegraded = false;
 };
 
 // The look a component is drawn with: its own or an ancestor's SidemanLookAndFeel, else `fallback` (each component

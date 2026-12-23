@@ -13,8 +13,9 @@ namespace sideman::ui
 {
 // A banner (UX_SPEC §3.3, §4, task P6.5): an error or a warning that needs an action, over the top edge of its region
 // in reserved space. Its icon (danger or warning colour), the copy (what, why and the fix, wrapped), up to two small
-// secondary fix buttons and ×, on an opaque surface 1 with a border tinted by the level and the level-2 shadow. It
-// fades in over 200 ms (80 ms with Reduce motion & effects) and screen readers hear its copy when it appears (§9.5).
+// secondary fix buttons and ×, on an opaque surface 1 with a border tinted by the level and the level-2 shadow (level 1
+// with reduced effects). It fades in over 200 ms (80 ms with Reduce motion & effects) and screen readers hear its copy
+// when it appears (§9.5).
 class Banner final : public juce::Component
 {
 public:
@@ -77,7 +78,7 @@ private:
     juce::Rectangle<float> text;
     TransitionClock fadeIn;
     bool announced = false;
-    std::unique_ptr<juce::DropShadower> shadow; // the level-2 shadow, made for the theme once parented
+    std::unique_ptr<juce::DropShadower> shadow; // the raised shadow, made for the look once parented
     juce::VBlankAttachment frames;
     std::function<void(int)> fixPressed;
     std::function<void()> dismissPressed;
