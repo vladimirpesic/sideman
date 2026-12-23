@@ -1663,4 +1663,3 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   with every update. Other platforms compile the pinned file as it is.
 - **Consequences:** when acestep.cpp checks availability instead of the library version (a change that could be
   offered upstream, with the owner's approval), the patch goes away.
-
