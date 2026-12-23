@@ -65,4 +65,9 @@ inline constexpr const char* chipBody =
     "Click to turn it on or off; right-click for alternatives."; // tip.describe.chip
 inline constexpr const char* chipRemove = "Remove “{chip}”";     // tip.describe.chipRemove
 } // namespace guide
+
+namespace settings
+{
+inline constexpr const char* reduceMotion = "Reduce motion & effects"; // ui.settings.reduceMotion
+} // namespace settings
 } // namespace sideman::strings

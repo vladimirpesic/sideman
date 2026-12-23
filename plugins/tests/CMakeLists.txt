@@ -128,7 +128,8 @@ if(SIDEMAN_BUILD_PLUGINS)
             juce::juce_recommended_config_flags)
 endif()
 
-# T1 tests of the plugin's UI kit (task P6.5): theme, type and icons, with the embedded assets.
+# T1 tests of the plugin's UI kit (task P6.5): theme, type and icons, with the embedded assets, and the components, run
+# in one JUCE GUI session (support/GuiTestSession.cpp).
 if(SIDEMAN_BUILD_PLUGINS)
     sideman_add_catch2_tests(sideman-ui-tests
         LABEL unit
@@ -139,6 +140,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             unit/CheckLineTests.cpp
             unit/DescriptionChipTests.cpp
             unit/ThemeTests.cpp
+            support/GuiTestSession.cpp
             ../sideman/ui/BalanceDots.cpp
             ../sideman/ui/Buttons.cpp
             ../sideman/ui/CheckLine.cpp

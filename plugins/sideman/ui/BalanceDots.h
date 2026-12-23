@@ -45,6 +45,8 @@ public:
 
     [[nodiscard]] juce::String coverageText() const;
     [[nodiscard]] juce::Rectangle<float> dotBounds(int dimension) const;
+    // The width the four dots and their labels take.
+    [[nodiscard]] int idealWidth() const;
     // The empty dot (with its label) at `position`, or -1.
     [[nodiscard]] int emptyDotAt(juce::Point<float> position) const;
 

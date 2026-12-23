@@ -67,8 +67,10 @@ int SidemanButton::idealWidth() const
     const auto& look = lookOf(*this, &fallbackLook.get());
     const auto& style = buttonKind == Kind::text ? tokens::type::body : tokens::type::bodyStrong;
     const juce::Font font(look.typography().font(style));
+    // The label is drawn inside the focus ring's inset; filled buttons add their padding inside the pill.
     const float padding = buttonKind == Kind::text ? 0.0f : 2.0f * tokens::spacing::l;
-    return static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(font, getButtonText()) + padding));
+    return static_cast<int>(
+        std::ceil(juce::GlyphArrangement::getStringWidth(font, getButtonText()) + padding + (2.0f * focusRing)));
 }
 
 void SidemanButton::paintButton(juce::Graphics& g, bool /*highlighted*/, bool down)

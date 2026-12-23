@@ -1,6 +1,6 @@
 // T1 tests of the balance dots (task P6.5, UX_SPEC §4, §7.1): a dot fills in 200 ms on a stepped clock, at once with
 // Reduce motion & effects; the tooltip names what is covered and what could be added; only an empty dot asks for its
-// menu; lit dots are drawn in the accent colour.
+// menu; lit dots are drawn in the accent colour; the measured width holds every dot and label.
 
 #include "ui/BalanceDots.h"
 #include "ui/SidemanLookAndFeel.h"
@@ -95,4 +95,15 @@ TEST_CASE("Lit dots are drawn in the accent colour, empty ones are not", "[balan
     CHECK(near(centreOf(dots, 3), look.palette().accent));
     CHECK_FALSE(near(centreOf(dots, 0), look.palette().accent));
     dots.setLookAndFeel(nullptr);
+}
+
+TEST_CASE("The measured width holds every dot and label", "[balance]")
+{
+    double clock = 0.0;
+    BalanceDots dots([&clock] { return clock; });
+    dots.setSize(400, 24);
+    const int width = dots.idealWidth();
+    CHECK(static_cast<float>(width) > dots.dotBounds(BalanceDots::dimensions - 1).getRight());
+    CHECK(dots.emptyDotAt({static_cast<float>(width) - 2.0f, 12.0f}) == BalanceDots::dimensions - 1); // "Style"
+    CHECK(dots.emptyDotAt({static_cast<float>(width) + 2.0f, 12.0f}) == -1);
 }

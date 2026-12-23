@@ -4,6 +4,7 @@ add_subdirectory(reaper)
 
 if(SIDEMAN_BUILD_PLUGINS)
     add_subdirectory(sideman)
+    add_subdirectory(gallery)
 endif()
 
 if(SIDEMAN_BUILD_TESTS)

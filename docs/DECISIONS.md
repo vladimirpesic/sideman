@@ -1445,6 +1445,17 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   menu is open; click or Space/Enter toggles, × or Delete removes, right-click or Shift+F10 asks for alternatives; the
   tooltip is "Remove “…”" over × and the catalogue text elsewhere; screen readers see a toggle button. Tests (T1): the
   morph, the keys, the × target and the tooltips.
+- **Sizes:** buttons, chips and balance dots report the width their content needs (`idealWidth`); a button's includes
+  the focus ring's inset, so a text button's label is never cut off at its own width.
+- **Gallery** (`plugins/gallery`, target `sideman-gallery`, a development tool that is never installed or shipped):
+  every finished component in its states, the dark and the light theme side by side, with the *Reduce motion &
+  effects* switch; `--render DIR` writes both themes at 100 % and 200 % (`gallery-dark.png`, `gallery-dark@2x.png`,
+  …) once the entry transitions have run. It opens a window for that, because the components advance their
+  transitions on the display's refresh; CI renders under Xvfb, as T7 does. The owner approves the gallery and its
+  renders become the T7 baselines (plan P6.5).
+- **Tests:** the UI tests run in one JUCE GUI session (`plugins/tests/support/GuiTestSession.cpp`, a Catch2 listener),
+  as in the plugin: components repaint on a real message thread, and JUCE's shared GUI objects are released before the
+  program ends, so no JUCE leak or singleton assertion fires, with or without a display.
 - **CI:** clang-tidy needs the generated `SidemanAssets.h`, so the lint job builds that target after configuring.
 
 ## ADR-059: Sanitizer findings outside Sideman's code

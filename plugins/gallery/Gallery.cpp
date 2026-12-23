@@ -1,0 +1,310 @@
+// The UI kit gallery (task P6.5): every finished Sideman component in its states, in the dark and the light theme side
+// by side, for the owner's review and the T7 baselines. A development tool, never shipped.
+//
+//   sideman-gallery                 opens the gallery window (with a Reduce motion & effects switch)
+//   sideman-gallery --render DIR    opens it, writes gallery-{dark,light}.png and gallery-{dark,light}@2x.png into DIR
+//                                   once the components' entry transitions have run, and quits
+//
+// Both need a display (Xvfb on CI, as for the T7 renders): the components advance their transitions on its refresh.
+
+#include "ui/BalanceDots.h"
+#include "ui/Buttons.h"
+#include "ui/CheckLine.h"
+#include "ui/DescriptionChip.h"
+#include "ui/SidemanLookAndFeel.h"
+#include "ui/Strings.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <array>
+#include <memory>
+#include <utility>
+#include <vector>
+
+namespace
+{
+using namespace sideman::ui;
+
+constexpr int columnWidth = 840;
+constexpr int rowHeight = 36;
+constexpr int labelWidth = 140;
+constexpr int margin = 24;
+// Longer than the longest transition (tokens motion.durations.maximum), so a render shows the settled states.
+constexpr int settleMs = tokens::motion::maximumMs + 200;
+
+juce::String utf8(const char* text)
+{
+    return juce::String::fromUTF8(text);
+}
+
+// One theme's column: a heading and labelled rows of components.
+class ThemeColumn final : public juce::Component
+{
+public:
+    ThemeColumn(const tokens::Theme& theme, juce::String name)
+        : look(theme)
+        , title(std::move(name))
+    {
+        setLookAndFeel(&look);
+        addRow("Primary button", items(make<SidemanButton>(SidemanButton::Kind::primary, "Generate"),
+                                       busy(make<SidemanButton>(SidemanButton::Kind::primary, "Generate")),
+                                       disabled(make<SidemanButton>(SidemanButton::Kind::primary, "Generate"))));
+        addRow("Secondary button", items(make<SidemanButton>(SidemanButton::Kind::secondary, "Cancel"),
+                                         disabled(make<SidemanButton>(SidemanButton::Kind::secondary, "Cancel"))));
+        addRow("Text button", items(make<SidemanButton>(SidemanButton::Kind::text, "Replace"),
+                                    make<SidemanButton>(SidemanButton::Kind::text, "Show in folder")));
+        addRow("Icon button",
+               items(make<SidemanButton>(SidemanButton::Kind::icon, "Settings", tokens::icons::settings),
+                     toggled(make<SidemanButton>(SidemanButton::Kind::icon, "Pin", tokens::icons::pinned)),
+                     make<SidemanButton>(SidemanButton::Kind::icon, "Delete", tokens::icons::trash)));
+        addRow("Balance dots", items(dots({false, false, false, false}), dots({true, true, false, false}),
+                                     dots({true, true, true, true})));
+        addRow("Description chips", items(chip("warm round tone", true, false),
+                                          chip("locked to the kick", false, false), chip("laid-back", true, true)));
+        auto line = std::make_unique<CheckLine>();
+        line->setHints({{.id = "hint.g1",
+                         .warning = true,
+                         .message = utf8("Sideman takes the tempo and time signature from your project and the key "
+                                         "from your song, so you can leave out “120 bpm”."),
+                         .fixLabels = {"Remove"}},
+                        {.id = "hint.g6",
+                         .warning = false,
+                         .message = utf8("Add how it should sound or be played, e.g. “warm fingerstyle electric "
+                                         "bass”."),
+                         .fixLabels = {utf8("Add…")}}});
+        std::vector<std::unique_ptr<juce::Component>> lineRow;
+        lineRow.push_back(std::move(line));
+        addRow("Check line", std::move(lineRow), true);
+        setSize(columnWidth, margin + 32 + (static_cast<int>(rows.size()) * rowHeight) + margin);
+    }
+
+    ~ThemeColumn() override
+    {
+        rows.clear();
+        setLookAndFeel(nullptr);
+    }
+
+    ThemeColumn(const ThemeColumn&) = delete;
+    ThemeColumn& operator=(const ThemeColumn&) = delete;
+    ThemeColumn(ThemeColumn&&) = delete;
+    ThemeColumn& operator=(ThemeColumn&&) = delete;
+
+    void setReduceMotion(bool reduced) { look.setReduceMotion(reduced); }
+
+    void paint(juce::Graphics& g) override
+    {
+        g.fillAll(look.palette().background);
+        g.setColour(look.palette().textPrimary);
+        g.setFont(juce::Font(look.typography().font(tokens::type::heading)));
+        g.drawText(title, margin, margin, getWidth() - (2 * margin), 26, juce::Justification::centredLeft);
+        g.setFont(juce::Font(look.typography().font(tokens::type::caption)));
+        g.setColour(look.palette().textSecondary);
+        for (std::size_t i = 0; i < rows.size(); ++i)
+        {
+            g.drawText(rows[i].label, margin, rowTop(i), labelWidth, rowHeight, juce::Justification::centredLeft);
+        }
+    }
+
+    void resized() override
+    {
+        for (std::size_t i = 0; i < rows.size(); ++i)
+        {
+            int x = margin + labelWidth;
+            for (auto& item : rows[i].items)
+            {
+                const int width = rows[i].fill ? getWidth() - x - margin : widthOf(*item);
+                const int height = rows[i].fill ? CheckLine::lineHeight : itemHeight(*item);
+                item->setBounds(x, rowTop(i) + ((rowHeight - height) / 2), width, height);
+                x += width + static_cast<int>(tokens::spacing::m);
+            }
+        }
+    }
+
+private:
+    struct Row
+    {
+        juce::String label;
+        std::vector<std::unique_ptr<juce::Component>> items;
+        bool fill = false;
+    };
+
+    // The components of one row.
+    template <typename... Parts>
+    static std::vector<std::unique_ptr<juce::Component>> items(Parts... parts)
+    {
+        std::vector<std::unique_ptr<juce::Component>> list;
+        (list.push_back(std::move(parts)), ...);
+        return list;
+    }
+
+    template <typename T, typename... Args>
+    static std::unique_ptr<juce::Component> make(Args&&... args)
+    {
+        return std::make_unique<T>(std::forward<Args>(args)...);
+    }
+
+    static std::unique_ptr<juce::Component> busy(std::unique_ptr<juce::Component> button)
+    {
+        dynamic_cast<SidemanButton&>(*button).setBusy(true);
+        return button;
+    }
+
+    static std::unique_ptr<juce::Component> disabled(std::unique_ptr<juce::Component> component)
+    {
+        component->setEnabled(false);
+        return component;
+    }
+
+    static std::unique_ptr<juce::Component> toggled(std::unique_ptr<juce::Component> button)
+    {
+        dynamic_cast<SidemanButton&>(*button).setToggleState(true, juce::dontSendNotification);
+        return button;
+    }
+
+    static std::unique_ptr<juce::Component> dots(const std::array<bool, 4>& covered)
+    {
+        auto balance = std::make_unique<BalanceDots>();
+        balance->setCoverage(covered);
+        return balance;
+    }
+
+    static std::unique_ptr<juce::Component> chip(const char* phrase, bool on, bool menuOpen)
+    {
+        auto descriptionChip = std::make_unique<DescriptionChip>(phrase);
+        descriptionChip->setOn(on);
+        descriptionChip->setMenuOpen(menuOpen);
+        return descriptionChip;
+    }
+
+    static int widthOf(const juce::Component& item)
+    {
+        if (const auto* button = dynamic_cast<const SidemanButton*>(&item))
+            return button->idealWidth();
+        if (const auto* descriptionChip = dynamic_cast<const DescriptionChip*>(&item))
+            return descriptionChip->idealWidth();
+        return dynamic_cast<const BalanceDots&>(item).idealWidth();
+    }
+
+    static int itemHeight(const juce::Component& item)
+    {
+        if (dynamic_cast<const DescriptionChip*>(&item) != nullptr)
+            return DescriptionChip::height;
+        if (const auto* button = dynamic_cast<const SidemanButton*>(&item))
+            return button->kind() == SidemanButton::Kind::icon ? tokens::layout::hitTarget : 32;
+        return 24;
+    }
+
+    static int rowTop(std::size_t index) { return margin + 32 + (static_cast<int>(index) * rowHeight); }
+
+    void addRow(const juce::String& label, std::vector<std::unique_ptr<juce::Component>> items, bool fill = false)
+    {
+        for (auto& item : items)
+            addAndMakeVisible(*item);
+        rows.push_back({label, std::move(items), fill});
+    }
+
+    SidemanLookAndFeel look;
+    juce::String title;
+    std::vector<Row> rows;
+};
+
+// Both themes side by side, with the Reduce motion & effects switch.
+class Gallery final : public juce::Component
+{
+public:
+    Gallery()
+    {
+        addAndMakeVisible(dark);
+        addAndMakeVisible(light);
+        reduce.setButtonText(utf8(sideman::strings::settings::reduceMotion));
+        reduce.onClick = [this]
+        {
+            dark.setReduceMotion(reduce.getToggleState());
+            light.setReduceMotion(reduce.getToggleState());
+        };
+        addAndMakeVisible(reduce);
+        setSize((2 * columnWidth), std::max(dark.getHeight(), light.getHeight()) + 32);
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds();
+        reduce.setBounds(area.removeFromTop(32).reduced(8, 4).removeFromLeft(240));
+        dark.setBounds(area.removeFromLeft(columnWidth));
+        light.setBounds(area);
+    }
+
+    [[nodiscard]] ThemeColumn& column(bool isDark) { return isDark ? dark : light; }
+
+private:
+    ThemeColumn dark{tokens::dark, "Dark"};
+    ThemeColumn light{tokens::light, "Light"};
+    juce::ToggleButton reduce;
+};
+
+bool render(Gallery& gallery, const juce::File& folder)
+{
+    if (!folder.createDirectory())
+        return false;
+    for (const bool isDark : {true, false})
+    {
+        auto& column = gallery.column(isDark);
+        for (const int scale : {1, 2})
+        {
+            const juce::Image image(juce::Image::ARGB, column.getWidth() * scale, column.getHeight() * scale, true);
+            juce::Graphics g(image);
+            g.addTransform(juce::AffineTransform::scale(static_cast<float>(scale)));
+            column.paintEntireComponent(g, false);
+            const auto file = folder.getChildFile(juce::String("gallery-") + (isDark ? "dark" : "light")
+                                                  + (scale == 2 ? "@2x" : "") + ".png");
+            file.deleteFile();
+            juce::FileOutputStream out(file);
+            juce::PNGImageFormat png;
+            if (!out.openedOk() || !png.writeImageToStream(image, out))
+                return false;
+        }
+    }
+    return true;
+}
+
+class GalleryApplication final : public juce::JUCEApplication
+{
+public:
+    const juce::String getApplicationName() override { return "Sideman UI kit gallery"; }
+
+    const juce::String getApplicationVersion() override { return "1"; }
+
+    void initialise(const juce::String& commandLine) override
+    {
+        const auto arguments = juce::StringArray::fromTokens(commandLine, true);
+        auto gallery = std::make_unique<Gallery>();
+        auto* shown = gallery.get();
+        window = std::make_unique<juce::DocumentWindow>(getApplicationName(), juce::Colours::black,
+                                                        juce::DocumentWindow::allButtons);
+        window->setUsingNativeTitleBar(true);
+        window->setContentOwned(gallery.release(), true);
+        window->setResizable(true, false);
+        window->centreWithSize(window->getWidth(), window->getHeight());
+        window->setVisible(true);
+        if (const auto at = arguments.indexOf("--render"); at >= 0)
+        {
+            const auto folder = juce::File::getCurrentWorkingDirectory().getChildFile(arguments[at + 1].unquoted());
+            juce::Timer::callAfterDelay(settleMs,
+                                        [this, shown, folder]
+                                        {
+                                            setApplicationReturnValue(render(*shown, folder) ? 0 : 1);
+                                            quit();
+                                        });
+        }
+    }
+
+    void shutdown() override { window.reset(); }
+
+    void systemRequestedQuit() override { quit(); }
+
+private:
+    std::unique_ptr<juce::DocumentWindow> window;
+};
+} // namespace
+
+START_JUCE_APPLICATION(GalleryApplication)

@@ -1,0 +1,26 @@
+# sideman-gallery (task P6.5): the UI kit's components in their states and both themes, for the owner's review and the
+# T7 baselines. A development tool, never installed or shipped.
+
+juce_add_gui_app(sideman-gallery PRODUCT_NAME "Sideman Gallery")
+target_sources(sideman-gallery PRIVATE
+    Gallery.cpp
+    ../sideman/ui/BalanceDots.cpp
+    ../sideman/ui/Buttons.cpp
+    ../sideman/ui/CheckLine.cpp
+    ../sideman/ui/DescriptionChip.cpp
+    ../sideman/ui/Motion.cpp
+    ../sideman/ui/SidemanLookAndFeel.cpp
+    ../sideman/ui/Theme.cpp)
+if(APPLE)
+    target_sources(sideman-gallery PRIVATE ../sideman/ui/Motion_mac.mm)
+endif()
+target_include_directories(sideman-gallery PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
+target_include_directories(sideman-gallery SYSTEM PRIVATE "${SIDEMAN_JUCE_MODULES_DIR}")
+target_compile_definitions(sideman-gallery PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+target_link_libraries(sideman-gallery
+    PRIVATE
+        SidemanAssets
+        juce::juce_gui_basics
+    PUBLIC
+        juce::juce_recommended_config_flags)
+sideman_enable_warnings(sideman-gallery)

@@ -111,6 +111,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the project, and saves what it can from damaged project state instead of losing it.
 - Motion (P6.5, in progress): every animation follows the design's durations and easings, and *Reduce motion &
   effects* follows the operating system's setting by default.
+- UI kit (P6.5, in progress): Sideman's own look in a dark and a light theme with the Inter typeface and Sideman's
+  icons, the balance dots, buttons, description check line and description chips; a component gallery for design
+  review (a development tool, not part of the product).
 
 ### Changed
 

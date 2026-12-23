@@ -2,6 +2,8 @@
 
 #include "ui/Strings.h"
 
+#include <cmath>
+
 namespace sideman::ui
 {
 namespace
@@ -119,6 +121,14 @@ juce::Rectangle<float> BalanceDots::dotBounds(int dimension) const
              + juce::GlyphArrangement::getStringWidth(font, text(names.at(static_cast<std::size_t>(i)))) + itemGap;
     }
     return {x, (static_cast<float>(getHeight()) - dotDiameter) / 2.0f, dotDiameter, dotDiameter};
+}
+
+int BalanceDots::idealWidth() const
+{
+    const juce::Font font(lookOf(*this, &fallbackLook.get()).typography().font(tokens::type::caption));
+    const auto last = dotBounds(dimensions - 1);
+    return static_cast<int>(std::ceil(last.getRight() + labelGap
+                                      + juce::GlyphArrangement::getStringWidth(font, text(names.back())) + 1.0f));
 }
 
 void BalanceDots::paint(juce::Graphics& g)

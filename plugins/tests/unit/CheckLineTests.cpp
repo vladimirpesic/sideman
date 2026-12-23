@@ -38,7 +38,6 @@ std::vector<CheckHint> threeHints()
 
 TEST_CASE("Two hints at most share the line, each with its fixes and ×", "[checkline]")
 {
-    const juce::ScopedJuceInitialiser_GUI gui; // the components repaint on the message thread
     double clock = 0.0;
     CheckLine line([&clock] { return clock; });
     line.setSize(760, CheckLine::lineHeight);
@@ -57,7 +56,6 @@ TEST_CASE("Two hints at most share the line, each with its fixes and ×", "[chec
 
 TEST_CASE("Each shown hint has its fix buttons and ×", "[checkline]")
 {
-    const juce::ScopedJuceInitialiser_GUI gui; // the components repaint on the message thread
     CheckLine line;
     line.setSize(760, CheckLine::lineHeight);
     line.setHints(threeHints());
@@ -73,7 +71,6 @@ TEST_CASE("Each shown hint has its fix buttons and ×", "[checkline]")
 
 TEST_CASE("Buttons report the hint and the fix", "[checkline]")
 {
-    const juce::ScopedJuceInitialiser_GUI gui; // the components repaint on the message thread
     CheckLine line;
     line.setSize(760, CheckLine::lineHeight);
     line.setHints(threeHints());
@@ -97,7 +94,6 @@ TEST_CASE("Buttons report the hint and the fix", "[checkline]")
 
 TEST_CASE("New hints fade in; the same hints do not start over", "[checkline]")
 {
-    const juce::ScopedJuceInitialiser_GUI gui; // the components repaint on the message thread
     double clock = 0.0;
     CheckLine line([&clock] { return clock; });
     line.setSize(760, CheckLine::lineHeight);

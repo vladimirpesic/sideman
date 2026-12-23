@@ -1,6 +1,6 @@
 // T1 tests of the buttons (task P6.5, UX_SPEC §4, §12): hover changes in 120 ms on a stepped clock and at once with
 // Reduce motion & effects; a busy primary button is disabled while it spins; icon buttons have their target size,
-// tooltip and accessible name; text sizes the buttons.
+// tooltip and accessible name; text sizes the buttons, and a text button's label fits inside its focus ring.
 
 #include "ui/Buttons.h"
 #include "ui/SidemanLookAndFeel.h"
@@ -64,4 +64,15 @@ TEST_CASE("Buttons are as wide as their label needs", "[buttons]")
     const SidemanButton primary(SidemanButton::Kind::primary, "Replace");
     CHECK(text.idealWidth() > 20);
     CHECK(primary.idealWidth() >= text.idealWidth() + static_cast<int>(2 * tokens::spacing::l) - 1);
+}
+
+TEST_CASE("A text button's label fits inside its focus ring at its own width", "[buttons]")
+{
+    SidemanLookAndFeel look(tokens::dark);
+    SidemanButton remove(SidemanButton::Kind::text, "Remove");
+    remove.setLookAndFeel(&look);
+    const juce::Font font(look.typography().font(tokens::type::body));
+    const float label = juce::GlyphArrangement::getStringWidth(font, "Remove");
+    CHECK(static_cast<float>(remove.idealWidth()) >= label + (2.0f * tokens::layout::focusRingWidth));
+    remove.setLookAndFeel(nullptr);
 }
