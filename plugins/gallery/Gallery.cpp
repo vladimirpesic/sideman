@@ -338,4 +338,7 @@ private:
 };
 } // namespace
 
+// JUCE's application entry point casts argv to const char** (Clang's -Wcast-qual); the cast is JUCE's own.
+JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE("-Wcast-qual")
 START_JUCE_APPLICATION(GalleryApplication)
+JUCE_END_IGNORE_WARNINGS_GCC_LIKE
