@@ -16,6 +16,7 @@
 #include "ui/ProgressRing.h"
 #include "ui/SegmentedControl.h"
 #include "ui/SidemanLookAndFeel.h"
+#include "ui/SongChip.h"
 #include "ui/Strings.h"
 #include "ui/Toggle.h"
 #include "ui/ValueSlider.h"
@@ -86,6 +87,10 @@ public:
                                       ring(ProgressRing::smallDiameter, ProgressRing::State::determinate, 0.7),
                                       ring(ProgressRing::smallDiameter, ProgressRing::State::indeterminate, 0.0)));
         addRow("Phase list", items(phases()), true);
+        addRow("Song chips",
+               items(songChip(juce::String::fromUTF8("♩ 96"), {}, false, false), songChip("7/8", {}, true, false),
+                     songChip("A minor", tokens::icons::pinned, false, true), songChip("Soul, funk", {}, false, true),
+                     loadingChip(SongChip::Skeleton::regular), loadingChip(SongChip::Skeleton::wide)));
         addRow("Balance dots", items(dots({false, false, false, false}), dots({true, true, false, false}),
                                      dots({true, true, true, true})));
         addRow("Description chips", items(chip("warm round tone", true, false),
@@ -273,6 +278,23 @@ private:
         return control;
     }
 
+    static std::unique_ptr<juce::Component> songChip(const juce::String& value, std::string_view iconName, bool warning,
+                                                     bool interactive)
+    {
+        auto songValue = std::make_unique<SongChip>();
+        songValue->setValue(value, iconName);
+        songValue->setWarning(warning);
+        songValue->setInteractive(interactive);
+        return songValue;
+    }
+
+    static std::unique_ptr<juce::Component> loadingChip(SongChip::Skeleton width)
+    {
+        auto songValue = std::make_unique<SongChip>();
+        songValue->setLoading(width);
+        return songValue;
+    }
+
     static std::unique_ptr<juce::Component> chip(const char* phrase, bool on, bool menuOpen)
     {
         auto descriptionChip = std::make_unique<DescriptionChip>(phrase);
@@ -295,6 +317,8 @@ private:
             return item.getWidth();
         if (dynamic_cast<const ValueSlider*>(&item) != nullptr)
             return 180;
+        if (dynamic_cast<const SongChip*>(&item) != nullptr)
+            return item.getWidth();
         return dynamic_cast<const BalanceDots&>(item).idealWidth();
     }
 
@@ -308,6 +332,8 @@ private:
             return tokens::layout::hitTarget;
         if (dynamic_cast<const ValueSlider*>(&item) != nullptr)
             return tokens::layout::hitTarget;
+        if (dynamic_cast<const SongChip*>(&item) != nullptr)
+            return SongChip::idealHeight();
         if (dynamic_cast<const ProgressRing*>(&item) != nullptr)
             return item.getHeight();
         if (dynamic_cast<const CheckLine*>(&item) != nullptr)

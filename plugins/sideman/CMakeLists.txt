@@ -52,6 +52,7 @@ target_sources(Sideman PRIVATE
     ui/ProgressRing.cpp
     ui/SegmentedControl.cpp
     ui/SidemanLookAndFeel.cpp
+    ui/SongChip.cpp
     ui/Theme.cpp
     ui/Toggle.cpp
     ui/ValueSlider.cpp)

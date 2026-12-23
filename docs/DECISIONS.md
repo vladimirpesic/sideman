@@ -1480,6 +1480,14 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   circles the thumb; screen readers see a slider that reads its value as the readout. JUCE's own slider ignores keys
   with modifiers, so it could not step finer with Shift. Tests (T1): clamping and rounding, the keys, clicks and
   drags with and without Shift, disabled input, the halo, the readout width.
+- **Song chip** (`ui/SongChip`, UX_SPEC §4, §6.5): an optional 14 px icon in secondary text, the value in caption
+  size with the numeric weight and tabular figures, and an amber warning icon when the value needs a warning, on a
+  26 px surface-2 pill with a hairline (8 px padding, 6 px gaps, at most 260 px, the value truncated), as in the
+  prototype; while Sideman listens it is a 72 px (132 px for the style) skeleton with a highlight of 10 % primary text
+  crossing it every 1.2 s (a still surface 2 with reduced motion). Only the key and style chips are interactive: they
+  brighten on hover (8 % primary text, 120 ms), open on click, Space or Enter, and are buttons for screen readers; the
+  others are focusable static text so keyboard users can read their tooltips. Tests (T1): the widths and the
+  maximum, the skeletons and the shimmer, opening, the hover.
 - **Banner** (`ui/Banner`, UX_SPEC §3.3, §4): the level's icon (error in the danger colour, warning in the warning
   colour), the copy in caption text wrapping over as many lines as it needs, up to two small secondary fix buttons and
   a small × ("Close", `tip.panel.close`), with the prototype's padding (6 px, 12 px before the icon) on an opaque

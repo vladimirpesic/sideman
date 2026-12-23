@@ -143,6 +143,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             unit/PhaseListTests.cpp
             unit/ProgressRingTests.cpp
             unit/SegmentedControlTests.cpp
+            unit/SongChipTests.cpp
             unit/ThemeTests.cpp
             unit/ToggleTests.cpp
             unit/ValueSliderTests.cpp
@@ -157,6 +158,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             ../sideman/ui/ProgressRing.cpp
             ../sideman/ui/SegmentedControl.cpp
             ../sideman/ui/SidemanLookAndFeel.cpp
+            ../sideman/ui/SongChip.cpp
             ../sideman/ui/Theme.cpp
             ../sideman/ui/Toggle.cpp
             ../sideman/ui/ValueSlider.cpp
