@@ -123,6 +123,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   on users' computers.
 
 - Development plan revision 6: the CLAP format alongside VST3 and AU (F-18, task P0.9, ADR-029).
+- Development plan revision 8: the key estimator is accepted on the owner's labelled real recordings (at least 30,
+  with the confidence threshold chosen by leave-one-out); the fixture songs, several of them labelled by their first
+  chord, become a regression check (ADR-048).
 - Development plan revision 7: the song's key comes from Sideman's own key estimator (F-19, §8.11, task P4.6, ADR-037);
   the model's listening provides only the caption. The UX specification and the prototype fill the key chip first.
   The estimator also reports a key timeline, so a song that changes key is marked on the key chip with advice to

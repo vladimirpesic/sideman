@@ -1073,7 +1073,7 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 
 ## ADR-048: Key estimator
 
-- **Date:** 2026-12-23 · **Status:** proposed (the fixture-song target needs the owner's decision) · **Task:** P4.6
+- **Date:** 2026-12-23 · **Status:** accepted (the gate on the owner's recordings is open) · **Task:** P4.6
 - **Context:** Plan §8.11 specifies Sideman's own key estimator (audio chroma with harmonic–percussive separation,
   tuning, harmonic and bass pitch-class profiles, MIDI notes, published key profiles, a bass term, confidence, a key
   timeline) and asks P4.6 to choose the profile set, the bass weight `w` and the threshold `τ` on the synthetic signals
@@ -1115,9 +1115,9 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   keys and key changes.
 - **Owner decision (2026-12-23):** the fixture songs stay a regression check at the reached level (16 exact, at least
   22 read as one key); the acceptance gate is T3a on at least 30 labelled real recordings (at least 90 % exact among
-  the keys reported), which also sets `τ`. The owner provides the labels; the recordings are evaluated locally and
-  are not committed. The plan's P4.6 wording is updated after the owner approves it; the status stays proposed until
-  then.
+  the keys reported). `τ` is chosen on those recordings by leave-one-out (each song is scored with the `τ` chosen on
+  the other songs), so the reported numbers stay held-out. The owner provides the labels; the recordings are evaluated
+  locally and are not committed. The plan's §8.11 targets and P4.6 say so since revision 8.
 
 ## ADR-049: Vocabulary
 
