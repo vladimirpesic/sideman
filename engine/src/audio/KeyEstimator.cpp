@@ -308,7 +308,9 @@ FrameProfiles frameProfiles(const AudioBuffer& song)
     std::vector<double> energies(harmonic.frames);
     for (std::size_t frame = 0; frame < harmonic.frames; ++frame)
         energies[frame] = framesEnergy(harmonic, frame);
-    const double loudest = *std::ranges::max_element(energies);
+    double loudest = 0.0;
+    for (const auto energy : energies)
+        loudest = std::max(loudest, energy);
     if (loudest <= 0.0)
         return result;
     std::vector<std::size_t> kept;
@@ -442,7 +444,10 @@ std::vector<int> bestPath(const std::vector<std::array<double, 24>>& scores, dou
 {
     if (scores.empty())
         return {};
-    auto total = scores;
+    // Copied element by element (GCC 13's optimiser reads a copy-constructed vector as possibly null).
+    std::vector<std::array<double, 24>> total(scores.size());
+    for (std::size_t w = 0; w < scores.size(); ++w)
+        total[w] = scores[w];
     std::vector<std::array<int, 24>> from(scores.size());
     for (std::size_t w = 1; w < total.size(); ++w)
     {
