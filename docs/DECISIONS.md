@@ -1440,6 +1440,11 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   unchanged set does not; new warnings are announced once ("Tip about your description: …"). Applying fixes and
   remembering dismissals belong to the editor (P7.4). Tests (T1, with JUCE's message manager, without a display): the
   rows and their parts, the reports, the fade.
+- **Description chip** (`ui/DescriptionChip`, UX_SPEC §4, §6.7): a pill with its phrase and ×, on (surface 2) or off
+  (outline, dimmed, struck through) with a 120 ms morph (at once with reduced motion) and the accent outline while its
+  menu is open; click or Space/Enter toggles, × or Delete removes, right-click or Shift+F10 asks for alternatives; the
+  tooltip is "Remove “…”" over × and the catalogue text elsewhere; screen readers see a toggle button. Tests (T1): the
+  morph, the keys, the × target and the tooltips.
 - **CI:** clang-tidy needs the generated `SidemanAssets.h`, so the lint job builds that target after configuring.
 
 ## ADR-059: Sanitizer findings outside Sideman's code

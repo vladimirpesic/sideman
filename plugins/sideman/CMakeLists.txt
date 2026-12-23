@@ -45,6 +45,7 @@ target_sources(Sideman PRIVATE
     ui/BalanceDots.cpp
     ui/Buttons.cpp
     ui/CheckLine.cpp
+    ui/DescriptionChip.cpp
     ui/Motion.cpp
     ui/SidemanLookAndFeel.cpp
     ui/Theme.cpp)

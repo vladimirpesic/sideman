@@ -137,10 +137,12 @@ if(SIDEMAN_BUILD_PLUGINS)
             unit/BalanceDotsTests.cpp
             unit/ButtonTests.cpp
             unit/CheckLineTests.cpp
+            unit/DescriptionChipTests.cpp
             unit/ThemeTests.cpp
             ../sideman/ui/BalanceDots.cpp
             ../sideman/ui/Buttons.cpp
             ../sideman/ui/CheckLine.cpp
+            ../sideman/ui/DescriptionChip.cpp
             ../sideman/ui/Motion.cpp
             ../sideman/ui/SidemanLookAndFeel.cpp
             ../sideman/ui/Theme.cpp

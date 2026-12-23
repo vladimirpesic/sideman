@@ -61,5 +61,8 @@ inline constexpr const char* dismissTitle = "Dismiss this tip";                 
 inline constexpr const char* dismissBody = "It stays hidden until you change the description.";
 inline constexpr const char* fixBody = "Applies the suggested change.";               // tip.describe.fix
 inline constexpr const char* hintAnnouncement = "Tip about your description: {hint}"; // a11y.hint
+inline constexpr const char* chipBody =
+    "Click to turn it on or off; right-click for alternatives."; // tip.describe.chip
+inline constexpr const char* chipRemove = "Remove “{chip}”";     // tip.describe.chipRemove
 } // namespace guide
 } // namespace sideman::strings
