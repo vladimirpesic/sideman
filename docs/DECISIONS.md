@@ -1472,6 +1472,14 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   upcoming ones bulleted in secondary text; the current phase is the accessible title and each new one is announced
   (at most every 2 s, §9.5). The §9.2 phase copy is in `Strings.h`. Tests (T1): the window of lines, the states, the
   ellipsis on a stepped clock and with reduced motion, the title.
+- **Slider** (`ui/ValueSlider`, UX_SPEC §4; the prototype uses the browser's range input in the accent colour): a
+  4 px track (surface 2, hairline) filled in the accent fill up to a 14 px accent thumb, with the value read out at
+  the right in numeric text through the caller's formatter ("−3.5 dB", "12 GB"); clicking or dragging on the track
+  sets it in steps (fine steps with Shift), arrow keys step, Shift+arrow steps finer, Home and End go to the ends;
+  a 24 px accent halo shows hover (120 ms, at once with reduced motion) and grows while dragging; the focus ring
+  circles the thumb; screen readers see a slider that reads its value as the readout. JUCE's own slider ignores keys
+  with modifiers, so it could not step finer with Shift. Tests (T1): clamping and rounding, the keys, clicks and
+  drags with and without Shift, disabled input, the halo, the readout width.
 - **Banner** (`ui/Banner`, UX_SPEC §3.3, §4): the level's icon (error in the danger colour, warning in the warning
   colour), the copy in caption text wrapping over as many lines as it needs, up to two small secondary fix buttons and
   a small × ("Close", `tip.panel.close`), with the prototype's padding (6 px, 12 px before the icon) on an opaque

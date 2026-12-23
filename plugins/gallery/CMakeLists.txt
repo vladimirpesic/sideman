@@ -15,7 +15,8 @@ target_sources(sideman-gallery PRIVATE
     ../sideman/ui/SegmentedControl.cpp
     ../sideman/ui/SidemanLookAndFeel.cpp
     ../sideman/ui/Theme.cpp
-    ../sideman/ui/Toggle.cpp)
+    ../sideman/ui/Toggle.cpp
+    ../sideman/ui/ValueSlider.cpp)
 if(APPLE)
     target_sources(sideman-gallery PRIVATE ../sideman/ui/Motion_mac.mm)
 endif()

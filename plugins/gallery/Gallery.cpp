@@ -18,6 +18,7 @@
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/Strings.h"
 #include "ui/Toggle.h"
+#include "ui/ValueSlider.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -71,6 +72,13 @@ public:
                      segmented(SegmentedControl::Size::small, {"1", "2", "4"}, 2)));
         addRow("Toggle", items(toggle("Show tips and hints", false), toggle("Write out notes automatically", true),
                                disabled(toggle("Reduce motion & effects", true))));
+        addRow("Slider",
+               items(slider("Take level", {.minimum = -60.0, .maximum = 12.0, .step = 0.5, .fineStep = 0.1}, -3.5,
+                            " dB", 1),
+                     slider("Memory budget", {.minimum = 4.0, .maximum = 32.0, .step = 1.0, .fineStep = 1.0}, 12.0,
+                            " GB", 0),
+                     disabled(slider("Memory budget", {.minimum = 4.0, .maximum = 32.0, .step = 1.0, .fineStep = 1.0},
+                                     16.0, " GB", 0))));
         addRow("Progress ring", items(ring(ProgressRing::largeDiameter, ProgressRing::State::determinate, 0.42),
                                       ring(ProgressRing::largeDiameter, ProgressRing::State::indeterminate, 0.0),
                                       ring(ProgressRing::largeDiameter, ProgressRing::State::done, 1.0),
@@ -251,6 +259,20 @@ private:
         return std::make_unique<Banner>(level, utf8(sideman::strings::engine::unreachable), fixes);
     }
 
+    static std::unique_ptr<juce::Component> slider(const char* name, ValueSlider::Range range, double value,
+                                                   const char* unit, int decimals)
+    {
+        auto control = std::make_unique<ValueSlider>(
+            name, range,
+            [unit, decimals](double shown)
+            {
+                // A real minus sign, as the design writes "−60 dB".
+                return juce::String(shown, decimals).replace("-", juce::String::fromUTF8("−")) + unit;
+            });
+        control->setValue(value, juce::dontSendNotification);
+        return control;
+    }
+
     static std::unique_ptr<juce::Component> chip(const char* phrase, bool on, bool menuOpen)
     {
         auto descriptionChip = std::make_unique<DescriptionChip>(phrase);
@@ -271,6 +293,8 @@ private:
             return control->idealWidth();
         if (dynamic_cast<const ProgressRing*>(&item) != nullptr)
             return item.getWidth();
+        if (dynamic_cast<const ValueSlider*>(&item) != nullptr)
+            return 180;
         return dynamic_cast<const BalanceDots&>(item).idealWidth();
     }
 
@@ -281,6 +305,8 @@ private:
         if (const auto* control = dynamic_cast<const SegmentedControl*>(&item))
             return control->idealHeight();
         if (dynamic_cast<const Toggle*>(&item) != nullptr)
+            return tokens::layout::hitTarget;
+        if (dynamic_cast<const ValueSlider*>(&item) != nullptr)
             return tokens::layout::hitTarget;
         if (dynamic_cast<const ProgressRing*>(&item) != nullptr)
             return item.getHeight();

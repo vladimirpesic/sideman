@@ -53,7 +53,8 @@ target_sources(Sideman PRIVATE
     ui/SegmentedControl.cpp
     ui/SidemanLookAndFeel.cpp
     ui/Theme.cpp
-    ui/Toggle.cpp)
+    ui/Toggle.cpp
+    ui/ValueSlider.cpp)
 if(APPLE)
     target_sources(Sideman PRIVATE ui/Motion_mac.mm)
 endif()

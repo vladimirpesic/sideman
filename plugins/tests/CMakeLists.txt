@@ -145,6 +145,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             unit/SegmentedControlTests.cpp
             unit/ThemeTests.cpp
             unit/ToggleTests.cpp
+            unit/ValueSliderTests.cpp
             support/GuiTestSession.cpp
             ../sideman/ui/BalanceDots.cpp
             ../sideman/ui/Banner.cpp
@@ -158,6 +159,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             ../sideman/ui/SidemanLookAndFeel.cpp
             ../sideman/ui/Theme.cpp
             ../sideman/ui/Toggle.cpp
+            ../sideman/ui/ValueSlider.cpp
         LIBRARIES
             SidemanAssets
             juce::juce_gui_basics)
