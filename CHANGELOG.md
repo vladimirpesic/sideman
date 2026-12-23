@@ -162,8 +162,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   voice, octave clefs for bass and guitar, a grand staff for keys, spelling by key) and writes the notes JSON
   (`notes.schema.json`), Standard MIDI Files (as played or quantised, with pitch bends) and MusicXML 4.0 scores;
   `tools/ci/validate_musicxml.py` and `check_smf.py` check every file the tests write (ADR-062).
-- Transcriber (P8.1, P8.3, in progress): the reference export of the model's weights and data runs in its own
-  workflow; the engine's note creation (note events from the activation maps, with pitch bends) is in place.
+- Transcriber (P8.1, P8.2, P8.3 in progress): the engine embeds the transcription model's weights and runs it
+  natively (constant-Q front end, harmonic stack, the three convolutional branches), matching the reference stage by
+  stage, about 30 times faster than real time on one core, with windows in parallel and cancellable; note creation
+  (note events from the activation maps, with pitch bends) is in place (ADR-063).
 - Under Quality, Generate shows how long a take of the song takes on this computer ("About 3 min per take"), or
   "Timing appears after the first take" before one was measured: `GET /v1/estimate` (P7.5).
 - Settings (P7.7, in progress): a slide-over from the header with the sound engine's folder and components (status,

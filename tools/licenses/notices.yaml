@@ -3,7 +3,8 @@
 #   python3 tools/licenses/generate_notices.py           (writes it)
 #   python3 tools/licenses/generate_notices.py --check   (CI: fails when it is out of date)
 # Keys: name, version, licence, copyright, website, used_in, licence_file (relative to the repository root) and
-# optionally licence_lines (first-last, 1-based) when the licence is part of a larger file.
+# optionally licence_lines (first-last, 1-based) when the licence is part of a larger file and notice_file (an
+# Apache NOTICE file, shown after the licence).
 components:
   - name: JUCE
     version: 9.0.7
@@ -83,3 +84,11 @@ components:
     website: https://github.com/free-audio/clap-helpers
     used_in: plugin (CLAP)
     licence_file: external/clap-juce-extensions/clap-libs/clap-helpers/LICENSE
+  - name: Basic Pitch (the transcription model's weights and algorithm, ported to C++)
+    version: v0.4.0 (9991303), ICASSP 2022 model
+    licence: Apache-2.0
+    copyright: Copyright 2022 Spotify AB
+    website: https://github.com/spotify/basic-pitch
+    used_in: sound engine
+    licence_file: engine/transcribe/basic_pitch.LICENSE
+    notice_file: engine/transcribe/basic_pitch.NOTICE

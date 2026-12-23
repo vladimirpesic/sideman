@@ -8,6 +8,7 @@
 *.flac binary
 *.aif binary
 *.aiff binary
+*.bin binary
 *.mp3 binary
 *.ogg binary
 *.mid binary

@@ -9,7 +9,8 @@ Usage: generate_notices.py [--check]
   --check   compare the generated text with the committed file instead of writing it (CI gate)
 Exit status: 0 on success, 1 when --check finds the file out of date, 2 on errors in notices.yaml.
 Standard library only (plan F-14). notices.yaml uses a small YAML subset: a `components:` list of flat mappings with
-plain scalar values.
+plain scalar values. A component under the Apache License with a NOTICE file names it as notice_file; its text is
+shown after the licence.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "tools" / "licenses" / "notices.yaml"
 OUTPUT = ROOT / "docs" / "THIRD_PARTY_NOTICES.md"
 REQUIRED_KEYS = ("name", "version", "licence", "copyright", "website", "used_in", "licence_file")
-OPTIONAL_KEYS = ("licence_lines",)
+OPTIONAL_KEYS = ("licence_lines", "notice_file")
 
 
 class NoticesError(Exception):
@@ -63,13 +64,28 @@ def parse_components(text: str) -> list[dict[str, str]]:
     return components
 
 
-def licence_text(component: dict[str, str]) -> str:
-    """The licence text of a component, normalised for Markdown (no trailing spaces, single blank lines)."""
-    path = ROOT / component["licence_file"]
+def read_lines(component: dict[str, str], key: str) -> list[str]:
+    path = ROOT / component[key]
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        return path.read_text(encoding="utf-8").splitlines()
     except OSError as error:
-        raise NoticesError(f"{component['name']}: cannot read {component['licence_file']}: {error}") from error
+        raise NoticesError(f"{component['name']}: cannot read {component[key]}: {error}") from error
+
+
+def normalised(lines: list[str]) -> str:
+    """Text for Markdown: no trailing spaces, single blank lines, none at the end."""
+    result: list[str] = []
+    for line in (line.rstrip() for line in lines):
+        if line or (result and result[-1]):
+            result.append(line)
+    while result and not result[-1]:
+        result.pop()
+    return "\n".join(result)
+
+
+def licence_text(component: dict[str, str]) -> str:
+    """The licence text of a component."""
+    lines = read_lines(component, "licence_file")
     if "licence_lines" in component:
         match = re.fullmatch(r"(\d+)-(\d+)", component["licence_lines"])
         if match is None:
@@ -78,13 +94,14 @@ def licence_text(component: dict[str, str]) -> str:
         if not 1 <= first <= last <= len(lines):
             raise NoticesError(f"{component['name']}: licence_lines {first}-{last} outside the file")
         lines = lines[first - 1 : last]
-    result: list[str] = []
-    for line in (line.rstrip() for line in lines):
-        if line or (result and result[-1]):
-            result.append(line)
-    while result and not result[-1]:
-        result.pop()
-    return "\n".join(result)
+    return normalised(lines)
+
+
+def fenced(text: str) -> list[str]:
+    fence = "```"
+    while fence in text:
+        fence += "`"
+    return [f"{fence}text", text, fence]
 
 
 def autolinks(text: str) -> str:
@@ -102,10 +119,6 @@ def render(components: list[dict[str, str]]) -> str:
         "This file is generated from `tools/licenses/notices.yaml` by `tools/licenses/generate_notices.py`.",
     ]
     for component in components:
-        text = licence_text(component)
-        fence = "```"
-        while fence in text:
-            fence += "`"
         parts += [
             "",
             f"## {component['name']}",
@@ -116,10 +129,10 @@ def render(components: list[dict[str, str]]) -> str:
             f"- Website: {autolinks(component['website'])}",
             f"- Used in: {component['used_in']}",
             "",
-            f"{fence}text",
-            text,
-            fence,
+            *fenced(licence_text(component)),
         ]
+        if "notice_file" in component:
+            parts += ["", "Its NOTICE file:", "", *fenced(normalised(read_lines(component, "notice_file")))]
     return "\n".join(parts) + "\n"
 
 

@@ -21,6 +21,7 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
         unit/SystemTests.cpp
         unit/TemplateTests.cpp
         unit/TimingTests.cpp
+        unit/TranscriberTests.cpp
         unit/VocabularyTests.cpp
     LIBRARIES
         sideman-engine-core

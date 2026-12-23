@@ -37,6 +37,21 @@ file(GLOB sideman_prompt_files CONFIGURE_DEPENDS
 list(SORT sideman_prompt_files)
 sideman_embed_text_files("${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedTexts.cpp" ${sideman_prompt_files})
 
+# The transcriber's weights (plan §8.10.3, task P8.1), checked against their recorded SHA-256 and embedded.
+set(sideman_transcriber_weights "${CMAKE_CURRENT_SOURCE_DIR}/transcribe/basic_pitch.weights")
+file(SHA256 "${sideman_transcriber_weights}" sideman_weights_sha256)
+file(STRINGS "${sideman_transcriber_weights}.sha256" sideman_weights_record LIMIT_COUNT 1)
+string(SUBSTRING "${sideman_weights_record}" 0 64 sideman_weights_expected)
+if(NOT sideman_weights_sha256 STREQUAL sideman_weights_expected)
+    message(FATAL_ERROR "engine/transcribe/basic_pitch.weights does not match basic_pitch.weights.sha256")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${sideman_transcriber_weights}" "${sideman_transcriber_weights}.sha256")
+juce_add_binary_data(sideman-transcriber-weights
+    HEADER_NAME TranscriberWeights.h
+    NAMESPACE TranscriberWeights
+    SOURCES "${sideman_transcriber_weights}")
+
 add_library(sideman-engine-core STATIC
     src/ace/AceAdapter.cpp
     src/app/Backends.cpp
@@ -80,7 +95,11 @@ add_library(sideman-engine-core STATIC
     src/system/Settings.cpp
     src/system/Tiers.cpp
     src/system/Timings.cpp
+    src/transcribe/FrontEnd.cpp
+    src/transcribe/Network.cpp
     src/transcribe/NoteCreation.cpp
+    src/transcribe/Transcriber.cpp
+    src/transcribe/Weights.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/generated/SchemaTexts.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedManifest.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedTexts.cpp")
@@ -105,6 +124,7 @@ target_link_libraries(sideman-engine-core
     PRIVATE
         acestep-core
         sideman-r8brain
+        sideman-transcriber-weights
         httplib
         ggml
         ggml-base)

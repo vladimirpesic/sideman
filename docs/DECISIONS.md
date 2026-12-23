@@ -1693,3 +1693,39 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     starts and stops on it.
 - **Consequences:** if MuseScore Studio shows the octave clefs an octave off, the writer adds a `<transpose>` or writes
   the octave the clef expects; the owner's check decides (P8.8).
+
+## ADR-063: The transcriber's reference, weights and port
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Tasks:** P8.1, P8.2
+- **Context:** plan §8.10.3 ports Basic Pitch to C++; P8.1 pins the commit, checks every constant and default and
+  commits the weights and reference data with the producing run linked; P8.2 sets parity tolerances to confirm or
+  tighten after the first measurement.
+- **Decision:**
+  - Pinned: basic-pitch v0.4.0, commit `9991303bba609a3b93089d13ec80d1d495083596`, `nmp.onnx` with SHA-256
+    `2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec`. `transcribe-reference.yml` run
+    [51423445144](https://github.com/vladimirpesic/sideman/actions/runs/51423445144) (commit 9650805) produced
+    `engine/transcribe/basic_pitch.weights` (SHA-256 `ca2d1bd3…5c1e`, checked when the build is configured, embedded
+    with `juce_add_binary_data`) and `engine/tests/data/basic_pitch/`: the note events of the 63 pitched fixture stems
+    and the stage vectors of 8 (one per pitched instrument, then the next in song order). Basic Pitch's licence and
+    NOTICE sit beside the weights and in the third-party notices.
+  - Checked against that commit: 22 050 Hz; hop 256; windows of 43 844 samples every 36 164; 3 840 leading zeros;
+    15 frames dropped per side; 86 frames per second (`22050 // 256`), the length trimmed to ⌊samples · (86 / 22 050)⌋
+    in double precision; a CQT from 27.5 Hz with 36 bins per octave over 9 octaves (256-tap kernels on the
+    reflect-padded signal, halved by a 256-tap filter per octave, the lowest 309 bins kept and scaled); a log floor
+    of 1e-10; harmonics 0.5–7; note creation 0.5 / 0.3 / 127.70 ms (11 frames) / energy tolerance 11 / inferred onsets
+    / melodia trick / bends within 25 bins; velocity round(127 × amplitude).
+  - Where the plan's wording differs from the graph, the port follows the graph. The onset branch takes the note map
+    after its sigmoid (basic-pitch's `x_notes_pre` means before flattening). The export already folds the batch norms
+    into the convolutions; only the front end's scale and offset remain. The CQT is a direct convolution, so no FFT
+    is used.
+  - Parity is checked stage by stage, each stage fed the reference's previous one: the transform from the window's
+    samples (octave signals, complex bins, magnitude); the normalised log from the reference magnitude; the batch norm
+    from the reference log; the stack from the reference batch norm; the maps from both the samples and the reference
+    stack; and a whole stem's joined maps from its samples. Chained, the log stage cannot meet 1e-4: near the 1e-10
+    floor the reference's own float32 rounding of the magnitude (about 1.8e-6) moves its normalised log by up to
+    2.9e-3 against float64. Worst cases measured: 1.9e-6 for the front-end stages (tolerance tightened to 2e-5);
+    4.0e-4 for the maps (onset, woodwinds; 1e-3 confirmed); 9.0e-5 for the joined maps.
+  - Speed: direct convolutions, four taps summed per pass into fixed-width rows, vectorise at `-O2` on every
+    compiler. One window takes about 52 ms on one core of an i7-8700, about 30× real time against a budget of 10×.
+- **Consequences:** a new Basic Pitch pin re-runs the workflow and this check. Note-event parity and the instrument
+  profiles follow in P8.3.
