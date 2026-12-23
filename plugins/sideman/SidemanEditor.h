@@ -13,7 +13,9 @@ class SidemanProcessor;
 
 // The plugin window (plan §5, UX_SPEC §3): the header and the Listen, Describe, Generate and Takes regions, top to
 // bottom with step headings in the left gutter, in Sideman's own look. While it is open the engine is watched.
-class SidemanEditor final : public juce::AudioProcessorEditor
+class SidemanEditor final
+    : public juce::AudioProcessorEditor
+    , private juce::ChangeListener
 {
 public:
     static constexpr int defaultWidth = ui::tokens::layout::windowDefaultWidth;
@@ -41,13 +43,18 @@ private:
     };
 
     [[nodiscard]] Areas areas() const;
+    // A finished download's toast (UX_SPEC §6.1.3).
+    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
 
     ui::SidemanLookAndFeel look;
     SidemanCore& core;
+    ModelSetup& setup;
     HeaderBar header;
     ListenRegion listen;
     DescribeRegion describe;
     GenerateRegion generate;
     TakesRegion takes;
+    WelcomeCard welcome;
+    ui::Toast toast;
 };
 } // namespace sideman

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModelSetup.h"
 #include "Session.h"
 #include "SidemanCore.h"
 #include "TakePlayer.h"
@@ -98,6 +99,9 @@ public:
     // The song, description, generation and takes the editor shows (message thread only).
     [[nodiscard]] Session& model() noexcept { return songSession; }
 
+    // The sound engine's files and their download (message thread only).
+    [[nodiscard]] ModelSetup& setup() noexcept { return modelSetup; }
+
 private:
     static BusesProperties buses();
     static juce::AudioProcessorValueTreeState::ParameterLayout parameterLayout();
@@ -131,7 +135,9 @@ private:
     std::atomic<float>& playbackEnabled;
     std::atomic<double> hostSampleRate{0.0};
     TakePlayer takePlayer;
+    SongRecorder songRecorder;
     Session songSession;
+    ModelSetup modelSetup{sidemanCore};
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
 };
 } // namespace sideman

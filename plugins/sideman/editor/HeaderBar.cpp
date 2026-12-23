@@ -1,7 +1,10 @@
 #include "editor/Regions.h"
 
+#include "ui/Format.h"
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/Strings.h"
+
+#include <sideman/Product.h>
 
 namespace sideman
 {
@@ -12,10 +15,31 @@ juce::String utf8(const char* text)
     return juce::String::fromUTF8(text);
 }
 
-// The status chip's copy and dot colour (UX_SPEC §5.1).
-std::pair<juce::String, juce::Colour> statusOf(const SidemanCore::EngineStatus& status, const ui::Palette& palette)
+// The status chip's copy and dot colour (UX_SPEC §5.1): the engine's files first, once the engine has said.
+std::pair<juce::String, juce::Colour> statusOf(const SidemanCore::EngineStatus& status, const ModelSetup& setup,
+                                               const ui::Palette& palette)
 {
     using State = SidemanCore::EngineState;
+    using Setup = ModelSetup::State;
+    if (status.state == State::ready)
+    {
+        switch (setup.state())
+        {
+        case Setup::missing:
+        case Setup::postponed:
+        case Setup::failed:
+            return {utf8(strings::engine::filesNeeded), palette.warning};
+        case Setup::downloading:
+        case Setup::paused:
+        case Setup::checking:
+            return {
+                utf8(strings::engine::downloading).replace("{percent}", ui::percentText(setup.progress().fraction())),
+                palette.accent};
+        case Setup::unknown:
+        case Setup::ready:
+            break;
+        }
+    }
     switch (status.state)
     {
     case State::notStarted:
@@ -41,8 +65,9 @@ std::pair<juce::String, juce::Colour> statusOf(const SidemanCore::EngineStatus& 
 }
 } // namespace
 
-HeaderBar::HeaderBar(SidemanCore& sidemanCore)
+HeaderBar::HeaderBar(SidemanCore& sidemanCore, ModelSetup& modelSetup)
     : core(sidemanCore)
+    , setup(modelSetup)
     , restart(ui::SidemanButton::Kind::text, utf8(strings::engine::restart))
 {
     restart.setTooltip(utf8(strings::engine::restart) + "\n" + utf8(strings::engine::restartDescription));
@@ -52,12 +77,14 @@ HeaderBar::HeaderBar(SidemanCore& sidemanCore)
     };
     addChildComponent(restart);
     core.statusBroadcaster().addChangeListener(this);
+    setup.changes().addChangeListener(this);
     changeListenerCallback(nullptr);
 }
 
 HeaderBar::~HeaderBar()
 {
     core.statusBroadcaster().removeChangeListener(this);
+    setup.changes().removeChangeListener(this);
 }
 
 void HeaderBar::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
@@ -73,9 +100,9 @@ void HeaderBar::paint(juce::Graphics& g)
     auto area = getLocalBounds().reduced(static_cast<int>(ui::tokens::spacing::l), 0);
     g.setColour(palette.textPrimary);
     g.setFont(juce::Font(look.typography().font(ui::tokens::type::title)));
-    g.drawText("Sideman", area.removeFromLeft(160), juce::Justification::centredLeft);
+    g.drawText(juce::String(product::name), area.removeFromLeft(160), juce::Justification::centredLeft);
 
-    const auto [text, colour] = statusOf(core.engineStatus(), palette);
+    const auto [text, colour] = statusOf(core.engineStatus(), setup, palette);
     const juce::Font font(look.typography().font(ui::tokens::type::caption));
     if (restart.isVisible())
         area.removeFromRight(restart.getWidth() + static_cast<int>(ui::tokens::spacing::s));

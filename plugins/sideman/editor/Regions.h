@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModelSetup.h"
 #include "Session.h"
 #include "SidemanCore.h"
 #include "ui/BalanceDots.h"
@@ -13,6 +14,7 @@
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/SongChip.h"
 #include "ui/SuggestionCard.h"
+#include "ui/Toast.h"
 #include "ui/ValueSlider.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -36,7 +38,7 @@ class HeaderBar final
     , private juce::ChangeListener
 {
 public:
-    explicit HeaderBar(SidemanCore& sidemanCore);
+    HeaderBar(SidemanCore& sidemanCore, ModelSetup& modelSetup);
     ~HeaderBar() override;
 
     HeaderBar(const HeaderBar&) = delete;
@@ -51,7 +53,55 @@ private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
 
     SidemanCore& core;
+    ModelSetup& setup;
     ui::SidemanButton restart;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
+
+// The welcome card (UX_SPEC §6.1.1): over the Listen and Describe regions while the sound engine's files for this
+// computer are missing and the user has not chosen "Not now".
+class WelcomeCard final
+    : public juce::Component
+    , private juce::ChangeListener
+{
+public:
+    explicit WelcomeCard(ModelSetup& modelSetup);
+    ~WelcomeCard() override;
+
+    WelcomeCard(const WelcomeCard&) = delete;
+    WelcomeCard& operator=(const WelcomeCard&) = delete;
+    WelcomeCard(WelcomeCard&&) = delete;
+    WelcomeCard& operator=(WelcomeCard&&) = delete;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    struct Line
+    {
+        juce::String text;
+        juce::Font font;
+        juce::Colour colour;
+        int gapBefore = 0;
+    };
+
+    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+    void update();
+    [[nodiscard]] std::vector<Line> lines() const;
+    // What's included: the components and the sketch performer's note.
+    [[nodiscard]] static std::vector<Line> detailLines(const ModelSetup::Report& report,
+                                                       const ui::SidemanLookAndFeel& look);
+    [[nodiscard]] juce::Rectangle<int> cardBounds() const;
+    [[nodiscard]] int contentHeight(int width) const;
+
+    ModelSetup& setup;
+    ui::SidemanButton download;
+    ui::SidemanButton notNow;
+    ui::SidemanButton included;
+    ui::SidemanButton openFolder;
+    bool showDetails = false;
+    bool enoughSpace = true;
+    juce::Rectangle<int> textArea;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
 
@@ -60,9 +110,10 @@ class ListenRegion final
     : public juce::Component
     , public juce::FileDragAndDropTarget
     , private juce::ChangeListener
+    , private juce::Timer
 {
 public:
-    explicit ListenRegion(Session& songSession);
+    ListenRegion(Session& songSession, ModelSetup& modelSetup);
     ~ListenRegion() override;
 
     ListenRegion(const ListenRegion&) = delete;
@@ -78,10 +129,26 @@ public:
 private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     void update();
-    void showError(const Error& error, const juce::String& fileName);
+    void showError(const Error& error, const juce::String& fileName, bool fromListening = false);
+    // Listen while playing: the pulsing dot and the live waveform move while it waits or listens.
+    void timerCallback() override;
+    void paintListening(juce::Graphics& g, juce::Rectangle<int> area) const;
+    // The download strip (UX_SPEC §5.2) and a failed download's banner (§6.1.4).
+    void updateDownload();
+    void showDownloadError();
+    [[nodiscard]] bool stripShown() const;
+    void paintStrip(juce::Graphics& g) const;
 
     Session& session;
+    ModelSetup& setup;
+    ui::SidemanButton stripAction;
+    std::unique_ptr<ui::Banner> downloadBanner;
+    std::string bannerFor; // the error the download banner shows
+    juce::Rectangle<int> stripArea;
     ui::SidemanButton grab;
+    ui::SidemanButton listen;
+    ui::SidemanButton stopListening;
+    ui::SidemanButton cancelListening;
     ui::SidemanButton replace;
     ui::SongChip tempo;
     ui::SongChip metre;
@@ -162,9 +229,10 @@ private:
 class GenerateRegion final
     : public juce::Component
     , private juce::ChangeListener
+    , private juce::Timer
 {
 public:
-    GenerateRegion(Session& songSession, SidemanCore& sidemanCore);
+    GenerateRegion(Session& songSession, SidemanCore& sidemanCore, ModelSetup& modelSetup);
     ~GenerateRegion() override;
 
     GenerateRegion(const GenerateRegion&) = delete;
@@ -177,14 +245,26 @@ public:
 
 private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+    // Without a song, the time selection or loop can change in the host at any time.
+    void timerCallback() override;
     void update();
+    void updateSpan();
+    // The row of controls: all of the region, less the note line under it.
+    [[nodiscard]] juce::Rectangle<int> rowArea() const;
+    [[nodiscard]] int rowEnd() const;
     void showProgress();
     void showFailure();
+    // Without a song and without the sketch performer: the popover that offers its download (UX_SPEC §6.8).
+    void askForSketch();
 
     Session& session;
     SidemanCore& core;
+    ModelSetup& setup;
     ui::SegmentedControl quality;
     ui::SegmentedControl takes;
+    ui::SegmentedControl length; // without a song, when the host has no usable selection or loop
+    juce::String note;           // under Quality
+    juce::String spanText;       // the selection or loop the part covers, in place of Length
     ui::SidemanButton generate;
     ui::SidemanButton cancel;
     ui::ProgressRing ring;

@@ -50,13 +50,19 @@ SidemanProcessor::SidemanProcessor()
     , takeGain(*state.getRawParameterValue(takeGainId))
     , playbackEnabled(*state.getRawParameterValue(playbackEnabledId))
     , songSession(
-          sidemanCore, reaperBridge, hostContext, takePlayer,
+          sidemanCore, reaperBridge, hostContext, takePlayer, songRecorder,
           []() -> std::optional<StorageLocations>
           {
               auto storage = StorageLocations::resolve(processEnvironment());
               return storage.ok() ? std::optional(storage.value()) : std::nullopt;
           }(),
-          [this] { return hostSampleRate.load(); }, [this](const SessionState& saved) { setSession(saved); })
+          [this] { return hostSampleRate.load(); },
+          [this]
+          {
+              const auto* bus = getBus(true, 1);
+              return bus != nullptr && bus->isEnabled();
+          },
+          [this](const SessionState& saved) { setSession(saved); })
 {
     sessionState.projectId = TakeStore::newId(); // a new project until a saved state names its own
     // CLAP in REAPER: REAPER's API through its host extension and the plugin's own host (ADR-055); the VST3 version
@@ -120,6 +126,8 @@ void SidemanProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
             position = hostPositionFrom(*info);
     }
     hostContext.publish(position);
+    // Listen while playing records the Song input (the sidechain), when armed.
+    songRecorder.process(getBusBuffer(buffer, true, 1), position);
     // The main input arrives in the output channels (processing is in place); it passes through unchanged while the
     // song monitor is on. The sidechain channels after them are read only by song capture.
     auto output = getBusBuffer(buffer, false, 0);
@@ -140,6 +148,10 @@ juce::AudioProcessorEditor* SidemanProcessor::createEditor()
 
 void SidemanProcessor::getStateInformation(juce::MemoryBlock& destination)
 {
+    // Saved with the project: its takes leave the cache, where cleaning up could remove them (plan §8.9). Hosts that
+    // save from another thread keep them in the cache until a save on the message thread.
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        songSession.keepTakes();
     auto tree = state.copyState();
     tree.setProperty(stateVersionProperty, stateVersion, nullptr);
     tree.setProperty(sessionProperty, juce::String(StateCodec::encode(session())), nullptr);

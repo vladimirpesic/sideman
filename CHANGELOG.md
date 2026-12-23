@@ -122,6 +122,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   a song and see its tempo, metre, key and style; pick an instrument, write or pick a description with live
   checking and one-click fixes; choose quality and the number of takes, follow progress and cancel; play,
   switch, export (drag out or menu) and delete takes, with the take level and *With song* / *Alone*.
+- First run (P7.1, in progress): a welcome card shows what this computer will use, the download size and folder and
+  the free space; the download runs in the sound engine with progress, speed and time left, pause and resume (also
+  after the DAW was closed), and a toast when it is done. Download problems show a banner with their fix.
+- Generating without a song: Sideman plays the part on its own at the project tempo, over REAPER's time selection
+  or the loop, or for a chosen length from the bar at the playhead; the first time it offers the Sketch performer's
+  download and then generates.
+- Listen while playing (P7.2): Sideman records its Song input (the sidechain) from the next Play until the DAW
+  stops, the loop ends or 4 minutes pass, with a live waveform, the elapsed time and Stop; it warns when nothing
+  reaches the Song input, and the song is then analysed like a dropped one. Saving the project keeps its takes
+  out of the cache (P7.8).
 - UI kit (P6.5, in progress): Sideman's own look in a dark and a light theme with the Inter typeface and Sideman's
   icons, the balance dots, buttons, description check line, description chips, segmented controls, toggles, sliders, song chips, instrument tiles, suggestion cards, the progress ring, the phase list and banners
   (screen readers hear whether chips, toggles and segments are on); effects step down by themselves when the
@@ -133,6 +143,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The sound engine builds for macOS 11 and later with Xcode 26 (ADR-061), the plugin's code builds with MSVC and
   GCC 13 again, and REAPER's tempo map is read without inserting at the front of a list. The cache's last-use time
   comes from its files, so it is the same on Windows, where a folder's time cannot be set.
+- Deleting the active take stops it playing; quality, takes and the description are kept with the project also
+  before a song is captured.
 
 - The CLAP wrapper comes from the owner's fork of clap-juce-extensions (`c1e6aa1`: upstream `86d8ada` and an
   accessor for the plugin's CLAP host, offered upstream), which the REAPER features of the CLAP version need.

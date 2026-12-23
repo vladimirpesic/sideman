@@ -1,6 +1,7 @@
 #include "SidemanEditor.h"
 
 #include "SidemanProcessor.h"
+#include "ui/Format.h"
 #include "ui/Strings.h"
 
 namespace sideman
@@ -23,15 +24,20 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
     : juce::AudioProcessorEditor(owner)
     , look(ui::tokens::dark)
     , core(owner.core())
-    , header(owner.core())
-    , listen(owner.model())
+    , setup(owner.setup())
+    , header(owner.core(), owner.setup())
+    , listen(owner.model(), owner.setup())
     , describe(owner.model(), owner.core())
-    , generate(owner.model(), owner.core())
+    , generate(owner.model(), owner.core(), owner.setup())
     , takes(owner.model(), owner.parameters())
+    , welcome(owner.setup())
 {
     setLookAndFeel(&look);
     for (auto* region : std::initializer_list<juce::Component*>{&header, &listen, &describe, &generate, &takes})
         addAndMakeVisible(region);
+    addChildComponent(welcome); // over Listen and Describe while the engine's files are missing
+    addChildComponent(toast);
+    setup.changes().addChangeListener(this);
     setResizable(true, true);
     setResizeLimits(layout::windowMinimumWidth, layout::windowMinimumHeight, layout::windowMaximumWidth,
                     layout::windowMaximumHeight);
@@ -41,6 +47,7 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
 
 SidemanEditor::~SidemanEditor()
 {
+    setup.changes().removeChangeListener(this);
     core.setEngineWatched(false);
     setLookAndFeel(nullptr);
 }
@@ -91,5 +98,23 @@ void SidemanEditor::resized()
     describe.setBounds(body(regions.describe));
     generate.setBounds(body(regions.generate));
     takes.setBounds(body(regions.takes));
+    welcome.setBounds(regions.listen.getUnion(regions.describe));
+    // Toasts: bottom centre, above the tray.
+    const int toastWidth = std::min(toast.idealWidth(), getWidth() - (2 * padding));
+    toast.setBounds(juce::Rectangle<int>(toastWidth, ui::Toast::height)
+                        .withCentre({getWidth() / 2, regions.takes.getY() - (ui::Toast::height / 2) - padding}));
+}
+
+void SidemanEditor::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
+{
+    if (const auto done = setup.takeCompletion())
+    {
+        const juce::File folder(juce::String(done->folder));
+        toast.show(utf8(strings::download::done)
+                       .replace("{size}", ui::sizeText(done->bytes))
+                       .replace("{path}", folder.getFullPathName()),
+                   utf8(strings::common::showInFolder), [folder] { folder.revealToUser(); });
+        resized();
+    }
 }
 } // namespace sideman

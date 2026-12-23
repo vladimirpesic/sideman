@@ -44,11 +44,76 @@ inline constexpr const char* storageUnavailable =
     "writable, then restart the engine.";
 inline constexpr const char* unreachable =
     "The sound engine stopped responding: it may have closed unexpectedly. Restart the engine to continue.";
-inline constexpr const char* readyOn = "Engine ready · {device}"; // ui.engine.readyOn
-inline constexpr const char* cpu = "CPU";                         // ui.engine.cpu
-inline constexpr const char* gpu = "GPU";                         // ui.engine.gpu
-inline constexpr const char* stopped = "Sound engine stopped";    // ui.engine.stopped
+inline constexpr const char* readyOn = "Engine ready · {device}";     // ui.engine.readyOn
+inline constexpr const char* cpu = "CPU";                             // ui.engine.cpu
+inline constexpr const char* gpu = "GPU";                             // ui.engine.gpu
+inline constexpr const char* stopped = "Sound engine stopped";        // ui.engine.stopped
+inline constexpr const char* filesNeeded = "Engine files needed";     // ui.engine.filesNeeded
+inline constexpr const char* downloading = "Downloading · {percent}"; // ui.engine.downloading
 } // namespace engine
+
+// First run and the download of the sound engine's files (UX_SPEC §5.2, §6.1).
+namespace welcome
+{
+inline constexpr const char* title = "Welcome to Sideman"; // ui.welcome.title
+inline constexpr const char* body =
+    "Sideman listens to your song and plays a new part for this track: drums, bass, guitar, keys and more, in time "
+    "and in key."; // ui.welcome.body
+inline constexpr const char* downloadNeeded =
+    "Sideman needs a one-time download to start playing."; // ui.welcome.downloadNeeded
+inline constexpr const char* tier =
+    "Chosen for this computer: runs on the {device}, default quality {quality}."; // ui.welcome.tier
+inline constexpr const char* processor = "processor";
+inline constexpr const char* graphicsCard = "graphics card ({name})";
+inline constexpr const char* sizeAndFolder = "Download size: {size}. Saved to {path}"; // ui.welcome.sizeAndFolder
+inline constexpr const char* freeSpace = "{free} free on this disk.";                  // ui.welcome.freeSpace
+inline constexpr const char* notEnoughSpace = "Not enough space: {free} free, {needed} needed. Free up space on this "
+                                              "disk, then download."; // ui.welcome.notEnoughSpace
+inline constexpr const char* lowMemory =
+    "This computer has {memory} of memory, so Sideman works with songs up to 60 seconds and quality "
+    "Draft.";                                                       // ui.welcome.lowMemory
+inline constexpr const char* included = "What's included";          // ui.welcome.included
+inline constexpr const char* componentRow = "{component} · {size}"; // ui.welcome.componentRow
+inline constexpr const char* sketchLater = "The Sketch performer ({size}) is downloaded later, the first time you "
+                                           "generate without a song.";                 // ui.welcome.sketchLater
+inline constexpr const char* keepWorking = "You can keep working while it downloads."; // ui.welcome.keepWorking
+inline constexpr const char* download = "Download {size}";                             // ui.welcome.download
+inline constexpr const char* notNow = "Not now";                                       // ui.welcome.notNow
+} // namespace welcome
+
+namespace download
+{
+inline constexpr const char* progress =
+    "Downloading the sound engine · {percent} · {speed} · {eta} left";    // ui.download.progress
+inline constexpr const char* starting = "Downloading the sound engine";   // phase.download, before the first figures
+inline constexpr const char* paused = "Download paused at {percent}.";    // ui.download.paused
+inline constexpr const char* checking = "Checking the downloaded files…"; // ui.download.checking
+inline constexpr const char* postponed =
+    "The sound engine needs a one-time download ({size}).";                         // ui.download.postponed
+inline constexpr const char* pause = "Pause";                                       // ui.download.pause
+inline constexpr const char* resume = "Resume";                                     // ui.download.resume
+inline constexpr const char* start = "Download";                                    // ui.download.start
+inline constexpr const char* done = "The sound engine is ready: {size} in {path}."; // msg.engine.downloadDone
+inline constexpr const char* sketchNeeded =
+    "To play without a song, Sideman needs the Sketch performer: {size}.";  // ui.generate.sketchNeeded
+inline constexpr const char* downloadAndGenerate = "Download and generate"; // ui.generate.downloadAndGenerate
+inline constexpr const char* downloadAndGenerateBody =
+    "Downloads the Sketch performer ({size}), then writes the part."; // tip.generate.downloadAndGenerate
+} // namespace download
+
+// Shared controls (UX_SPEC §8) and folder actions per OS (UX_SPEC §1.1).
+namespace common
+{
+inline constexpr const char* close = "Close"; // tip.panel.close (slide-overs, banners)
+#if defined(__APPLE__)
+inline constexpr const char* showInFolder = "Show in Finder"; // ui.common.showInFinder
+#elif defined(_WIN32)
+inline constexpr const char* showInFolder = "Show in Explorer"; // ui.common.showInExplorer
+#else
+inline constexpr const char* showInFolder = "Show in Files"; // ui.common.showInFiles
+#endif
+inline constexpr const char* openFolder = "Open folder"; // ui.common.openFolder
+} // namespace common
 
 // Description guidance (UX_SPEC §7.1, §8.4, §9).
 namespace guide
@@ -75,35 +140,62 @@ inline constexpr const char* chipRemove = "Remove “{chip}”";     // tip.desc
 // The editor's regions (UX_SPEC §9.1).
 namespace editor
 {
-inline constexpr const char* stepListen = "Listen";                                    // ui.step.listen
-inline constexpr const char* stepDescribe = "Describe";                                // ui.step.describe
-inline constexpr const char* stepGenerate = "Generate";                                // ui.step.generate
-inline constexpr const char* grab = "Grab from project";                               // ui.listen.grab
-inline constexpr const char* drop = "or drop a bounce";                                // ui.listen.drop
-inline constexpr const char* readingTracks = "Reading your tracks…";                   // ui.listen.readingTracks
-inline constexpr const char* readingFile = "Reading the file…";                        // ui.listen.readingFile
-inline constexpr const char* cancel = "Cancel";                                        // ui.common.cancel
-inline constexpr const char* tryAgain = "Try again";                                   // ui.common.tryAgain
-inline constexpr const char* replace = "Replace";                                      // ui.song.replace
-inline constexpr const char* keyUnknown = "Key ?";                                     // ui.song.keyUnknown
-inline constexpr const char* counter = "{count} / 400";                                // ui.describe.counter
-inline constexpr const char* quality = "Quality";                                      // ui.generate.quality
-inline constexpr const char* draft = "Draft";                                          // ui.generate.draft
-inline constexpr const char* good = "Good";                                            // ui.generate.good
-inline constexpr const char* best = "Best";                                            // ui.generate.best
-inline constexpr const char* takes = "Takes";                                          // ui.generate.takes
-inline constexpr const char* generate = "Generate";                                    // ui.generate.generate
-inline constexpr const char* stopping = "Stopping…";                                   // ui.generate.stopping
-inline constexpr const char* etaLeft = "{eta} left";                                   // ui.generate.etaLeft
+inline constexpr const char* stepListen = "Listen";           // ui.step.listen
+inline constexpr const char* stepDescribe = "Describe";       // ui.step.describe
+inline constexpr const char* stepGenerate = "Generate";       // ui.step.generate
+inline constexpr const char* grab = "Grab from project";      // ui.listen.grab
+inline constexpr const char* drop = "or drop a bounce";       // ui.listen.drop
+inline constexpr const char* listen = "Listen while playing"; // ui.listen.listen
+inline constexpr const char* listenBody =
+    "Records the song from Sideman's sidechain input the next time you press Play."; // tip.listen.listen
+inline constexpr const char* listenTip =
+    "Send your mix or a bus to the sidechain first; the setup guide shows how for your DAW.";
+inline constexpr const char* waiting = "Waiting for Play…"; // ui.listen.waiting
+inline constexpr const char* waitingHint =
+    "Press Play in your DAW. Sideman listens until you stop, the loop ends or 4 minutes pass."; // ui.listen.waitingHint
+inline constexpr const char* silentHint = "Nothing is reaching Sideman's Song input yet.";      // ui.listen.silentHint
+inline constexpr const char* stop = "Stop";                                                     // ui.listen.stop
+inline constexpr const char* stopTitle = "Stop listening";                                      // tip.listen.stop
+inline constexpr const char* stopBody = "Keeps what Sideman has heard so far.";
+inline constexpr const char* cancelBody = "Stops without changing your song.";         // tip.listen.cancel
+inline constexpr const char* listenLimit = "Sideman listened to the first 4 minutes."; // msg.listen.limit
+inline constexpr const char* listenAgain = "Listen again";
+inline constexpr const char* readingTracks = "Reading your tracks…"; // ui.listen.readingTracks
+inline constexpr const char* readingFile = "Reading the file…";      // ui.listen.readingFile
+inline constexpr const char* cancel = "Cancel";                      // ui.common.cancel
+inline constexpr const char* tryAgain = "Try again";                 // ui.common.tryAgain
+inline constexpr const char* replace = "Replace";                    // ui.song.replace
+inline constexpr const char* keyUnknown = "Key ?";                   // ui.song.keyUnknown
+inline constexpr const char* counter = "{count} / 400";              // ui.describe.counter
+inline constexpr const char* quality = "Quality";                    // ui.generate.quality
+inline constexpr const char* draft = "Draft";                        // ui.generate.draft
+inline constexpr const char* good = "Good";                          // ui.generate.good
+inline constexpr const char* best = "Best";                          // ui.generate.best
+inline constexpr const char* takes = "Takes";                        // ui.generate.takes
+inline constexpr const char* generate = "Generate";                  // ui.generate.generate
+inline constexpr const char* stopping = "Stopping…";                 // ui.generate.stopping
+inline constexpr const char* etaLeft = "{eta} left";                 // ui.generate.etaLeft
+inline constexpr const char* etaUnderMinute = "Less than a minute";  // UX_SPEC §1.1, estimated times
+inline constexpr const char* etaMinutes = "About {n} min";
+inline constexpr const char* etaHours = "About {h} h {m} min";
+inline constexpr const char* noSong = "No song yet: Sideman plays the part on its own."; // ui.generate.noSong
+inline constexpr const char* length = "Length";                                          // ui.generate.length
+inline constexpr std::array<const char*, 4> lengthChoices{"15 s", "30 s", "1 min", "2 min"};
+inline constexpr const char* lengthFromSelection =
+    "Length: time selection, {length} (bars {first}–{last})"; // ui.generate.lengthFromSelection
+inline constexpr const char* lengthFromLoop =
+    "Length: loop, {length} (bars {first}–{last})";                                    // ui.generate.lengthFromLoop
 inline constexpr const char* reasonEmpty = "Describe the part, or pick a suggestion."; // ui.generate.reasonEmpty
 inline constexpr const char* reasonEngineNotReady = "Waiting for the sound engine…"; // ui.generate.reasonEngineNotReady
-inline constexpr const char* takesEmpty = "Your takes appear here.";                 // ui.takes.empty
-inline constexpr const char* take = "Take {n}";                                      // ui.takes.take
-inline constexpr const char* withSong = "With song";                                 // ui.takes.withSong
-inline constexpr const char* alone = "Alone";                                        // ui.takes.alone
-inline constexpr const char* takeLevel = "Take level";                               // ui.takes.level
-inline constexpr const char* exportAudio = "Export audio…";                          // ui.takes.menuExportAudio
-inline constexpr const char* deleteTake = "Delete";                                  // ui.takes.menuDelete
+inline constexpr const char* reasonNoEngineFiles =
+    "Download the sound engine to start.";                           // ui.generate.reasonNoEngineFiles
+inline constexpr const char* takesEmpty = "Your takes appear here."; // ui.takes.empty
+inline constexpr const char* take = "Take {n}";                      // ui.takes.take
+inline constexpr const char* withSong = "With song";                 // ui.takes.withSong
+inline constexpr const char* alone = "Alone";                        // ui.takes.alone
+inline constexpr const char* takeLevel = "Take level";               // ui.takes.level
+inline constexpr const char* exportAudio = "Export audio…";          // ui.takes.menuExportAudio
+inline constexpr const char* deleteTake = "Delete";                  // ui.takes.menuDelete
 } // namespace editor
 
 // Errors shown in banners (UX_SPEC §9.4).
@@ -121,6 +213,9 @@ inline constexpr const char* grabFailed =
 inline constexpr const char* dropUnreadable =
     "Sideman couldn't read {file name}: the file may be damaged or use an unusual format. Export it again as WAV and "
     "drop it here."; // err.dropUnreadable
+inline constexpr const char* listenSilent =
+    "Sideman heard only silence: nothing reached its Song input. Send your mix or a bus to Sideman's sidechain, then "
+    "listen again."; // err.listenSilent
 inline constexpr const char* analysisFailed =
     "Sideman couldn't finish listening to the song: the sound engine reported a problem. Suggestions stay general, and "
     "you can still generate."; // err.analysisFailed
@@ -130,6 +225,23 @@ inline constexpr const char* generateFailed =
 inline constexpr const char* engineStoppedDuringJob =
     "Sideman stopped working on this: the sound engine closed unexpectedly. Restart the engine, then try "
     "again."; // err.engineStoppedDuringJob
+inline constexpr const char* downloadOffline =
+    "The download stopped: Sideman can't reach the download server. Check your internet connection, then resume; "
+    "Sideman continues where it stopped."; // err.downloadOffline
+inline constexpr const char* downloadServer =
+    "The download stopped: the download server didn't respond as expected. Try again in a few "
+    "minutes."; // err.downloadServer
+inline constexpr const char* diskFull =
+    "Not enough disk space: {free} free, {needed} needed. Free up space on this disk, then try again."; // err.diskFull
+inline constexpr const char* folderReadOnly =
+    "Sideman can't save files in {path}: the folder is read-only. Check the folder's permissions, then try "
+    "again."; // err.folderReadOnly
+inline constexpr const char* fileDamaged =
+    "A downloaded file was damaged, so Sideman removed it. Download it again to continue."; // err.fileDamaged
+inline constexpr const char* downloadAgain = "Download again";
+inline constexpr const char* unknown =
+    "Something went wrong in the sound engine, and Sideman saved the details for support. Try again; if it keeps "
+    "happening, copy the diagnostics."; // err.unknown
 } // namespace errors
 
 // Instrument names (UX_SPEC §1.1): the request's track, the tile label, the full name and the part phrase.
@@ -164,12 +276,6 @@ inline constexpr const char* suggestionBody =
     "A starting point picked for your song. Click to load it into the description."; // tip.describe.suggestion
 inline constexpr const char* suggestionTip = "Suggestions favour parts your song doesn't have yet.";
 } // namespace describe
-
-// Shared controls (UX_SPEC §8).
-namespace common
-{
-inline constexpr const char* close = "Close"; // tip.panel.close (slide-overs, banners)
-} // namespace common
 
 // Progress phases (UX_SPEC §9.2); the phase list shows the ones that apply, in this order.
 namespace phase

@@ -41,13 +41,16 @@ juce_add_binary_data(SidemanAssets
 set(SIDEMAN_PLUGIN_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/SidemanCore.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SidemanEditor.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ModelSetup.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Session.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/editor/DescribeRegion.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/editor/GenerateRegion.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/editor/HeaderBar.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/editor/ListenRegion.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/editor/TakesRegion.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/editor/WelcomeCard.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SidemanProcessor.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/SongRecorder.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/TakeEmbedding.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/TakePlayer.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/AdaptiveQuality.cpp"
@@ -55,6 +58,7 @@ set(SIDEMAN_PLUGIN_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/Banner.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/Buttons.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/CheckLine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/Format.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/DescriptionChip.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/InstrumentTiles.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/Motion.cpp"
@@ -66,6 +70,7 @@ set(SIDEMAN_PLUGIN_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/SongChip.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/SuggestionCard.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/Theme.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/Toast.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/Toggle.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/ValueSlider.cpp")
 set(SIDEMAN_PLUGIN_SOURCES "${SIDEMAN_PLUGIN_SOURCES}" PARENT_SCOPE)

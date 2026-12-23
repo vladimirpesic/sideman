@@ -79,7 +79,9 @@ Result<TakeInfo> TakeStore::add(TakeInfo take)
 
 void TakeStore::remove(const std::string& id)
 {
-    std::erase_if(takes, [&](const TakeInfo& take) { return take.id == id; });
+    // Found first, then erased: `id` may be the stored take's own, which erasing moves over.
+    if (const auto found = std::ranges::find(takes, id, &TakeInfo::id); found != takes.end())
+        takes.erase(found);
 }
 
 void TakeStore::restore(std::vector<TakeInfo> saved)

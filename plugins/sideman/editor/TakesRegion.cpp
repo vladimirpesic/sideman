@@ -132,7 +132,7 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
               ui::SegmentedControl::Size::small)
     , level(utf8(strings::editor::takeLevel), {.minimum = -60.0, .maximum = 12.0, .step = 0.5, .fineStep = 0.1},
             [](double decibels)
-            { return juce::String(decibels, 1).replace("-", juce::String::fromUTF8("\u2212")) + " dB"; })
+            { return juce::String(decibels, 1).replace("-", juce::String::fromUTF8("\xe2\x88\x92")) + " dB"; })
 {
     // With song plays the song beside the take; Alone mutes the song (the song-monitor parameter).
     auto* monitorParameter = parameters.getParameter(SidemanProcessor::songMonitorId);
@@ -140,7 +140,8 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
     monitor.onChange([monitorParameter](int index)
                      { monitorParameter->setValueNotifyingHost(index == 0 ? 1.0f : 0.0f); });
     auto* gainParameter = parameters.getParameter(SidemanProcessor::takeGainId);
-    level.setValue(gainParameter->convertFrom0to1(gainParameter->getValue()), juce::dontSendNotification);
+    level.setValue(static_cast<double>(gainParameter->convertFrom0to1(gainParameter->getValue())),
+                   juce::dontSendNotification);
     level.onChange(
         [gainParameter](double decibels)
         { gainParameter->setValueNotifyingHost(gainParameter->convertTo0to1(static_cast<float>(decibels))); });

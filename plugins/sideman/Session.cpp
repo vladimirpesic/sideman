@@ -14,6 +14,9 @@ constexpr int analysisRate = 48'000;   // grabbed tracks are mixed at this rate
 constexpr double overviewRate = 100.0; // waveform peaks per second
 constexpr double defaultBpm = 120.0;
 constexpr int floatBits = 32;
+constexpr double secondsPerMinute = 60.0;
+constexpr double partEdgeSeconds = 1e-6; // the last bar is the one the part's last moment is in
+constexpr double unboundedSeconds = 1e9; // longer than any project
 
 std::string signatureText(const TimeSignature& signature)
 {
@@ -54,14 +57,17 @@ Result<void> writeWav(const juce::File& file, const juce::AudioBuffer<float>& au
 } // namespace
 
 Session::Session(SidemanCore& sidemanCore, ReaperBridge& reaperBridge, HostContext& hostContext, TakePlayer& takePlayer,
-                 std::optional<StorageLocations> locations, std::function<double()> sampleRate,
+                 SongRecorder& songRecorder, std::optional<StorageLocations> locations,
+                 std::function<double()> sampleRate, std::function<bool()> songInputConnected,
                  std::function<void(const SessionState&)> saveState)
     : core(sidemanCore)
     , reaper(reaperBridge)
     , host(hostContext)
     , player(takePlayer)
+    , recorder(songRecorder)
     , storage(std::move(locations))
     , hostRate(std::move(sampleRate))
+    , inputConnected(std::move(songInputConnected))
     , save(std::move(saveState))
     , projectId(TakeStore::newId())
     , store(storage.value_or(StorageLocations{}), projectId)
@@ -119,6 +125,9 @@ void Session::restore(const SessionState& state)
             current.analysisId = root["analysis_id"].asString().value_or("");
             part = root["instrument"].asString().value_or(part);
             text = root["description"].asString().value_or("");
+            qualityName = root["quality"].asString().value_or(qualityName);
+            count = std::clamp(static_cast<int>(root["takes"].asInt64().value_or(count)), 1, 3);
+            lengthSeconds = root["part_length_s"].asNumber().value_or(lengthSeconds);
             current.state = current.file.existsAsFile() ? SongState::ready : SongState::none;
             if (auto reader = std::unique_ptr<juce::AudioFormatReader>(formats.createReaderFor(current.file)))
             {
@@ -149,7 +158,10 @@ void Session::persist()
         .set("caption", current.caption)
         .set("analysis_id", current.analysisId)
         .set("instrument", part)
-        .set("description", text);
+        .set("description", text)
+        .set("quality", qualityName)
+        .set("takes", count)
+        .set("part_length_s", lengthSeconds);
     if (current.keyscale)
         root.set("keyscale", *current.keyscale);
     else
@@ -158,7 +170,7 @@ void Session::persist()
     for (const auto& genre : current.genres)
         genres.append(genre);
     saved.projectId = projectId;
-    saved.songJson = current.state == SongState::none ? std::nullopt : std::optional(writer.toString());
+    saved.songJson = writer.toString(); // also the description and the settings while there is no song
     saved.takes = store.all();
     saved.activeTakeId = active.empty() ? std::nullopt : std::optional(active);
     save(saved);
@@ -299,6 +311,101 @@ void Session::clearSong()
     announce();
 }
 
+void Session::startListening()
+{
+    listenProblem.reset();
+    recorder.arm(hostRate(), 2);
+    lastListenState = ListenState::waiting;
+    announce();
+}
+
+void Session::stopListening()
+{
+    recorder.stop();
+    announce();
+}
+
+void Session::cancelListening()
+{
+    recorder.cancel();
+    lastListenState = ListenState::idle;
+    announce();
+}
+
+Session::ListenState Session::listenState() const
+{
+    switch (recorder.state())
+    {
+    case SongRecorder::State::waiting:
+        return ListenState::waiting;
+    case SongRecorder::State::listening:
+    case SongRecorder::State::finished: // until the session takes it
+        return ListenState::listening;
+    case SongRecorder::State::idle:
+        break;
+    }
+    return ListenState::idle;
+}
+
+double Session::listenedSeconds() const
+{
+    return recorder.elapsedSeconds();
+}
+
+bool Session::songInputQuiet() const
+{
+    constexpr double quietAfterSeconds = 3.0; // UX_SPEC §6.3 item 5
+    if (!inputConnected())
+        return true;
+    return recorder.state() == SongRecorder::State::listening && recorder.elapsedSeconds() >= quietAfterSeconds
+           && !recorder.heardSignal();
+}
+
+std::vector<float> Session::livePeaks() const
+{
+    return recorder.peaks();
+}
+
+std::optional<Error> Session::takeListenError()
+{
+    return std::exchange(listenProblem, std::nullopt);
+}
+
+void Session::finishListening()
+{
+    auto capture = recorder.take();
+    lastListenState = ListenState::idle;
+    if (!capture)
+        return;
+    const double seconds = capture->frames() / capture->sampleRate;
+    if (!capture->heardSignal)
+        listenProblem = makeError("listen_silent", "Nothing reached the Song input.");
+    else if (seconds < shortestSongSeconds)
+        listenProblem = makeError("song_too_short", std::to_string(static_cast<int>(seconds)));
+    if (listenProblem)
+    {
+        announce();
+        return;
+    }
+    // The song starts where the host was at the first recorded sample, at its tempo and metre there.
+    const auto start = host.sectionStart(capture->start);
+    Song song;
+    song.source = "listen";
+    song.startSeconds = start.seconds;
+    song.bpm = start.bpm;
+    song.signature = start.signature;
+    song.listenedToLimit = capture->ending == SongRecorder::Ending::limit;
+    std::vector<float*> channels;
+    for (auto& channel : capture->channels)
+        channels.push_back(channel.data());
+    const juce::AudioBuffer<float> audio(channels.data(), static_cast<int>(channels.size()), capture->frames());
+    if (auto analysed = analyse(std::move(song), audio, capture->sampleRate, {}); !analysed.ok())
+    {
+        listenProblem = analysed.error();
+        announce();
+    }
+}
+
 void Session::setKey(std::optional<std::string> keyscale)
 {
     current.keyscale = std::move(keyscale);
@@ -326,21 +433,68 @@ void Session::setDescription(std::string description)
 void Session::setQuality(std::string quality)
 {
     qualityName = std::move(quality);
+    persist();
     announce();
 }
 
 void Session::setTakeCount(int takes)
 {
     count = std::clamp(takes, 1, 3);
+    persist();
     announce();
+}
+
+void Session::setPartLength(double seconds)
+{
+    lengthSeconds = std::clamp(seconds, partLengths.front(), partLengths.back());
+    persist();
+    announce();
+}
+
+Session::Span Session::songlessSpan() const
+{
+    const auto position = hostNow();
+    const auto map = host.mapFor(position);
+    const auto spanOf = [&map](Span::Source source, double start, double length)
+    {
+        return Span{.source = source,
+                    .startSeconds = start,
+                    .lengthSeconds = length,
+                    .firstBar = map.barAt(start).bar,
+                    .lastBar = map.barAt(std::max(start, start + length - partEdgeSeconds)).bar};
+    };
+    const auto fits = [](double start, double end)
+    {
+        return end - start >= shortestSongSeconds && end - start <= longestSongSeconds;
+    };
+    if (reaper.attached())
+    {
+        // Unbounded, so that a selection longer than a song is not cut to one.
+        if (const auto section = reaper.section(unboundedSeconds);
+            section.ok() && section.value().source != ReaperSection::Source::projectStart
+            && fits(section.value().startSeconds, section.value().endSeconds))
+        {
+            return spanOf(section.value().source == ReaperSection::Source::timeSelection ? Span::Source::timeSelection
+                                                                                         : Span::Source::loop,
+                          section.value().startSeconds, section.value().endSeconds - section.value().startSeconds);
+        }
+    }
+    else if (position.looping && position.loopQuarterNotes)
+    {
+        const double start = host.secondsAt(position, position.loopQuarterNotes->first);
+        const double end = host.secondsAt(position, position.loopQuarterNotes->second);
+        if (fits(start, end))
+            return spanOf(Span::Source::loop, start, end - start);
+    }
+    const auto here = host.sectionStart(position);
+    const double barStart = std::max(0.0, here.seconds - (here.bar.quarterNotesIntoBar * secondsPerMinute / here.bpm));
+    return spanOf(Span::Source::length, barStart, lengthSeconds);
 }
 
 std::string Session::generateBlocker() const
 {
     if (!running.jobId.empty())
         return "generating";
-    if (current.state == SongState::none)
-        return "no_song";
     if (juce::String(text).trim().isEmpty())
         return "no_description";
     return {};
@@ -350,24 +504,41 @@ Result<void> Session::generate()
 {
     if (const auto blocker = generateBlocker(); !blocker.empty())
         return makeError(blocker, "Generate is not available now.");
+    Generation next;
+    next.withSong = current.state != SongState::none;
     const json::Writer writer;
     auto params = writer.root();
-    params.set("mode", "lego")
-        .set("track", part)
-        .set("caption", juce::String(text).trim().toStdString())
-        .set("song_path", current.file.getFullPathName().toStdString())
-        .set("duration_s", std::clamp(current.durationSeconds, shortestSongSeconds, longestSongSeconds))
-        .set("bpm", current.bpm)
-        .set("time_signature", signatureText(current.signature))
+    params.set("track", part).set("caption", juce::String(text).trim().toStdString());
+    if (next.withSong)
+    {
+        next.startSeconds = current.startSeconds;
+        next.bpm = current.bpm;
+        next.signature = current.signature;
+        params.set("mode", "lego")
+            .set("song_path", current.file.getFullPathName().toStdString())
+            .set("duration_s", std::clamp(current.durationSeconds, shortestSongSeconds, longestSongSeconds));
+        if (!current.analysisId.empty())
+            params.set("analysis_id", current.analysisId);
+        if (current.keyscale)
+            params.set("keyscale", *current.keyscale);
+    }
+    else
+    {
+        // Sideman plays the part on its own at the project's tempo (UX_SPEC §6.8).
+        const auto span = songlessSpan();
+        const auto map = host.mapFor(hostNow());
+        next.startSeconds = span.startSeconds;
+        next.bpm = map.bpmAt(span.startSeconds);
+        next.signature = map.signatureAt(span.startSeconds);
+        params.set("mode", "text_then_extract").set("duration_s", span.lengthSeconds);
+    }
+    params.set("bpm", next.bpm)
+        .set("time_signature", signatureText(next.signature))
         .set("quality", qualityName)
         .set("takes", count);
-    if (!current.analysisId.empty())
-        params.set("analysis_id", current.analysisId);
-    if (current.keyscale)
-        params.set("keyscale", *current.keyscale);
-    running = {};
-    running.jobId = core.submitJob("audio.generate", writer.toString());
-    running.phase = "preparing";
+    next.jobId = core.submitJob("audio.generate", writer.toString());
+    next.phase = "preparing";
+    running = std::move(next);
     announce();
     return {};
 }
@@ -464,14 +635,14 @@ void Session::onGenerationJob(const TrackedJob& job)
                 const auto entry = list.at(i);
                 TakeInfo take;
                 take.file = entry["path"].asString().value_or("");
-                take.startSeconds = current.startSeconds;
+                take.startSeconds = running.startSeconds;
                 take.lengthSeconds = entry["duration_s"].asNumber().value_or(0.0);
                 take.instrument = part;
                 take.captionUsed = root["caption_used"].asString().value_or(text);
                 take.seed = entry["seed"].asInt64().value_or(0);
                 take.quality = qualityName;
-                take.bpm = current.bpm;
-                take.timeSignature = signatureText(current.signature);
+                take.bpm = running.bpm;
+                take.timeSignature = signatureText(running.signature);
                 take.keyscale = root["keyscale"].asString().value_or("");
                 if (auto added = store.add(take); added.ok() && first.empty())
                     first = added.value().id;
@@ -495,6 +666,18 @@ void Session::onGenerationJob(const TrackedJob& job)
 void Session::timerCallback()
 {
     player.collectGarbage();
+    recorder.collectGarbage();
+    if (recorder.state() == SongRecorder::State::finished)
+    {
+        finishListening();
+        return;
+    }
+    // Waiting → listening happens on the audio thread: tell the editor.
+    if (const auto now = listenState(); now != lastListenState)
+    {
+        lastListenState = now;
+        announce();
+    }
 }
 
 // --- takes -------------------------------------------------------------------------------------------------------
@@ -531,14 +714,21 @@ void Session::loadActiveTake()
 
 void Session::deleteTake(const std::string& id)
 {
+    const bool wasActive = active == id; // before remove(): `id` may be the stored take's own
     store.remove(id);
-    if (active == id)
+    if (wasActive)
     {
         active = store.all().empty() ? std::string() : store.all().back().id;
         loadActiveTake();
     }
     persist();
     announce();
+}
+
+void Session::keepTakes()
+{
+    if (const auto kept = store.keepTakes(); kept.ok() && kept.value() > 0)
+        persist();
 }
 
 Result<juce::File> Session::exportTake(const std::string& id) const

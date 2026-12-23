@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SidemanCore.h"
+#include "SongRecorder.h"
 #include "TakePlayer.h"
 #include "common/HostContext.h"
 #include "common/StateCodec.h"
@@ -11,6 +12,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 
+#include <array>
 #include <functional>
 #include <optional>
 #include <string>
@@ -28,6 +30,9 @@ class Session final
 public:
     static constexpr double longestSongSeconds = 240.0; // plan §6.7
     static constexpr double shortestSongSeconds = 10.0;
+    // Without a song, the part's length when the host has no usable time selection or loop (UX_SPEC §6.8).
+    static constexpr std::array<double, 4> partLengths{15.0, 30.0, 60.0, 120.0};
+    static constexpr double defaultPartSeconds = 30.0;
 
     enum class SongState
     {
@@ -52,25 +57,56 @@ public:
         std::vector<std::string> genres; // the style chip
         std::string analysisId;
         SongState state = SongState::none;
-        std::string error;           // the failure's error code
-        std::vector<float> overview; // peak per 1/100 s for the song card's waveform
+        std::string error;            // the failure's error code
+        std::vector<float> overview;  // peak per 1/100 s for the song card's waveform
+        bool listenedToLimit = false; // Listen while playing stopped at four minutes
+    };
+
+    enum class ListenState
+    {
+        idle,
+        waiting,   // for Play
+        listening, // recording the Song input
     };
 
     struct Generation
     {
         std::string jobId; // the tracker's id; empty when nothing is generating
+        bool withSong = true;
         std::string phase;
         std::int64_t step = 0;
         std::int64_t total = 0;
         std::optional<double> etaSeconds;
         std::string error;
+        double startSeconds = 0.0; // where the takes go in the project
+        double bpm = 120.0;
+        TimeSignature signature;
+    };
+
+    // Where a part generated without a song goes: the time selection (REAPER) or the host's loop when it is 10 s to
+    // 4 min long, else partLength() seconds from the start of the bar at the playhead (UX_SPEC §6.8).
+    struct Span
+    {
+        enum class Source
+        {
+            timeSelection,
+            loop,
+            length,
+        };
+
+        Source source = Source::length;
+        double startSeconds = 0.0;
+        double lengthSeconds = defaultPartSeconds;
+        int firstBar = 1;
+        int lastBar = 1;
     };
 
     // `sampleRate` gives the host's rate (0 before playback was prepared); `save` stores the session state with the
     // project (the processor's setSession).
+    // `songInputConnected` tells whether the host feeds the Song input (the sidechain bus is enabled).
     Session(SidemanCore& sidemanCore, ReaperBridge& reaperBridge, HostContext& hostContext, TakePlayer& takePlayer,
-            std::optional<StorageLocations> locations, std::function<double()> sampleRate,
-            std::function<void(const SessionState&)> saveState);
+            SongRecorder& songRecorder, std::optional<StorageLocations> locations, std::function<double()> sampleRate,
+            std::function<bool()> songInputConnected, std::function<void(const SessionState&)> saveState);
     ~Session() override;
 
     Session(const Session&) = delete;
@@ -93,6 +129,19 @@ public:
     // start), mixed by REAPER, with their MIDI notes for the key estimator; then analysed.
     Result<void> grabFromProject();
     [[nodiscard]] bool canGrab() const;
+    // Listen while playing (UX_SPEC §6.3): waits for Play, then records the Song input until the host stops, the loop
+    // ends or four minutes pass; the song is then analysed like a dropped one.
+    void startListening();
+    // Keeps what has been heard so far.
+    void stopListening();
+    void cancelListening();
+    [[nodiscard]] ListenState listenState() const;
+    [[nodiscard]] double listenedSeconds() const;
+    // Nothing reaches the Song input: it is not connected, or 3 s of listening brought only silence.
+    [[nodiscard]] bool songInputQuiet() const;
+    [[nodiscard]] std::vector<float> livePeaks() const;
+    // A listen that ended without a song ("listen_silent", or "song_too_short" with the seconds), once.
+    std::optional<Error> takeListenError();
     void setKey(std::optional<std::string> keyscale);
     // Replace: back to the ways in; the takes stay.
     void clearSong();
@@ -117,6 +166,12 @@ public:
 
     [[nodiscard]] const Generation& generation() const noexcept { return running; }
 
+    [[nodiscard]] Span songlessSpan() const;
+
+    [[nodiscard]] double partLength() const noexcept { return lengthSeconds; }
+
+    void setPartLength(double seconds);
+
     // Why Generate is not possible now (empty when it is).
     [[nodiscard]] std::string generateBlocker() const;
     Result<void> generate();
@@ -129,6 +184,8 @@ public:
 
     void setActiveTake(const std::string& id);
     void deleteTake(const std::string& id);
+    // The project is being saved: takes still in the cache move into the kept takes (plan §8.9).
+    void keepTakes();
     // A copy of the take in the exports folder (for drag-out and Export audio…).
     Result<juce::File> exportTake(const std::string& id) const;
 
@@ -140,6 +197,7 @@ private:
     void onAnalysisJob(const TrackedJob& job);
     void onGenerationJob(const TrackedJob& job);
     void loadActiveTake();
+    void finishListening();
     void persist();
     [[nodiscard]] juce::File newInputFolder() const;
     [[nodiscard]] HostPosition hostNow() const;
@@ -149,8 +207,12 @@ private:
     ReaperBridge& reaper;
     HostContext& host;
     TakePlayer& player;
+    SongRecorder& recorder;
     std::optional<StorageLocations> storage;
     std::function<double()> hostRate;
+    std::function<bool()> inputConnected;
+    ListenState lastListenState = ListenState::idle;
+    std::optional<Error> listenProblem;
     std::function<void(const SessionState&)> save;
     juce::ChangeBroadcaster broadcaster;
     juce::AudioFormatManager formats;
@@ -161,6 +223,7 @@ private:
     std::string text;
     std::string qualityName = "good";
     int count = 2;
+    double lengthSeconds = defaultPartSeconds;
     Generation running;
     std::string projectId;
     TakeStore store;

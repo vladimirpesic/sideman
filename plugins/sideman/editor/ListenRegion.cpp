@@ -1,8 +1,10 @@
 #include "editor/Regions.h"
 
+#include "ui/Format.h"
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/Strings.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace sideman
@@ -15,13 +17,69 @@ juce::String utf8(const char* text)
 }
 
 constexpr int gap = 8;
+constexpr int stripHeight = 32;
+constexpr int frameRate = 30;
+constexpr int hintGap = 6;
+constexpr int hintHeight = 16;
+constexpr float dotSize = 8.0f;
+constexpr double pulsePeriodMs = 1200.0;
+constexpr float barHeight = 2.0f;
+
+// A failed download's copy and its fix (UX_SPEC §9.4).
+std::pair<juce::String, juce::String> downloadError(const std::string& code, const ModelSetup::Report* report)
+{
+    namespace copy = strings::errors;
+    if (code == "network_unavailable")
+        return {utf8(copy::downloadOffline), utf8(strings::download::resume)};
+    if (code == "download_failed")
+        return {utf8(copy::downloadServer), utf8(strings::download::resume)};
+    if (code == "insufficient_space")
+    {
+        const auto free = report != nullptr ? ui::sizeText(report->freeBytes) : juce::String();
+        const auto needed = report != nullptr ? ui::sizeText(report->missingBytes()) : juce::String();
+        return {utf8(copy::diskFull).replace("{free}", free).replace("{needed}", needed),
+                utf8(strings::common::openFolder)};
+    }
+    if (code == "models_folder_unwritable" || code == "write_failed")
+    {
+        return {utf8(copy::folderReadOnly).replace("{path}", report != nullptr ? juce::String(report->folder) : ""),
+                utf8(strings::common::showInFolder)};
+    }
+    if (code == "corrupt_download")
+        return {utf8(copy::fileDamaged), utf8(copy::downloadAgain)};
+    return {utf8(copy::unknown), utf8(strings::editor::tryAgain)};
+}
 } // namespace
 
-ListenRegion::ListenRegion(Session& songSession)
+ListenRegion::ListenRegion(Session& songSession, ModelSetup& modelSetup)
     : session(songSession)
-    , grab(ui::SidemanButton::Kind::secondary, utf8(strings::editor::grab), ui::tokens::icons::grab)
+    , setup(modelSetup)
+    , stripAction(ui::SidemanButton::Kind::secondary, {})
+    , grab(ui::SidemanButton::Kind::primary, utf8(strings::editor::grab), ui::tokens::icons::grab)
+    // In REAPER Grab is the primary way in; elsewhere Listen while playing is (UX_SPEC §5.3).
+    , listen(songSession.canGrab() ? ui::SidemanButton::Kind::secondary : ui::SidemanButton::Kind::primary,
+             utf8(strings::editor::listen), ui::tokens::icons::listen)
+    , stopListening(ui::SidemanButton::Kind::secondary, utf8(strings::editor::stop), ui::tokens::icons::stop)
+    , cancelListening(ui::SidemanButton::Kind::text, utf8(strings::editor::cancel))
     , replace(ui::SidemanButton::Kind::text, utf8(strings::editor::replace))
 {
+    listen.setTooltip(utf8(strings::editor::listen) + "\n" + utf8(strings::editor::listenBody) + "\n"
+                      + utf8(strings::editor::listenTip));
+    stopListening.setTooltip(utf8(strings::editor::stopTitle) + "\n" + utf8(strings::editor::stopBody));
+    cancelListening.setTooltip(utf8(strings::editor::cancel) + "\n" + utf8(strings::editor::cancelBody));
+    listen.onClick = [this]
+    {
+        banner.reset();
+        session.startListening();
+    };
+    stopListening.onClick = [this]
+    {
+        session.stopListening();
+    };
+    cancelListening.onClick = [this]
+    {
+        session.cancelListening();
+    };
     grab.onClick = [this]
     {
         if (auto grabbed = session.grabFromProject(); !grabbed.ok())
@@ -32,33 +90,210 @@ ListenRegion::ListenRegion(Session& songSession)
         banner.reset();
         session.clearSong();
     };
-    for (auto* component : std::initializer_list<juce::Component*>{&grab, &replace, &tempo, &metre, &key, &style})
+    stripAction.setSmall(true);
+    stripAction.onClick = [this]
+    {
+        using State = ModelSetup::State;
+        switch (setup.state())
+        {
+        case State::downloading:
+            setup.pause();
+            break;
+        case State::paused:
+            setup.resume();
+            break;
+        case State::postponed:
+        case State::missing:
+            setup.download();
+            break;
+        case State::unknown:
+        case State::checking:
+        case State::ready:
+        case State::failed:
+            break;
+        }
+    };
+    for (auto* component : std::initializer_list<juce::Component*>{
+             &stripAction, &grab, &listen, &stopListening, &cancelListening, &replace, &tempo, &metre, &key, &style})
         addChildComponent(component);
     session.changes().addChangeListener(this);
+    setup.changes().addChangeListener(this);
     update();
+    updateDownload();
 }
 
 ListenRegion::~ListenRegion()
 {
+    stopTimer();
     session.changes().removeChangeListener(this);
+    setup.changes().removeChangeListener(this);
 }
 
-void ListenRegion::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
+void ListenRegion::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
-    update();
+    if (source == &setup.changes())
+        updateDownload();
+    else
+        update();
+}
+
+bool ListenRegion::stripShown() const
+{
+    using State = ModelSetup::State;
+    const auto state = setup.state();
+    return state == State::postponed || state == State::downloading || state == State::paused
+           || state == State::checking;
+}
+
+void ListenRegion::updateDownload()
+{
+    using State = ModelSetup::State;
+    const auto state = setup.state();
+    stripAction.setVisible(state == State::postponed || state == State::downloading || state == State::paused);
+    if (state == State::downloading)
+        stripAction.setButtonText(utf8(strings::download::pause));
+    else if (state == State::paused)
+        stripAction.setButtonText(utf8(strings::download::resume));
+    else
+        stripAction.setButtonText(utf8(strings::download::start));
+    if (state == State::failed && bannerFor != setup.error())
+        showDownloadError();
+    else if (state != State::failed && downloadBanner != nullptr)
+    {
+        downloadBanner.reset();
+        bannerFor.clear();
+    }
+    resized();
+    repaint();
+}
+
+void ListenRegion::showDownloadError()
+{
+    bannerFor = setup.error();
+    const auto [message, fix] = downloadError(bannerFor, setup.report() ? &*setup.report() : nullptr);
+    downloadBanner = std::make_unique<ui::Banner>(ui::Banner::Level::error, message, juce::StringArray{fix});
+    downloadBanner->onFix(
+        [this](int /*fix*/)
+        {
+            juce::MessageManager::callAsync(
+                [safe = juce::Component::SafePointer<ListenRegion>(this)]
+                {
+                    auto* self = safe.getComponent();
+                    if (self == nullptr)
+                        return;
+                    const auto code = self->bannerFor;
+                    const auto folder =
+                        self->setup.report() ? juce::File(juce::String(self->setup.report()->folder)) : juce::File();
+                    if (code == "insufficient_space")
+                        folder.startAsProcess();
+                    else if (code == "models_folder_unwritable" || code == "write_failed")
+                        folder.revealToUser();
+                    else
+                        self->setup.resume();
+                });
+        });
+    downloadBanner->onDismiss(
+        [this]
+        {
+            juce::MessageManager::callAsync(
+                [safe = juce::Component::SafePointer<ListenRegion>(this)]
+                {
+                    if (auto* self = safe.getComponent())
+                    {
+                        self->downloadBanner.reset();
+                        self->resized();
+                    }
+                });
+        });
+    addAndMakeVisible(*downloadBanner);
+}
+
+void ListenRegion::paintStrip(juce::Graphics& g) const
+{
+    using State = ModelSetup::State;
+    const auto& look = ui::lookOf(*this, &fallbackLook.get());
+    const auto& palette = look.palette();
+    const auto& progress = setup.progress();
+    juce::String text;
+    switch (setup.state())
+    {
+    case State::postponed:
+        text = utf8(strings::download::postponed)
+                   .replace("{size}", setup.report() ? ui::sizeText(setup.report()->missingBytes()) : juce::String());
+        break;
+    case State::downloading:
+        if (progress.total > 0 && progress.bytesPerSecond > 0.0 && progress.etaSeconds)
+        {
+            text = utf8(strings::download::progress)
+                       .replace("{percent}", ui::percentText(progress.fraction()))
+                       .replace("{speed}", ui::speedText(progress.bytesPerSecond))
+                       .replace("{eta}", ui::etaText(*progress.etaSeconds));
+        }
+        else
+        {
+            text = utf8(strings::download::starting);
+            if (progress.total > 0)
+                text << juce::String::fromUTF8(" · ") << ui::percentText(progress.fraction());
+        }
+        break;
+    case State::paused:
+        text = utf8(strings::download::paused).replace("{percent}", ui::percentText(progress.fraction()));
+        break;
+    case State::checking:
+        text = utf8(strings::download::checking);
+        break;
+    case State::unknown:
+    case State::missing:
+    case State::ready:
+    case State::failed:
+        return;
+    }
+    auto area = stripArea.toFloat();
+    g.setColour(palette.surface2);
+    g.fillRoundedRectangle(area, ui::tokens::radius::small);
+    g.setColour(palette.textPrimary);
+    g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
+    auto textArea = area.reduced(12.0f, 0.0f);
+    if (stripAction.isVisible())
+        textArea.setRight(static_cast<float>(stripAction.getX()) - 8.0f);
+    g.drawText(text, textArea, juce::Justification::centredLeft, true);
+    if (setup.state() != State::postponed)
+    {
+        auto bar = area.reduced(ui::tokens::radius::small, 0.0f).removeFromBottom(barHeight);
+        g.setColour(palette.hairline);
+        g.fillRect(bar);
+        g.setColour(palette.accent);
+        g.fillRect(bar.withWidth(bar.getWidth() * static_cast<float>(progress.fraction())));
+    }
+}
+
+void ListenRegion::timerCallback()
+{
+    repaint();
 }
 
 void ListenRegion::update()
 {
     const auto& song = session.song();
     const bool hasSong = song.state != Session::SongState::none;
-    grab.setVisible(!hasSong && session.canGrab());
+    const auto listening = session.listenState();
+    const bool idle = listening == Session::ListenState::idle;
+    grab.setVisible(!hasSong && idle && session.canGrab());
+    listen.setVisible(!hasSong && idle);
+    stopListening.setVisible(listening == Session::ListenState::listening);
+    cancelListening.setVisible(listening == Session::ListenState::waiting);
+    if (idle)
+        stopTimer();
+    else if (!isTimerRunning())
+        startTimerHz(frameRate);
+    if (auto problem = session.takeListenError())
+        showError(*problem, {}, true); // a listen that brought no song offers to listen again
     replace.setVisible(hasSong);
     for (auto* chip : {&tempo, &metre, &key, &style})
         chip->setVisible(hasSong);
     if (hasSong)
     {
-        tempo.setValue(juce::String::fromUTF8("\u2669 ") + juce::String(juce::roundToInt(song.bpm)),
+        tempo.setValue(juce::String::fromUTF8("\xe2\x99\xa9 ") + juce::String(juce::roundToInt(song.bpm)),
                        ui::tokens::icons::tempo);
         metre.setValue(juce::String(song.signature.numerator) + "/" + juce::String(song.signature.denominator));
         if (song.keyscale)
@@ -76,7 +311,7 @@ void ListenRegion::update()
             juce::StringArray genres;
             for (const auto& genre : song.genres)
                 genres.add(juce::String(genre));
-            style.setValue(genres.isEmpty() ? juce::String::fromUTF8("\u2013") : genres.joinIntoString(", "));
+            style.setValue(genres.isEmpty() ? juce::String::fromUTF8("\xe2\x80\x93") : genres.joinIntoString(", "));
         }
         if (song.state == Session::SongState::failed && banner == nullptr)
             showError(makeError("analysis_failed", ""), {});
@@ -85,7 +320,7 @@ void ListenRegion::update()
     repaint();
 }
 
-void ListenRegion::showError(const Error& error, const juce::String& fileName)
+void ListenRegion::showError(const Error& error, const juce::String& fileName, bool fromListening)
 {
     juce::String message;
     if (error.code == "song_too_short")
@@ -96,11 +331,26 @@ void ListenRegion::showError(const Error& error, const juce::String& fileName)
         message = utf8(strings::errors::dropUnreadable).replace("{file name}", fileName);
     else if (error.code == "analysis_failed")
         message = utf8(strings::errors::analysisFailed);
+    else if (error.code == "listen_silent")
+        message = utf8(strings::errors::listenSilent);
     else
         message = utf8(strings::errors::grabFailed);
-    banner = std::make_unique<ui::Banner>(error.code == "analysis_failed" ? ui::Banner::Level::warning
-                                                                          : ui::Banner::Level::error,
-                                          message, juce::StringArray{});
+    banner = std::make_unique<ui::Banner>(
+        error.code == "analysis_failed" ? ui::Banner::Level::warning : ui::Banner::Level::error, message,
+        fromListening ? juce::StringArray{utf8(strings::editor::listenAgain)} : juce::StringArray{});
+    banner->onFix(
+        [this](int /*fix*/)
+        {
+            juce::MessageManager::callAsync(
+                [safe = juce::Component::SafePointer<ListenRegion>(this)]
+                {
+                    if (auto* self = safe.getComponent())
+                    {
+                        self->banner.reset();
+                        self->session.startListening();
+                    }
+                });
+        });
     banner->onDismiss(
         [this]
         {
@@ -137,13 +387,18 @@ void ListenRegion::paint(juce::Graphics& g)
     const auto& look = ui::lookOf(*this, &fallbackLook.get());
     const auto& palette = look.palette();
     const auto& song = session.song();
+    if (stripShown())
+        paintStrip(g);
     if (song.state == Session::SongState::none)
     {
+        if (session.listenState() != Session::ListenState::idle)
+        {
+            paintListening(g, getLocalBounds());
+            return;
+        }
         g.setColour(palette.textSecondary);
         g.setFont(juce::Font(look.typography().font(ui::tokens::type::body)));
-        auto area = getLocalBounds();
-        if (grab.isVisible())
-            area.removeFromLeft(grab.getRight() + gap);
+        auto area = listen.getBounds().withLeft(listen.getRight() + gap).withRight(getWidth());
         g.drawText(utf8(strings::editor::drop), area, juce::Justification::centredLeft);
         return;
     }
@@ -164,23 +419,113 @@ void ListenRegion::paint(juce::Graphics& g)
             g.fillRect(box.getX() + static_cast<float>(x), box.getCentreY() - half, 1.0f, std::max(1.0f, half * 2.0f));
         }
     }
-    if (song.state == Session::SongState::analysing)
+    if (song.state == Session::SongState::analysing || song.listenedToLimit)
     {
         g.setColour(palette.textSecondary);
         g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
-        g.drawText(utf8(strings::phase::listening), tempo.getBounds().withX(style.getRight() + gap).withWidth(320),
+        g.drawText(utf8(song.state == Session::SongState::analysing ? strings::phase::listening
+                                                                    : strings::editor::listenLimit),
+                   tempo.getBounds().withX(style.getRight() + gap).withRight(getWidth()),
                    juce::Justification::centredLeft);
+    }
+}
+
+void ListenRegion::paintListening(juce::Graphics& g, juce::Rectangle<int> area) const
+{
+    const auto& look = ui::lookOf(*this, &fallbackLook.get());
+    const auto& palette = look.palette();
+    const juce::Font body(look.typography().font(ui::tokens::type::body));
+    const juce::Font caption(look.typography().font(ui::tokens::type::caption));
+    const bool waiting = session.listenState() == Session::ListenState::waiting;
+    const auto& button = waiting ? cancelListening : stopListening;
+    const auto row = area.withY(button.getY()).withHeight(button.getHeight()).withRight(button.getX() - gap);
+    if (waiting)
+    {
+        // A pulsing dot and "Waiting for Play…" (UX_SPEC §5.3).
+        const double phase = std::fmod(juce::Time::getMillisecondCounterHiRes(), pulsePeriodMs) / pulsePeriodMs;
+        const float alpha =
+            look.reduceMotion()
+                ? 1.0f
+                : 0.35f
+                      + (0.65f
+                         * static_cast<float>(0.5 + (0.5 * std::cos(phase * 2.0 * juce::MathConstants<double>::pi))));
+        auto text = row.toFloat();
+        g.setColour(palette.accent.withMultipliedAlpha(alpha));
+        g.fillEllipse(text.removeFromLeft(dotSize).withSizeKeepingCentre(dotSize, dotSize));
+        text.removeFromLeft(static_cast<float>(gap));
+        g.setColour(palette.textPrimary);
+        g.setFont(body);
+        g.drawText(utf8(strings::editor::waiting), text, juce::Justification::centredLeft);
+    }
+    else
+    {
+        // The live waveform grows from the left; the elapsed time sits before Stop.
+        const auto elapsed = ui::minutesAndSeconds(session.listenedSeconds());
+        g.setFont(body);
+        const int elapsedWidth = static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(body, "00:00")));
+        auto wave = row.withTrimmedRight(elapsedWidth + gap).toFloat();
+        g.setColour(palette.textPrimary);
+        g.drawText(elapsed, row.withLeft(row.getRight() - elapsedWidth), juce::Justification::centredRight);
+        g.setColour(palette.surface2);
+        g.fillRoundedRectangle(wave, ui::tokens::radius::small);
+        const auto peaks = session.livePeaks();
+        const double full = SongRecorder::longestSeconds * SongRecorder::peaksPerSecond;
+        const auto columns = static_cast<int>(wave.getWidth());
+        g.setColour(palette.accent.withAlpha(0.8f));
+        for (int x = 0; x < columns; ++x)
+        {
+            const auto index = static_cast<std::size_t>(static_cast<double>(x) / columns * full);
+            if (index >= peaks.size())
+                break;
+            const float half = std::min(1.0f, peaks[index]) * (wave.getHeight() / 2.0f - 2.0f);
+            g.fillRect(wave.getX() + static_cast<float>(x), wave.getCentreY() - half, 1.0f,
+                       std::max(1.0f, half * 2.0f));
+        }
+    }
+    // The hint under the row: how listening works, or that nothing arrives at the Song input.
+    g.setColour(session.songInputQuiet() ? palette.warning : palette.textSecondary);
+    g.setFont(caption);
+    const bool quiet = session.songInputQuiet();
+    if (waiting || quiet)
+    {
+        g.drawText(utf8(quiet ? strings::editor::silentHint : strings::editor::waitingHint),
+                   area.withY(button.getBottom() + hintGap).withHeight(hintHeight), juce::Justification::centredLeft);
     }
 }
 
 void ListenRegion::resized()
 {
     auto area = getLocalBounds();
+    if (downloadBanner != nullptr)
+        downloadBanner->setBounds(area.removeFromTop(downloadBanner->idealHeight(area.getWidth())));
+    else if (stripShown())
+    {
+        stripArea = area.removeFromTop(stripHeight);
+        area.removeFromTop(gap);
+        const int width = stripAction.idealWidth();
+        stripAction.setBounds(stripArea.getRight() - width - 4,
+                              stripArea.getCentreY() - (stripAction.idealHeight() / 2), width,
+                              stripAction.idealHeight());
+    }
     if (banner != nullptr)
         banner->setBounds(area.removeFromTop(banner->idealHeight(area.getWidth())));
     if (session.song().state == Session::SongState::none)
     {
-        grab.setBounds(0, (getHeight() - grab.idealHeight()) / 2, grab.idealWidth(), grab.idealHeight());
+        // The ways in, or the row of Listen while playing with the hint under it.
+        const bool hinted = session.listenState() != Session::ListenState::idle;
+        const int centreY = area.getCentreY() - (hinted ? (hintGap + hintHeight) / 2 : 0);
+        int x = 0;
+        for (auto* button : {&grab, &listen})
+        {
+            button->setBounds(x, centreY - (button->idealHeight() / 2), button->idealWidth(), button->idealHeight());
+            if (button->isVisible())
+                x = button->getRight() + gap;
+        }
+        for (auto* button : {&stopListening, &cancelListening})
+        {
+            button->setBounds(area.getRight() - button->idealWidth(), centreY - (button->idealHeight() / 2),
+                              button->idealWidth(), button->idealHeight());
+        }
         return;
     }
     replace.setBounds(area.getRight() - replace.idealWidth(), area.getY() + 4, replace.idealWidth(),

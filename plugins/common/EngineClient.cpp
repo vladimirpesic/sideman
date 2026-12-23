@@ -28,6 +28,14 @@ httplib::Client makeClient(int port, const std::string& token)
     return client;
 }
 
+// 200 for answers, 202 for routes that start a job (POST /v1/models/download).
+bool succeeded(int status)
+{
+    constexpr int firstSuccess = 200;
+    constexpr int firstRedirect = 300;
+    return status >= firstSuccess && status < firstRedirect;
+}
+
 Error invalidResponse(const std::string& what)
 {
     return makeError("invalid_response", "Unexpected engine response: " + what);
@@ -150,7 +158,7 @@ Result<std::string> EngineClient::get(const std::string& path) const
 {
     auto client = makeClient(enginePort, token);
     const auto result = client.Get(path);
-    if (!result || result->status != 200)
+    if (!result || !succeeded(result->status))
         return errorFrom(result);
     return result->body;
 }
@@ -159,7 +167,7 @@ Result<std::string> EngineClient::post(const std::string& path, const std::strin
 {
     auto client = makeClient(enginePort, token);
     const auto result = client.Post(path, body, "application/json");
-    if (!result || result->status != 200)
+    if (!result || !succeeded(result->status))
         return errorFrom(result);
     return result->body;
 }

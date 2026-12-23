@@ -1,0 +1,296 @@
+// T3 test of the plugin's session (tasks P7.2–P7.8, plan §10.2): the plugin's own Session, SidemanCore and TakePlayer
+// with the real engine and the real model files, as a user goes through the window with the editor closed: a song file
+// is analysed, a description becomes a take, the take plays with the song at the host's position, it is exported, and
+// a project saved with it opens again with the song and the take. The models come from SIDEMAN_TEST_MODELS_DIR or
+// Sideman's models folder and must hold the sets the engine chooses for this computer.
+
+#include "Session.h"
+#include "SidemanCore.h"
+#include "TakePlayer.h"
+#include "common/EngineLauncher.h"
+#include "common/HostContext.h"
+#include "common/StorageLocations.h"
+#include "reaper/ReaperBridge.h"
+
+#include "TestStorage.h"
+
+#include <sideman/Product.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <cmath>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+
+namespace
+{
+using namespace std::chrono_literals;
+
+constexpr auto analysisTimeout = 5min;
+constexpr auto generationTimeout = 15min;
+constexpr double hostRate = 44'100.0; // not the takes' 48 kHz, so playback resamples
+constexpr int blockFrames = 512;
+
+juce::File developerModels()
+{
+    if (const auto configured = sideman::processEnvironment()("SIDEMAN_TEST_MODELS_DIR"))
+        return {juce::String(*configured)};
+    const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
+    REQUIRE(locations.ok());
+    return locations.value().models;
+}
+
+// Runs the message loop until `done` holds or `timeout` passes; true when it holds.
+bool runUntil(const std::function<bool()>& done, std::chrono::steady_clock::duration timeout)
+{
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    while (!done())
+    {
+        if (std::chrono::steady_clock::now() >= deadline)
+            return false;
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+    }
+    return true;
+}
+
+// The peak the player adds to one silent block starting at `seconds` while the host plays.
+float playedPeak(sideman::TakePlayer& player, double seconds)
+{
+    juce::AudioBuffer<float> block(2, blockFrames);
+    block.clear();
+    player.render(block, 2, true, seconds, 1.0f);
+    return block.getMagnitude(0, blockFrames);
+}
+
+// The plugin's objects for one instance, as SidemanProcessor wires them.
+struct Instance
+{
+    explicit Instance(const sideman::StorageLocations& locations)
+        : core(juce::File(SIDEMAN_TEST_ENGINE_PATH), locations)
+        , session(
+              core, reaper, host, player, recorder, locations, [] { return hostRate; }, [] { return true; },
+              [this](const sideman::SessionState& state) { saved = state; })
+    {
+        // The host plays at the fixture's tempo and metre.
+        sideman::HostPosition position;
+        position.bpm = 144.0;
+        position.signature = sideman::TimeSignature{.numerator = 4, .denominator = 4};
+        host.publish(position);
+    }
+
+    sideman::SidemanCore core;
+    sideman::ReaperBridge reaper{[] { return juce::MessageManager::getInstance()->isThisTheMessageThread(); }};
+    sideman::HostContext host;
+    sideman::TakePlayer player;
+    sideman::SongRecorder recorder;
+    sideman::SessionState saved;
+    sideman::Session session;
+};
+
+void stopEngine(const sideman::StorageLocations& locations)
+{
+    const sideman::EngineLauncher launcher(juce::File(SIDEMAN_TEST_ENGINE_PATH), locations,
+                                           sideman::product::engineProtocol);
+    if (const auto connection = launcher.discover(); connection.ok())
+        CHECK(connection.value().client.shutdown().ok());
+}
+} // namespace
+
+TEST_CASE("A song file becomes an analysed song, a description becomes a take that plays with the song, and the "
+          "project keeps both",
+          "[session][realmodel]")
+{
+    const auto models = developerModels(); // before the storage folders move
+    sideman::test::ScopedTestStorage storage;
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const auto song = juce::File(SIDEMAN_TEST_FIXTURES_DIRECTORY).getChildFile("songs/blues_01/mix.wav");
+
+    sideman::SessionState kept;
+    {
+        Instance instance(storage.locations());
+        auto& session = instance.session;
+
+        // Listen: the dropped file is analysed; the song card fills in.
+        REQUIRE(session.useFile(song).ok());
+        CHECK(session.song().state == sideman::Session::SongState::analysing);
+        CHECK(session.song().bpm == 144.0);
+        CHECK_FALSE(session.song().overview.empty());
+        CHECK(session.generateBlocker() == "no_description");
+        REQUIRE(
+            runUntil([&] { return session.song().state != sideman::Session::SongState::analysing; }, analysisTimeout));
+        INFO(session.song().error);
+        REQUIRE(session.song().state == sideman::Session::SongState::ready);
+        CHECK_FALSE(session.song().analysisId.empty());
+        CHECK_FALSE(session.song().caption.empty());
+        CHECK(session.song().durationSeconds > 19.9);
+
+        // Describe and Generate: one draft bass take.
+        session.setInstrument("bass");
+        session.setDescription("fingerstyle electric bass, warm round tone, simple root notes");
+        session.setQuality("draft");
+        session.setTakeCount(1);
+        REQUIRE(session.generateBlocker().empty());
+        REQUIRE(session.generate().ok());
+        CHECK(session.generateBlocker() == "generating");
+        REQUIRE(runUntil([&] { return session.generation().jobId.empty(); }, generationTimeout));
+        INFO(session.generation().error);
+        REQUIRE(session.generation().error.empty());
+
+        // Takes: the new take is active and plays with the song, but not while the host is stopped.
+        REQUIRE(session.takes().size() == 1);
+        const auto& take = session.takes().front();
+        CHECK(session.activeTake() == take.id);
+        CHECK(take.instrument == "bass");
+        CHECK(take.quality == "draft");
+        CHECK(take.lengthSeconds > 19.0);
+        CHECK(juce::File(juce::String(take.file)).existsAsFile());
+        CHECK(playedPeak(instance.player, 5.0) > 0.001f);
+        juce::AudioBuffer<float> stopped(2, blockFrames);
+        stopped.clear();
+        instance.player.render(stopped, 2, false, 5.0, 1.0f);
+        CHECK(stopped.getMagnitude(0, blockFrames) == 0.0f);
+        CHECK(playedPeak(instance.player, 30.0) == 0.0f); // after the take
+
+        // Export audio…: a copy in the exports folder.
+        const auto exported = session.exportTake(take.id);
+        REQUIRE(exported.ok());
+        CHECK(exported.value().existsAsFile());
+        CHECK(exported.value().isAChildOf(storage.locations().exportsDirectory()));
+
+        // The project holds the song, the description and the take.
+        kept = instance.saved;
+        CHECK(kept.songJson.has_value());
+        CHECK(kept.takes.size() == 1);
+        CHECK(kept.activeTakeId == take.id);
+    }
+
+    // The project opens again in a new instance: the song is ready, the take is there and plays.
+    {
+        Instance reopened(storage.locations());
+        reopened.session.restore(kept);
+        CHECK(reopened.session.song().state == sideman::Session::SongState::ready);
+        CHECK(reopened.session.description() == "fingerstyle electric bass, warm round tone, simple root notes");
+        CHECK(reopened.session.instrument() == "bass");
+        REQUIRE(reopened.session.takes().size() == 1);
+        CHECK(reopened.session.activeTake() == kept.activeTakeId);
+        CHECK(playedPeak(reopened.player, 5.0) > 0.001f);
+
+        // Deleting the only take stops playback.
+        reopened.session.deleteTake(reopened.session.takes().front().id);
+        CHECK(reopened.session.takes().empty());
+        CHECK(playedPeak(reopened.player, 5.0) == 0.0f);
+    }
+    stopEngine(storage.locations());
+}
+
+TEST_CASE("Without a song, a description becomes a take of the chosen length from the bar at the playhead",
+          "[session][realmodel]")
+{
+    const auto models = developerModels(); // before the storage folders move
+    sideman::test::ScopedTestStorage storage;
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    const juce::ScopedJuceInitialiser_GUI juce;
+    {
+        Instance instance(storage.locations());
+        auto& session = instance.session;
+        // The playhead is two beats into bar 3 at 144 BPM in 4/4: bar 3 starts at 8 quarter notes, 3.33 s.
+        sideman::HostPosition position;
+        position.bpm = 144.0;
+        position.signature = sideman::TimeSignature{.numerator = 4, .denominator = 4};
+        position.quarterNotes = 10.0;
+        position.seconds = 10.0 * 60.0 / 144.0;
+        instance.host.publish(position);
+
+        session.setInstrument("bass");
+        session.setDescription("fingerstyle electric bass, warm round tone, simple root notes, blues");
+        session.setQuality("draft");
+        session.setTakeCount(1);
+        session.setPartLength(15.0);
+        const auto span = session.songlessSpan();
+        CHECK(span.source == sideman::Session::Span::Source::length);
+        CHECK(std::abs(span.startSeconds - (8.0 * 60.0 / 144.0)) < 1e-6);
+        CHECK(span.lengthSeconds == 15.0);
+
+        REQUIRE(session.generateBlocker().empty());
+        REQUIRE(session.generate().ok());
+        CHECK_FALSE(session.generation().withSong);
+        REQUIRE(runUntil([&] { return session.generation().jobId.empty(); }, generationTimeout));
+        INFO(session.generation().error);
+        REQUIRE(session.generation().error.empty());
+
+        REQUIRE(session.takes().size() == 1);
+        const auto& take = session.takes().front();
+        CHECK(std::abs(take.startSeconds - span.startSeconds) < 1e-6);
+        CHECK(take.lengthSeconds > 14.0);
+        CHECK(take.lengthSeconds < 16.0);
+        CHECK(take.bpm == 144.0);
+        CHECK(playedPeak(instance.player, 1.0) == 0.0f); // before the take's bar
+        CHECK(playedPeak(instance.player, span.startSeconds + 5.0) > 0.001f);
+    }
+    stopEngine(storage.locations());
+}
+
+TEST_CASE("Listen while playing records the Song input from Play until the host stops, and the song is analysed",
+          "[session][realmodel]")
+{
+    const auto models = developerModels(); // before the storage folders move
+    sideman::test::ScopedTestStorage storage;
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    const juce::ScopedJuceInitialiser_GUI juce;
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    const std::unique_ptr<juce::AudioFormatReader> reader(
+        formats.createReaderFor(juce::File(SIDEMAN_TEST_FIXTURES_DIRECTORY).getChildFile("songs/blues_01/mix.wav")));
+    REQUIRE(reader != nullptr);
+    juce::AudioBuffer<float> mix(2, static_cast<int>(reader->lengthInSamples));
+    reader->read(&mix, 0, mix.getNumSamples(), 0, true, true);
+    {
+        Instance instance(storage.locations());
+        auto& session = instance.session;
+        session.startListening();
+        CHECK(session.listenState() == sideman::Session::ListenState::waiting);
+
+        // The audio thread's blocks: the host starts at 2 s and plays the song into the Song input, then stops.
+        constexpr int block = 512;
+        const double rate = reader->sampleRate;
+        const auto at = [&](double seconds, bool playing)
+        {
+            sideman::HostPosition position;
+            position.playing = playing;
+            position.bpm = 144.0;
+            position.signature = sideman::TimeSignature{.numerator = 4, .denominator = 4};
+            position.seconds = seconds;
+            position.quarterNotes = seconds * 144.0 / 60.0;
+            return position;
+        };
+        juce::AudioBuffer<float> chunk(2, block);
+        for (int start = 0; start + block <= mix.getNumSamples(); start += block)
+        {
+            for (int channel = 0; channel < 2; ++channel)
+                chunk.copyFrom(channel, 0, mix, channel, start, block);
+            instance.recorder.process(chunk, at(2.0 + (start / rate), true));
+        }
+        CHECK(session.listenState() == sideman::Session::ListenState::listening);
+        CHECK(session.listenedSeconds() > 19.9);
+        CHECK_FALSE(session.songInputQuiet());
+        chunk.clear();
+        instance.recorder.process(chunk, at(22.0, false));
+
+        // The session takes the recording and analyses it like a dropped song.
+        REQUIRE(runUntil([&] { return session.song().state == sideman::Session::SongState::analysing; }, 10s));
+        CHECK(session.listenState() == sideman::Session::ListenState::idle);
+        CHECK(session.song().source == "listen");
+        CHECK(std::abs(session.song().startSeconds - 2.0) < 1e-6);
+        CHECK(session.song().bpm == 144.0);
+        CHECK(session.song().durationSeconds > 19.9);
+        REQUIRE(
+            runUntil([&] { return session.song().state != sideman::Session::SongState::analysing; }, analysisTimeout));
+        CHECK(session.song().state == sideman::Session::SongState::ready);
+        CHECK_FALSE(session.song().analysisId.empty());
+    }
+    stopEngine(storage.locations());
+}

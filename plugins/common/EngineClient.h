@@ -75,7 +75,8 @@ public:
     [[nodiscard]] Result<void> pauseJob(std::string_view jobId) const;
     [[nodiscard]] Result<void> resumeJob(std::string_view jobId) const;
 
-    // A synchronous route's response body (the prompt routes, GET /v1/models, …), for callers that parse it.
+    // A synchronous route's response body (the prompt routes, GET /v1/models, …), for callers that parse it; any 2xx
+    // status succeeds.
     [[nodiscard]] Result<std::string> get(const std::string& path) const;
     [[nodiscard]] Result<std::string> post(const std::string& path, const std::string& body) const;
 

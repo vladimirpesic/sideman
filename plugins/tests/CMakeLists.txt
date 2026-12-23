@@ -8,20 +8,28 @@ sideman_add_catch2_tests(sideman-common-tests
         unit/DiscoveryFileTests.cpp
         unit/EngineClientTests.cpp
         unit/EnginePackageTests.cpp
+        unit/FormatTests.cpp
         unit/HostContextTests.cpp
         unit/JobTrackerTests.cpp
         unit/MotionTests.cpp
         unit/JsonTests.cpp
+        unit/ModelSetupTests.cpp
+        unit/SongRecorderTests.cpp
         unit/StorageLocationsTests.cpp
         unit/TakePlayerTests.cpp
         unit/TakeStateTests.cpp
+        ../sideman/ModelSetup.cpp
+        ../sideman/SidemanCore.cpp
+        ../sideman/SongRecorder.cpp
         ../sideman/TakeEmbedding.cpp
         ../sideman/TakePlayer.cpp
+        ../sideman/ui/Format.cpp
         ../sideman/ui/Motion.cpp
     LIBRARIES
         sideman-common
         juce::juce_audio_basics
-        juce::juce_audio_formats)
+        juce::juce_audio_formats
+        juce::juce_events)
 target_include_directories(sideman-common-tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
 sideman_juce_flac_without_function_check()
 if(APPLE)
@@ -183,4 +191,30 @@ if(SIDEMAN_BUILD_PLUGINS)
     if(APPLE)
         target_sources(sideman-ui-tests PRIVATE ../sideman/ui/Motion_mac.mm)
     endif()
+endif()
+
+# T3 real-model test of the plugin's session (plan §10.2): the plugin's Session, SidemanCore and TakePlayer with the
+# real engine and the real model files (ctest -L realmodel).
+if(SIDEMAN_BUILD_PLUGINS)
+    sideman_add_catch2_tests(sideman-plugin-realmodel-tests
+        LABEL realmodel
+        PREFIX plugin
+        SOURCES
+            realmodel/SessionRealModelTests.cpp
+            ../sideman/Session.cpp
+            ../sideman/SidemanCore.cpp
+            ../sideman/SongRecorder.cpp
+            ../sideman/TakePlayer.cpp
+        LIBRARIES
+            sideman-common
+            sideman-reaper
+            juce::juce_audio_basics
+            juce::juce_audio_formats
+            juce::juce_events)
+    target_include_directories(sideman-plugin-realmodel-tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
+    target_compile_definitions(sideman-plugin-realmodel-tests PRIVATE
+        JUCE_MODAL_LOOPS_PERMITTED=1
+        SIDEMAN_TEST_ENGINE_PATH="$<TARGET_FILE:sideman-engine>"
+        SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures")
+    add_dependencies(sideman-plugin-realmodel-tests sideman-engine)
 endif()
