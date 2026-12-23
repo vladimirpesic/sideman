@@ -451,6 +451,25 @@ inline constexpr Tooltip muted{.title = "Takes muted",
 inline constexpr const char* mutedBadge = "Takes muted";                     // ui.takes.mutedBadge
 } // namespace tips
 
+// The first-session tour (UX_SPEC §6.16).
+namespace tour
+{
+inline constexpr const char* title = "Tour";
+inline constexpr const char* next = "Next"; // ui.tour.next
+inline constexpr const char* skip = "Skip"; // ui.tour.skip
+inline constexpr const char* done = "Done"; // ui.tour.done
+inline constexpr const char* listenReaper = "Start here: let Sideman hear your song. Grab it from your project, listen "
+                                            "while it plays, or drop a bounce."; // ui.tour.listenReaper
+inline constexpr const char* listen =
+    "Start here: let Sideman hear your song. Listen while it plays, or drop a bounce."; // ui.tour.listen
+inline constexpr const char* describe =
+    "Pick the instrument and a suggestion, or describe the part in your own words."; // ui.tour.describe
+inline constexpr const char* generateReaper =
+    "Generate takes, hear them with your song, and place the best one on this track."; // ui.tour.generateReaper
+inline constexpr const char* generate =
+    "Generate takes, hear them with your song, and drag the best one onto a track."; // ui.tour.generate
+} // namespace tour
+
 // Progress phases (UX_SPEC §9.2); the phase list shows the ones that apply, in this order.
 namespace phase
 {
@@ -475,14 +494,19 @@ namespace settings
 {
 inline constexpr const char* reduceMotion = "Reduce motion & effects"; // ui.settings.reduceMotion
 inline constexpr const char* reduceMotionBody =
-    "Shortens or turns off animations and blur.";                               // tip.settings.reduceMotion
-inline constexpr const char* title = "Settings";                                // ui.settings.title
-inline constexpr const char* open = "Settings";                                 // the header's button
-inline constexpr const char* sectionEngine = "Sound engine";                    // ui.settings.sectionEngine
-inline constexpr const char* sectionPerformance = "Performance";                // ui.settings.sectionPerformance
-inline constexpr const char* sectionTakes = "Takes";                            // ui.settings.sectionTakes
-inline constexpr const char* sectionAppearance = "Appearance";                  // ui.settings.sectionAppearance
-inline constexpr const char* sectionAbout = "About";                            // ui.settings.sectionAbout
+    "Shortens or turns off animations and blur.";                // tip.settings.reduceMotion
+inline constexpr const char* title = "Settings";                 // ui.settings.title
+inline constexpr const char* open = "Settings";                  // the header's button
+inline constexpr const char* sectionEngine = "Sound engine";     // ui.settings.sectionEngine
+inline constexpr const char* sectionPerformance = "Performance"; // ui.settings.sectionPerformance
+inline constexpr const char* sectionTakes = "Takes";             // ui.settings.sectionTakes
+inline constexpr const char* sectionAppearance = "Appearance";   // ui.settings.sectionAppearance
+inline constexpr const char* sectionAbout = "About";             // ui.settings.sectionAbout
+inline constexpr const char* sectionHelp = "Help";               // ui.settings.sectionHelp
+inline constexpr const char* tips = "Show tips and hints";       // ui.settings.tips
+inline constexpr const char* tipsBody =
+    "Tip lines, description tips and the tour. Warnings always show.";          // tip.settings.tips
+inline constexpr const char* tour = "Show the tour again";                      // ui.settings.tour
 inline constexpr const char* folder = "Folder: {path}";                         // ui.settings.folder
 inline constexpr const char* showFolderBody = "Opens the sound engine folder."; // tip.settings.showFolder
 inline constexpr const char* componentRow = "{component} · {size} · {status}";  // ui.settings.componentRow

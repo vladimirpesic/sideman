@@ -18,6 +18,14 @@ public:
 
     void setReduceMotion(bool reduced) noexcept { reducedMotion = reduced; }
 
+    // Show tips and hints (UX_SPEC §6.13): the tooltips' tip lines.
+    void setShowTips(bool show) noexcept { tipsShown = show; }
+
+    // Tooltips (UX_SPEC §8): the title in bold, the body, then the tip line in the accent colour unless tips are off.
+    juce::Rectangle<int> getTooltipBounds(const juce::String& text, juce::Point<int> screenPosition,
+                                          juce::Rectangle<int> parentArea) override;
+    void drawTooltip(juce::Graphics& g, const juce::String& text, int width, int height) override;
+
     // Choice lists and menus in the body type (Settings).
     juce::Font getComboBoxFont(juce::ComboBox& box) override;
     juce::Font getPopupMenuFont() override;
@@ -54,6 +62,9 @@ private:
     Palette colours;
     juce::SharedResourcePointer<Typography> fonts;
     bool reducedMotion = false;
+    bool tipsShown = true;
+
+    [[nodiscard]] juce::TextLayout tooltipLayout(const juce::String& text, float width) const;
     bool effectsDegraded = false;
 };
 

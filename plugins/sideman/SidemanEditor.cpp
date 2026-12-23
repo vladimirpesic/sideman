@@ -25,6 +25,7 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
     , look(ui::tokens::dark)
     , core(owner.core())
     , setup(owner.setup())
+    , session(owner.model())
     , header(owner.core(), owner.setup())
     , listen(owner.model(), owner.setup())
     , describe(owner.model(), owner.core())
@@ -36,6 +37,8 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
     header.onSettings([this] { showSettings(!settingsOpen); });
     settings.onClose([this] { showSettings(false); });
     addChildComponent(settings);
+    addChildComponent(tour); // above everything but the toasts' layer, while it runs
+    core.statusBroadcaster().addChangeListener(this);
     preferences->changes().addChangeListener(this);
     applyPreferences();
     setLookAndFeel(&look);
@@ -54,6 +57,7 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
 SidemanEditor::~SidemanEditor()
 {
     preferences->changes().removeChangeListener(this);
+    core.statusBroadcaster().removeChangeListener(this);
     setup.changes().removeChangeListener(this);
     core.setEngineWatched(false);
     setLookAndFeel(nullptr);
@@ -106,6 +110,7 @@ void SidemanEditor::resized()
     generate.setBounds(body(regions.generate));
     takes.setBounds(body(regions.takes));
     welcome.setBounds(regions.listen.getUnion(regions.describe));
+    tour.setBounds(getLocalBounds());
     // Settings slides over from the right edge, under the header (UX_SPEC §3.3).
     settings.setBounds(getLocalBounds()
                            .withTrimmedTop(regions.header.getBottom())
@@ -116,9 +121,37 @@ void SidemanEditor::resized()
                         .withCentre({getWidth() / 2, regions.takes.getY() - (ui::Toast::height / 2) - padding}));
 }
 
+void SidemanEditor::maybeStartTour()
+{
+    const auto& values = preferences->values();
+    const bool ready =
+        core.engineStatus().state == SidemanCore::EngineState::ready && setup.state() == ModelSetup::State::ready;
+    if (!values.tips || values.tourSeen || !ready || settingsOpen || welcome.isVisible() || tour.running()
+        || getWidth() <= 0)
+        return;
+    const auto regions = areas();
+    const bool reaper = session.canGrab();
+    std::vector<Tour::Step> steps{
+        {.highlight = regions.listen, .text = utf8(reaper ? strings::tour::listenReaper : strings::tour::listen)},
+        {.highlight = regions.describe, .text = utf8(strings::tour::describe)},
+        {.highlight = regions.generate.getUnion(regions.takes),
+         .text = utf8(reaper ? strings::tour::generateReaper : strings::tour::generate)},
+    };
+    tour.setBounds(getLocalBounds());
+    tour.start(std::move(steps),
+               [this]
+               {
+                   auto seen = preferences->values();
+                   seen.tourSeen = true;
+                   preferences->set(seen);
+               });
+}
+
 void SidemanEditor::showSettings(bool show)
 {
     settingsOpen = show;
+    if (!show)
+        maybeStartTour(); // Show the tour again starts it after the panel closes
     if (show)
         settings.refresh();
     settings.setVisible(show);
@@ -138,6 +171,7 @@ void SidemanEditor::applyPreferences()
         || (values.theme == Preferences::Theme::matchSystem && juce::Desktop::getInstance().isDarkModeActive());
     look.setTheme(dark ? ui::tokens::dark : ui::tokens::light);
     look.setReduceMotion(ui::reduceMotion(values.reduceMotion, ui::systemPrefersReducedMotion()));
+    look.setShowTips(values.tips);
     sendLookAndFeelChange();
     repaint();
 }
@@ -147,8 +181,10 @@ void SidemanEditor::changeListenerCallback(juce::ChangeBroadcaster* source)
     if (source == &preferences->changes())
     {
         applyPreferences();
+        maybeStartTour();
         return;
     }
+    maybeStartTour();
     if (const auto done = setup.takeCompletion())
     {
         const juce::File folder(juce::String(done->folder));

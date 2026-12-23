@@ -3,6 +3,7 @@
 #include "Preferences.h"
 #include "SidemanCore.h"
 #include "editor/Regions.h"
+#include "editor/Tour.h"
 #include "ui/SidemanLookAndFeel.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -49,10 +50,14 @@ private:
     // Theme and Reduce motion & effects from the preferences (UX_SPEC §6.13).
     void applyPreferences();
     void showSettings(bool show);
+    // The first-session tour (UX_SPEC §6.16): once the engine is ready for the first time, with tips on, and again
+    // after Show the tour again; never over Settings or the welcome card.
+    void maybeStartTour();
 
     ui::SidemanLookAndFeel look;
     SidemanCore& core;
     ModelSetup& setup;
+    Session& session;
     ui::Toast toast; // before the regions that show toasts
     HeaderBar header;
     ListenRegion listen;
@@ -61,7 +66,10 @@ private:
     TakesRegion takes;
     WelcomeCard welcome;
     SettingsPanel settings;
+    Tour tour;
+    juce::TooltipWindow tooltips{this, tooltipDelayMs};
     juce::SharedResourcePointer<Preferences> preferences;
     bool settingsOpen = false;
+    static constexpr int tooltipDelayMs = 600; // UX_SPEC §8
 };
 } // namespace sideman

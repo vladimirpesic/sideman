@@ -149,6 +149,7 @@ public:
     void refresh();
     // Puts keyboard focus on the close button, so that Esc closes the panel.
     void focusClose();
+    void requestClose();
 
     void paint(juce::Graphics& g) override;
     void resized() override;

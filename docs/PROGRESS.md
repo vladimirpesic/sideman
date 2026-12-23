@@ -48,7 +48,7 @@
 | P7.6 | Takes | in-progress | `TakePlayer` (the active take plays with the song at the host position, lock-free), takes kept with the project; delete with Undo, Details, Copy description, export at the host rate, Place on track and ▶ in REAPER (T8 passes for VST3 and CLAP). Refine with More options (Performance); Fit to new tempo (T3 with the real engine); Takes muted badge. Next: A/B compare, reorder |
 | P7.7 | Settings and About | in-progress | Slide-over with the engine's components, Performance (PUT /v1/settings), Takes (auto-select, embedding), Appearance (theme, motion; `Preferences`), About (version, notices, diagnostics). Next: Delete a component (engine route that unloads first), Notes and Help sections with P8 and P7.9 |
 | P7.8 | Persistence | in-progress | Song, description, settings and takes with the project; takes kept on save |
-| P7.9 | Tips, tooltips and tour | in-progress | Catalogue tooltips on every control (`strings::tips`, `ui::tooltipText`); T7 coverage test `editor.Every interactive control…` walks the window with and without takes and with Settings open. Next: *Show tips and hints* effects, the three-step tour |
+| P7.9 | Tips, tooltips and tour | in-progress | Catalogue tooltips on every control (`strings::tips`, `ui::tooltipText`); T7 coverage test `editor.Every interactive control…` walks the window with and without takes and with Settings open. Tooltip window (600 ms) drawn in Sideman's look with the tip line; *Show tips and hints*; the three-step tour (`Tour`) with *Show the tour again*. Next: T7 renders after the owner's design review |
 | P7.10 | Design review | todo | |
 | P8.1 | Reference data and weights | todo | |
 | P8.2 | Transcriber | todo | |

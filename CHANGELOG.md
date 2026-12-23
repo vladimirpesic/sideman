@@ -149,6 +149,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   P7.1).
 - Every interactive control carries its tooltip from the catalogue (P7.9, in progress); a test walks the window in
   its states and fails on any control without one.
+- Tooltips appear after 600 ms in Sideman's look (title, body, and the tip line in the accent colour); *Show tips
+  and hints* in Settings → Help hides the tip lines and the tour. The first-session tour (three coach marks over
+  Listen, Describe and Generate with Takes; Next, Skip, Done, Esc) starts once the sound engine is ready, and
+  *Show the tour again* replays it (P7.9).
 - Settings (P7.7, in progress): a slide-over from the header with the sound engine's folder and components (status,
   Download, Repair, total on disk), the device, default quality and memory budget, *Hear the first take
   automatically*, *Embed takes in this project* (a project opens complete on another computer), theme (dark,

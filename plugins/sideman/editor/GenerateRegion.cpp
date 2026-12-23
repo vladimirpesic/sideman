@@ -103,7 +103,7 @@ public:
         g.setColour(look.palette().textPrimary);
         g.setFont(juce::Font(look.typography().font(ui::tokens::type::body)));
         g.drawFittedText(message, getLocalBounds().reduced(promptPadding).withTrimmedBottom(download.idealHeight()),
-                         juce::Justification::topLeft, 3);
+                         juce::Justification::topLeft, 3, 1.0f);
     }
 
     void resized() override

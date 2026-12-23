@@ -82,6 +82,8 @@ public:
                 ui::SegmentedControl::Size::small)
         , motion(utf8(copy::reduceMotion), {utf8(copy::matchSystem), utf8(copy::on), utf8(copy::off)},
                  ui::SegmentedControl::Size::small)
+        , tips(utf8(copy::tips))
+        , tour(ui::SidemanButton::Kind::text, utf8(copy::tour))
         , licences(ui::SidemanButton::Kind::text, utf8(copy::licences))
         , diagnostics(ui::SidemanButton::Kind::text, utf8(copy::diagnostics), ui::tokens::icons::copy)
     {
@@ -132,6 +134,25 @@ public:
                 values.reduceMotion = static_cast<ui::ReduceMotionSetting>(index);
                 preferences->set(values);
             });
+        tips.setTooltip(withBody(copy::tips, copy::tipsBody));
+        tips.onChange(
+            [this](bool on)
+            {
+                auto values = preferences->values();
+                values.tips = on;
+                preferences->set(values);
+            });
+        tour.setTooltip(utf8(copy::tour));
+        tour.onClick = [this]
+        {
+            // The tour starts again once the panel closes (UX_SPEC §6.13).
+            auto values = preferences->values();
+            values.tourSeen = false;
+            values.tips = true;
+            preferences->set(values);
+            if (auto* panel = findParentComponentOfClass<SettingsPanel>())
+                panel->requestClose();
+        };
         licences.setTooltip(withBody(copy::licences, copy::licencesBody));
         licences.onClick = [this]
         {
@@ -144,7 +165,7 @@ public:
         };
         for (auto* component :
              std::initializer_list<juce::Component*>{&showFolder, &device, &quality, &memory, &autoSelect, &embed,
-                                                     &theme, &motion, &licences, &diagnostics})
+                                                     &theme, &motion, &tips, &tour, &licences, &diagnostics})
             addAndMakeVisible(component);
         setup.changes().addChangeListener(this);
         session.changes().addChangeListener(this);
@@ -244,6 +265,10 @@ public:
         text(utf8(copy::sectionAppearance), true);
         control(theme, theme.idealHeight(), copy::theme);
         control(motion, motion.idealHeight(), copy::reduceMotion);
+        text(utf8(copy::sectionHelp), true);
+        control(tips, rowHeight);
+        tour.setBounds(0, y, tour.idealWidth(), tour.idealHeight());
+        y += tour.idealHeight() + 4;
         text(utf8(copy::sectionAbout), true);
         text(utf8(copy::version).replace("{version}", juce::String(product::version)));
         licences.setBounds(0, y, licences.idealWidth(), licences.idealHeight());
@@ -271,6 +296,7 @@ private:
         embed.setOn(session.embedsTakes(), juce::dontSendNotification);
         theme.setSelected(static_cast<int>(values.theme), juce::dontSendNotification);
         motion.setSelected(static_cast<int>(values.reduceMotion), juce::dontSendNotification);
+        tips.setOn(values.tips, juce::dontSendNotification);
         if (auto* panel = findParentComponentOfClass<SettingsPanel>())
             panel->resized();
     }
@@ -451,6 +477,8 @@ private:
     ui::Toggle embed;
     ui::SegmentedControl theme;
     ui::SegmentedControl motion;
+    ui::Toggle tips;
+    ui::SidemanButton tour;
     ui::SidemanButton licences;
     ui::SidemanButton diagnostics;
     std::vector<std::pair<std::string, std::optional<std::string>>> deviceIds; // device and GPU per item
@@ -525,6 +553,12 @@ void SettingsPanel::resized()
     viewport.setBounds(area.reduced(padding, 0));
     const int contentWidth = viewport.getWidth() - viewport.getScrollBarThickness();
     body->setSize(contentWidth, body->layout(contentWidth));
+}
+
+void SettingsPanel::requestClose()
+{
+    if (closed)
+        closed();
 }
 
 bool SettingsPanel::keyPressed(const juce::KeyPress& key)

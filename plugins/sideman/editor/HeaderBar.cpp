@@ -117,7 +117,7 @@ public:
         if (error.isNotEmpty())
         {
             g.setColour(look.palette().danger);
-            g.drawFittedText(error, area.removeFromTop(errorHeight), juce::Justification::topLeft, 3);
+            g.drawFittedText(error, area.removeFromTop(errorHeight), juce::Justification::topLeft, 3, 1.0f);
         }
     }
 

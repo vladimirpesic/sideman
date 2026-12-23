@@ -28,6 +28,7 @@ public:
         ui::ReduceMotionSetting reduceMotion = ui::ReduceMotionSetting::matchSystem;
         bool autoSelect = true; // Hear the first take automatically
         bool tips = true;       // Show tips and hints
+        bool tourSeen = false;  // the first-session tour has been shown
 
         bool operator==(const Values&) const = default;
     };

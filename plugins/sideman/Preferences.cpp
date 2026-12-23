@@ -87,7 +87,8 @@ std::string Preferences::serialise(const Values& values)
         .set("theme", std::string(nameOf(themes, values.theme)))
         .set("reduce_motion", std::string(nameOf(motions, values.reduceMotion)))
         .set("auto_select", values.autoSelect)
-        .set("tips", values.tips);
+        .set("tips", values.tips)
+        .set("tour_seen", values.tourSeen);
     return writer.toString();
 }
 
@@ -102,6 +103,7 @@ Preferences::Values Preferences::parse(std::string_view json)
     values.reduceMotion = valueOf(motions, root["reduce_motion"].asString(), values.reduceMotion);
     values.autoSelect = root["auto_select"].asBool().value_or(values.autoSelect);
     values.tips = root["tips"].asBool().value_or(values.tips);
+    values.tourSeen = root["tour_seen"].asBool().value_or(values.tourSeen);
     return values;
 }
 } // namespace sideman

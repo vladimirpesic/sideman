@@ -50,6 +50,7 @@ set(SIDEMAN_PLUGIN_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/editor/ListenRegion.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/editor/SettingsPanel.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/editor/TakesRegion.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/editor/Tour.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/editor/WelcomeCard.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SidemanProcessor.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SongRecorder.cpp"

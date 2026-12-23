@@ -13,7 +13,8 @@ TEST_CASE("Preferences round-trip through their JSON and keep defaults for what 
     const Preferences::Values chosen{.theme = Preferences::Theme::light,
                                      .reduceMotion = sideman::ui::ReduceMotionSetting::on,
                                      .autoSelect = false,
-                                     .tips = false};
+                                     .tips = false,
+                                     .tourSeen = true};
     CHECK(Preferences::parse(Preferences::serialise(chosen)) == chosen);
     CHECK(Preferences::parse("not json") == Preferences::Values{});
     const auto partial = Preferences::parse(R"({"version": 1, "theme": "system", "reduce_motion": "sideways"})");

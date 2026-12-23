@@ -97,7 +97,7 @@ public:
         for (int i = 0; i < lines.size(); ++i)
         {
             const int rows = i == 0 ? descriptionRows : 1; // the description may wrap
-            g.drawFittedText(lines[i], area.removeFromTop(lineHeight * rows), juce::Justification::topLeft, rows);
+            g.drawFittedText(lines[i], area.removeFromTop(lineHeight * rows), juce::Justification::topLeft, rows, 1.0f);
         }
     }
 
@@ -215,11 +215,11 @@ public:
                 g.setColour(palette.warning);
                 g.drawText(utf8(strings::editor::badgeTempo), badge, juce::Justification::centred);
                 g.setColour(palette.textSecondary);
-                g.drawFittedText(caption, content, juce::Justification::topLeft, 1);
+                g.drawFittedText(caption, content, juce::Justification::topLeft, 1, 1.0f);
             }
             else
             {
-                g.drawFittedText(caption, content, juce::Justification::topLeft, 2);
+                g.drawFittedText(caption, content, juce::Justification::topLeft, 2, 1.0f);
             }
         }
         if (hasKeyboardFocus(false))
