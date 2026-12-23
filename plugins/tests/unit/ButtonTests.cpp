@@ -1,6 +1,7 @@
 // T1 tests of the buttons (task P6.5, UX_SPEC §4, §12): hover changes in 120 ms on a stepped clock and at once with
 // Reduce motion & effects; a busy primary button is disabled while it spins; icon buttons have their target size,
-// tooltip and accessible name; text sizes the buttons, and a text button's label fits inside its focus ring.
+// tooltip and accessible name; text sizes the buttons, and a text button's label fits inside its focus ring; heights
+// follow the design.
 
 #include "ui/Buttons.h"
 #include "ui/SidemanLookAndFeel.h"
@@ -75,4 +76,23 @@ TEST_CASE("A text button's label fits inside its focus ring at its own width", "
     const float label = juce::GlyphArrangement::getStringWidth(font, "Remove");
     CHECK(static_cast<float>(remove.idealWidth()) >= label + (2.0f * tokens::layout::focusRingWidth));
     remove.setLookAndFeel(nullptr);
+}
+
+TEST_CASE("Buttons are as tall as the design: 32 px, 28 px small, with the focus ring's margin", "[buttons]")
+{
+    const int ring = 2 * tokens::layout::focusRingWidth;
+    SidemanButton generate(SidemanButton::Kind::primary, "Generate");
+    CHECK(generate.idealHeight() == 32 + ring);
+    CHECK(generate.getHeight() == generate.idealHeight());
+    const int regularWidth = generate.idealWidth();
+    generate.setSmall(true);
+    CHECK(generate.isSmall());
+    CHECK(generate.idealHeight() == tokens::layout::hitTarget + ring);
+    CHECK(generate.idealWidth() < regularWidth); // caption text and 12 px padding
+    SidemanButton replace(SidemanButton::Kind::text, "Replace");
+    replace.setSmall(true); // only filled buttons have a small size
+    CHECK_FALSE(replace.isSmall());
+    CHECK(replace.idealHeight() == 24 + ring);
+    const SidemanButton settings(SidemanButton::Kind::icon, "Settings", tokens::icons::settings);
+    CHECK(settings.idealHeight() == tokens::layout::hitTarget);
 }

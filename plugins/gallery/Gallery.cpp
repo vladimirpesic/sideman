@@ -54,6 +54,8 @@ public:
         addRow("Primary button", items(make<SidemanButton>(SidemanButton::Kind::primary, "Generate"),
                                        busy(make<SidemanButton>(SidemanButton::Kind::primary, "Generate")),
                                        disabled(make<SidemanButton>(SidemanButton::Kind::primary, "Generate"))));
+        addRow("Small button", items(small(make<SidemanButton>(SidemanButton::Kind::secondary, "Restart engine")),
+                                     small(make<SidemanButton>(SidemanButton::Kind::primary, "Try again"))));
         addRow("Secondary button", items(make<SidemanButton>(SidemanButton::Kind::secondary, "Cancel"),
                                          disabled(make<SidemanButton>(SidemanButton::Kind::secondary, "Cancel"))));
         addRow("Text button", items(make<SidemanButton>(SidemanButton::Kind::text, "Replace"),
@@ -168,6 +170,12 @@ private:
         return button;
     }
 
+    static std::unique_ptr<juce::Component> small(std::unique_ptr<juce::Component> button)
+    {
+        dynamic_cast<SidemanButton&>(*button).setSmall(true);
+        return button;
+    }
+
     static std::unique_ptr<juce::Component> disabled(std::unique_ptr<juce::Component> component)
     {
         component->setEnabled(false);
@@ -273,7 +281,7 @@ private:
         if (dynamic_cast<const PhaseList*>(&item) != nullptr)
             return PhaseList::idealHeight();
         if (const auto* button = dynamic_cast<const SidemanButton*>(&item))
-            return button->kind() == SidemanButton::Kind::icon ? tokens::layout::hitTarget : 32;
+            return button->idealHeight();
         return 24;
     }
 

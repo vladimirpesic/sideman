@@ -1477,7 +1477,10 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   of the segmented control and the toggle are also their accessible descriptions. JUCE creates accessibility handlers
   only for components on a window, so T1 tests the handler itself and T7 (under Xvfb) checks the accessibility tree.
 - **Sizes:** buttons, chips and balance dots report the width their content needs (`idealWidth`); a button's includes
-  the focus ring's inset, so a text button's label is never cut off at its own width.
+  the focus ring's inset, so a text button's label is never cut off at its own width. Buttons are as tall as in the
+  prototype (`idealHeight`): primary and secondary 32 px, or 28 px small (caption strong, 12 px padding, as in
+  banners), text 24 px, each with the focus ring's 2 px margin outside; an icon button's hover square fills its
+  28 px target and its focus ring is drawn inside it.
 - **Gallery** (`plugins/gallery`, target `sideman-gallery`, a development tool that is never installed or shipped):
   every finished component in its states, the dark and the light theme side by side, with the *Reduce motion &
   effects* switch; `--render DIR` writes both themes at 100 % and 200 % (`gallery-dark.png`, `gallery-dark@2x.png`,

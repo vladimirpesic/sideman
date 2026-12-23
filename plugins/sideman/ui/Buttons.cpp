@@ -13,6 +13,8 @@ constexpr float iconPixels = static_cast<float>(tokens::layout::iconSize);
 constexpr float spinnerDiameter = 14.0f;
 constexpr float spinnerArc = 1.5f * std::numbers::pi_v<float>;
 constexpr double spinnerPeriodMs = 1000.0;
+constexpr float filledHeight = 32.0f;
+constexpr float textHeight = 24.0f; // the prototype's text-button minimum
 } // namespace
 
 SidemanButton::SidemanButton(Kind kind, const juce::String& label, std::string_view iconName, Clock clock)
@@ -30,10 +32,30 @@ SidemanButton::SidemanButton(Kind kind, const juce::String& label, std::string_v
     setTitle(label);
     setWantsKeyboardFocus(true);
     if (kind == Kind::icon)
-    {
         setTooltip(label);
-        setSize(tokens::layout::hitTarget, tokens::layout::hitTarget);
+    setSize(idealWidth(), idealHeight());
+}
+
+void SidemanButton::setSmall(bool shouldBeSmall)
+{
+    small = shouldBeSmall && (buttonKind == Kind::primary || buttonKind == Kind::secondary);
+    repaint();
+}
+
+int SidemanButton::idealHeight() const noexcept
+{
+    switch (buttonKind)
+    {
+    case Kind::primary:
+    case Kind::secondary:
+        return static_cast<int>((small ? static_cast<float>(tokens::layout::hitTarget) : filledHeight)
+                                + (2.0f * focusRing));
+    case Kind::text:
+        return static_cast<int>(textHeight + (2.0f * focusRing));
+    case Kind::icon:
+        break;
     }
+    return tokens::layout::hitTarget;
 }
 
 void SidemanButton::setBusy(bool shouldBeBusy)
@@ -60,15 +82,21 @@ void SidemanButton::buttonStateChanged()
     repaint();
 }
 
+const tokens::TextStyle& SidemanButton::labelStyle() const noexcept
+{
+    if (buttonKind == Kind::text)
+        return tokens::type::body;
+    return small ? tokens::type::captionStrong : tokens::type::bodyStrong;
+}
+
 int SidemanButton::idealWidth() const
 {
     if (buttonKind == Kind::icon)
         return tokens::layout::hitTarget;
     const auto& look = lookOf(*this, &fallbackLook.get());
-    const auto& style = buttonKind == Kind::text ? tokens::type::body : tokens::type::bodyStrong;
-    const juce::Font font(look.typography().font(style));
+    const juce::Font font(look.typography().font(labelStyle()));
     // The label is drawn inside the focus ring's inset; filled buttons add their padding inside the pill.
-    const float padding = buttonKind == Kind::text ? 0.0f : 2.0f * tokens::spacing::l;
+    const float padding = buttonKind == Kind::text ? 0.0f : 2.0f * (small ? tokens::spacing::m : tokens::spacing::l);
     return static_cast<int>(
         std::ceil(juce::GlyphArrangement::getStringWidth(font, getButtonText()) + padding + (2.0f * focusRing)));
 }
@@ -76,7 +104,9 @@ int SidemanButton::idealWidth() const
 void SidemanButton::paintButton(juce::Graphics& g, bool /*highlighted*/, bool down)
 {
     const auto& look = lookOf(*this, &fallbackLook.get());
-    const auto bounds = getLocalBounds().toFloat().reduced(focusRing);
+    // An icon button's square fills its target; the others keep the focus ring's margin outside their shape.
+    const auto bounds =
+        buttonKind == Kind::icon ? getLocalBounds().toFloat() : getLocalBounds().toFloat().reduced(focusRing);
     if (!isEnabled() && !busy)
         g.beginTransparencyLayer(disabledOpacity);
     switch (buttonKind)
@@ -97,8 +127,12 @@ void SidemanButton::paintButton(juce::Graphics& g, bool /*highlighted*/, bool do
     if (hasKeyboardFocus(true))
     {
         g.setColour(look.palette().accent);
-        g.drawRoundedRectangle(bounds.expanded(focusRing / 2.0f), tokens::radius::small + (focusRing / 2.0f),
-                               focusRing);
+        if (buttonKind == Kind::icon)
+            g.drawRoundedRectangle(bounds.reduced(focusRing / 2.0f), tokens::radius::small - (focusRing / 2.0f),
+                                   focusRing);
+        else
+            g.drawRoundedRectangle(bounds.expanded(focusRing / 2.0f), tokens::radius::small + (focusRing / 2.0f),
+                                   focusRing);
     }
 }
 
@@ -123,7 +157,7 @@ void SidemanButton::paintFilled(juce::Graphics& g, juce::Rectangle<float> area, 
         return;
     }
     g.setColour(primary ? palette.onAccent : palette.textPrimary);
-    g.setFont(juce::Font(look.typography().font(tokens::type::bodyStrong)));
+    g.setFont(juce::Font(look.typography().font(labelStyle())));
     g.drawText(getButtonText(), area, juce::Justification::centred, true);
 }
 
