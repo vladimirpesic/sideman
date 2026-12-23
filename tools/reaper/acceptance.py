@@ -31,7 +31,7 @@ DEFAULT_PROBE = (ROOT / "build" / "dev-linux" / "plugins" / "tests" / "SidemanRe
                  / "Sideman Reaper Probe.vst3")
 
 LUA = r'''
-local fixtures = "@FIXTURES@"
+local media = "@FOLDER@/media"
 local folder = "@FOLDER@"
 local report_path = folder .. "/report.json"
 local function quote(s) return '"' .. tostring(s):gsub('\\', '\\\\'):gsub('"', '\\"') .. '"' end
@@ -56,9 +56,9 @@ for i = 1, #names do
 end
 local drums, bass, keys, guitar, sideman = reaper.GetTrack(0, 0), reaper.GetTrack(0, 1), reaper.GetTrack(0, 2),
   reaper.GetTrack(0, 3), reaper.GetTrack(0, 4)
-add_audio(drums, fixtures .. "/songs/blues_01/stems/drums.wav")
-add_audio(bass, fixtures .. "/songs/blues_01/stems/bass.wav")
-add_audio(guitar, fixtures .. "/songs/blues_01/stems/guitar.wav")
+add_audio(drums, media .. "/drums.wav")
+add_audio(bass, media .. "/bass.wav")
+add_audio(guitar, media .. "/guitar.wav")
 reaper.SetMediaTrackInfo_Value(guitar, "B_MUTE", 1)
 
 local midi = reaper.CreateNewMIDIItemInProj(keys, 0, 20, false)
@@ -201,8 +201,11 @@ def main() -> int:
         # REAPER opens an empty project that already has its file: saving then never asks for a name.
         (folder / "t8.rpp").write_text('<REAPER_PROJECT 0.1 "7.0" 0\n>\n', encoding="utf-8")
         script = folder / "bridge.lua"
-        script.write_text(LUA.replace("@FIXTURES@", (ROOT / "fixtures").as_posix()).replace("@FOLDER@", folder.as_posix()),
-                          encoding="utf-8")
+        script.write_text(LUA.replace("@FOLDER@", folder.as_posix()), encoding="utf-8")
+        # The fixture stems are copied, so REAPER's peak files stay in the temporary folder.
+        (folder / "media").mkdir()
+        for stem in ("drums", "bass", "guitar"):
+            shutil.copy2(ROOT / "fixtures" / "songs" / "blues_01" / "stems" / f"{stem}.wav", folder / "media" / f"{stem}.wav")
         environment = dict(os.environ, SIDEMAN_REAPER_PROBE_REPORT=str(folder / "report.json"))
         try:
             subprocess.run([args.reaper, "-cfgfile", str(folder / "reaper.ini"), "-nosplash", "-newinst",
