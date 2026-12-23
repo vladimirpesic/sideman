@@ -33,12 +33,12 @@ struct SessionState
 };
 
 // The session part of the plugin state, versioned (plan §12: an integer state version with migrations; version 2
-// arrives with notes in P8.7). A state of a newer version is refused ("state_too_new") so that the plugin keeps what it
-// has; a state that cannot be read is "state_corrupt", and recover() saves what can be saved from it.
+// added each take's notes state in P8.7). A state of a newer version is refused ("state_too_new") so that the plugin
+// keeps what it has; a state that cannot be read is "state_corrupt", and recover() saves what can be saved from it.
 class StateCodec
 {
 public:
-    static constexpr int currentVersion = 1;
+    static constexpr int currentVersion = 2;
 
     struct Decoded
     {

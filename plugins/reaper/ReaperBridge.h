@@ -108,6 +108,10 @@ public:
     // media item on Sideman's track at `startSeconds`, in one undo block; returns the copy's path.
     [[nodiscard]] Result<std::string> placeOnOwnTrack(const std::string& file, const std::string& itemName,
                                                       double startSeconds, double lengthSeconds) const;
+    // Place notes on new track (UX_SPEC §6.12): inserts a track directly below Sideman's named `trackName` with a MIDI
+    // item from `startSeconds` to `endSeconds` holding `notes` (project times, channel 1), in one undo block.
+    [[nodiscard]] Result<void> placeNotesOnNewTrack(const std::string& trackName, double startSeconds,
+                                                    double endSeconds, const std::vector<ReaperNote>& notes) const;
     // Moves the play cursor to `seconds` and starts playback (▶ on a take card).
     [[nodiscard]] Result<void> playFrom(double seconds) const;
     // Runs `edit` inside one undo block called `description` (Undo_BeginBlock2, Undo_EndBlock2).

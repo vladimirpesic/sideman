@@ -112,6 +112,13 @@ void TakeStore::insert(TakeInfo take, std::size_t index)
     takes.insert(takes.begin() + static_cast<std::ptrdiff_t>(std::min(index, takes.size())), std::move(take));
 }
 
+void TakeStore::setNotes(const std::string& id, const std::string& notes)
+{
+    const auto found = std::ranges::find(takes, id, &TakeInfo::id);
+    if (found != takes.end())
+        found->notes = notes;
+}
+
 void TakeStore::restore(std::vector<TakeInfo> saved)
 {
     takes = std::move(saved);

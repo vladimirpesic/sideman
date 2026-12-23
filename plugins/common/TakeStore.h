@@ -26,6 +26,7 @@ struct TakeInfo
     std::string timeSignature;
     std::string keyscale; // empty when generated without a key
     std::string created;  // when it was made (ISO 8601, UTC); empty for takes saved before it was recorded
+    std::string notes;    // its notes (<take>.notes.json beside the file): "" not written out, "ready" or "failed"
 
     bool operator==(const TakeInfo&) const = default;
 };
@@ -53,6 +54,8 @@ public:
     // Replaces a take's record in place (a fitted take: new file, tempo, length and start), hashing its file; errors
     // "take_not_found", "take_missing".
     Result<void> update(TakeInfo take);
+    // Records a take's notes state ("", "ready" or "failed"); nothing happens for an unknown take.
+    void setNotes(const std::string& id, const std::string& notes);
     // Moves a take to `index` in the order (the tray's reorder).
     void move(const std::string& id, std::size_t index);
     // Puts a removed take back at `index` (Undo), as it was.

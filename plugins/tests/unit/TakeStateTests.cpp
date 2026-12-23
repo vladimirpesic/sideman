@@ -69,7 +69,8 @@ TakeInfo takeInCache(const StorageLocations& locations, const std::string& job)
                     .bpm = 144.0,
                     .timeSignature = "4/4",
                     .keyscale = "A major",
-                    .created = "2026-12-23T14:00:00Z"};
+                    .created = "2026-12-23T14:00:00Z",
+                    .notes = "ready"};
 }
 
 SessionState sampleSession(const TakeInfo& take)
@@ -190,9 +191,37 @@ TEST_CASE("The session state round-trips and refuses what a newer Sideman wrote"
                        .embedTakes = false,
                        .embedded = {}};
     CHECK(StateCodec::decode(StateCodec::encode(empty)).value().state == empty);
-    CHECK(StateCodec::decode(R"({"state_version":2,"project_id":"p","takes":[]})").error().code == "state_too_new");
+    CHECK(StateCodec::decode(R"({"state_version":3,"project_id":"p","takes":[]})").error().code == "state_too_new");
     CHECK(StateCodec::decode(R"({"project_id":"p","takes":[]})").error().code == "state_corrupt");
     CHECK(StateCodec::decode("not json").error().code == "state_corrupt");
+}
+
+TEST_CASE("A version-1 session is migrated to version 2 with every take's notes not yet written out", "[state]")
+{
+    // plugins/tests/data/state-v1.json was written by the version-1 encoder (a bass take and a drums take).
+    const auto text = juce::File(SIDEMAN_TEST_DATA_DIRECTORY "/state-v1.json").loadFileAsString().toStdString();
+    const auto decoded = StateCodec::decode(text);
+    REQUIRE(decoded.ok());
+    CHECK(decoded.value().fromVersion == 1);
+    const auto& state = decoded.value().state;
+    CHECK(state.projectId == "1d0a7b6c-3e2f-4a5b-8c9d-0e1f2a3b4c5d");
+    REQUIRE(state.takes.size() == 2);
+    CHECK(state.takes[0].instrument == "bass");
+    CHECK(state.takes[0].keyscale == "A major");
+    CHECK(state.takes[0].created == "2026-12-23T14:00:00Z");
+    CHECK(state.takes[0].notes.empty());
+    CHECK(state.takes[1].instrument == "drums");
+    CHECK(state.takes[1].notes.empty());
+    CHECK(state.activeTakeId == state.takes[0].id);
+    CHECK(state.songJson.has_value());
+
+    // Saved again, it is a version-2 session that reads back the same.
+    const auto again = StateCodec::encode(state);
+    CHECK(again.find(R"("state_version":2)") != std::string::npos);
+    const auto reread = StateCodec::decode(again);
+    REQUIRE(reread.ok());
+    CHECK(reread.value().fromVersion == 2);
+    CHECK(reread.value().state == state);
 }
 
 TEST_CASE("What can be saved from an unreadable session is saved, and the text is kept", "[state]")

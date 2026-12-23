@@ -65,7 +65,9 @@ set(SIDEMAN_PLUGIN_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/DescriptionChip.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/InstrumentTiles.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/Motion.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/NotesChip.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/PhaseList.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/PianoRoll.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/ProgressRing.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/SegmentedControl.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/SidemanLookAndFeel.cpp"
@@ -97,6 +99,7 @@ endif()
 target_link_libraries(Sideman
     PRIVATE
         sideman-common
+        sideman-notation
         sideman-reaper
         SidemanAssets
         juce::juce_audio_formats

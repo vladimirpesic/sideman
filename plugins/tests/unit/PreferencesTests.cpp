@@ -14,7 +14,10 @@ TEST_CASE("Preferences round-trip through their JSON and keep defaults for what 
                                      .reduceMotion = sideman::ui::ReduceMotionSetting::on,
                                      .autoSelect = false,
                                      .tips = false,
-                                     .tourSeen = true};
+                                     .tourSeen = true,
+                                     .notesAuto = false,
+                                     .midiQuantised = true,
+                                     .pitchBends = true};
     CHECK(Preferences::parse(Preferences::serialise(chosen)) == chosen);
     CHECK(Preferences::parse("not json") == Preferences::Values{});
     const auto partial = Preferences::parse(R"({"version": 1, "theme": "system", "reduce_motion": "sideways"})");
@@ -22,6 +25,9 @@ TEST_CASE("Preferences round-trip through their JSON and keep defaults for what 
     CHECK(partial.reduceMotion == sideman::ui::ReduceMotionSetting::matchSystem);
     CHECK(partial.autoSelect);
     CHECK(partial.tips);
+    CHECK(partial.notesAuto); // notes are written out automatically unless the user turns it off
+    CHECK_FALSE(partial.midiQuantised);
+    CHECK_FALSE(partial.pitchBends);
 }
 
 TEST_CASE("Preferences are saved when they change, announced, and read back by the next window", "[preferences]")

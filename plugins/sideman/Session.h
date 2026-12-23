@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Notes.h"
 #include "Preferences.h"
 #include "SidemanCore.h"
 #include "SongRecorder.h"
@@ -18,6 +19,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace sideman
@@ -255,6 +257,37 @@ public:
     // (Export audio…). Errors "take_missing", "write_failed" with the file's name.
     Result<juce::File> exportTake(const std::string& id, const juce::File& target = {});
 
+    // --- notes (UX_SPEC §5.7, §6.12; plan §8.10; task P8.7) ---
+    enum class NotesState
+    {
+        unavailable, // an instrument without notes (drums, percussion, fx)
+        notWritten,  // not written out yet (automatic notes were off): a click writes them out
+        writing,
+        ready,
+        failed,
+    };
+
+    // Whether takes of `instrument` get notes (the pitched instruments).
+    [[nodiscard]] static bool hasNotes(std::string_view instrument);
+    [[nodiscard]] NotesState notesState(const std::string& id) const;
+    // Writes out the take's notes: audio.transcribe with its tempo, metre, key and bar, into <take>.notes.json. New
+    // takes and fitted takes are written out automatically when the setting is on.
+    void writeNotes(const std::string& id);
+    // A transcription that failed: the take's id, once (the Takes banner, err.notesFailed).
+    std::optional<std::string> takeNotesFailure();
+    // The take's notes as written out; error "notes_missing".
+    [[nodiscard]] Result<notation::Notes> notes(const std::string& id) const;
+    // The notes as a Standard MIDI File, timed per the MIDI timing setting with pitch bends when that is on: in the
+    // exports folder under exportName() (drag-out), or at `target` (Export MIDI…). Errors "notes_missing",
+    // "write_failed".
+    Result<juce::File> exportMidi(const std::string& id, const juce::File& target = {});
+    // The notes as a MusicXML score at `target` (Export score…). Errors "notes_missing", "write_failed".
+    Result<juce::File> exportScore(const std::string& id, const juce::File& target);
+    // REAPER: Place notes on new track (UX_SPEC §6.12): a track below Sideman's, "{Instrument} notes (Sideman)", with
+    // the notes as a MIDI item at the take's start, in one undo step.
+    [[nodiscard]] bool canPlaceNotes() const;
+    Result<void> placeNotes(const std::string& id);
+
 private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     void timerCallback() override;
@@ -265,6 +298,11 @@ private:
     void loadActiveTake();
     void finishListening();
     void onFitJob(const std::string& takeId, const TrackedJob& job);
+    void onNotesJob(const std::string& takeId, const TrackedJob& job);
+    void setNotes(const std::string& takeId, const std::string& state);
+    // Writes out the notes of every pitched take that has none (and whose audio is there) when the setting is on.
+    void writeMissingNotes();
+    [[nodiscard]] int takeNumber(const std::string& id) const;
     [[nodiscard]] std::string tempoState() const;
     // Keeps the embedded audio in step with the takes while embedding is on.
     void refreshEmbedded();
@@ -297,6 +335,8 @@ private:
     std::optional<std::int64_t> keptSeed;
     std::map<std::string, std::string> fits; // take id → the fit's tracker job
     std::optional<std::string> fitFailure;
+    std::map<std::string, std::string> transcriptions; // take id → its audio.transcribe tracker job
+    std::optional<std::string> notesFailure;
     std::string lastTempoState;
     double lengthSeconds = defaultPartSeconds;
     Generation running;

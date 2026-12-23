@@ -76,6 +76,10 @@ public:
         , session(songSession)
         , toast(toasts)
         , showFolder(ui::SidemanButton::Kind::text, utf8(strings::common::showInFolder), ui::tokens::icons::folder)
+        , notesAuto(utf8(copy::notesAuto))
+        , midiTiming(utf8(copy::midiTiming), {utf8(copy::asPlayed), utf8(copy::quantised)},
+                     ui::SegmentedControl::Size::small)
+        , pitchBends(utf8(copy::pitchBends))
         , autoSelect(utf8(copy::autoSelect))
         , embed(utf8(copy::embed))
         , theme(utf8(copy::theme), {utf8(copy::dark), utf8(copy::light), utf8(copy::matchSystem)},
@@ -108,6 +112,30 @@ public:
         {
             sendEngineSettings();
         };
+        notesAuto.setTooltip(withBody(copy::notesAuto, copy::notesAutoBody));
+        notesAuto.onChange(
+            [this](bool on)
+            {
+                auto values = preferences->values();
+                values.notesAuto = on;
+                preferences->set(values);
+            });
+        midiTiming.setTooltip(withBody(copy::midiTiming, copy::midiTimingBody));
+        midiTiming.onChange(
+            [this](int index)
+            {
+                auto values = preferences->values();
+                values.midiQuantised = index == 1;
+                preferences->set(values);
+            });
+        pitchBends.setTooltip(withBody(copy::pitchBendsTitle, copy::pitchBendsBody));
+        pitchBends.onChange(
+            [this](bool on)
+            {
+                auto values = preferences->values();
+                values.pitchBends = on;
+                preferences->set(values);
+            });
         autoSelect.setTooltip(withBody(copy::autoSelect, copy::autoSelectBody));
         autoSelect.onChange(
             [this](bool on)
@@ -163,9 +191,9 @@ public:
         {
             copyDiagnostics();
         };
-        for (auto* component :
-             std::initializer_list<juce::Component*>{&showFolder, &device, &quality, &memory, &autoSelect, &embed,
-                                                     &theme, &motion, &tips, &tour, &licences, &diagnostics})
+        for (auto* component : std::initializer_list<juce::Component*>{
+                 &showFolder, &device, &quality, &memory, &notesAuto, &midiTiming, &pitchBends, &autoSelect, &embed,
+                 &theme, &motion, &tips, &tour, &licences, &diagnostics})
             addAndMakeVisible(component);
         setup.changes().addChangeListener(this);
         session.changes().addChangeListener(this);
@@ -243,6 +271,7 @@ public:
         };
 
         text(utf8(copy::sectionEngine), true);
+        showFolder.setVisible(setup.report().has_value()); // the folder is known once the engine has reported it
         if (const auto& report = setup.report())
         {
             text(utf8(copy::folder).replace("{path}", juce::String(report->folder)));
@@ -259,6 +288,10 @@ public:
         control(device, comboHeight, copy::device);
         control(quality, comboHeight, copy::defaultQuality);
         control(memory, comboHeight, copy::memory);
+        text(utf8(copy::sectionNotes), true);
+        control(notesAuto, rowHeight);
+        control(midiTiming, midiTiming.idealHeight(), copy::midiTiming);
+        control(pitchBends, rowHeight);
         text(utf8(copy::sectionTakes), true);
         control(autoSelect, rowHeight);
         control(embed, rowHeight);
@@ -292,6 +325,9 @@ private:
     void update()
     {
         const auto& values = preferences->values();
+        notesAuto.setOn(values.notesAuto, juce::dontSendNotification);
+        midiTiming.setSelected(values.midiQuantised ? 1 : 0, juce::dontSendNotification);
+        pitchBends.setOn(values.pitchBends, juce::dontSendNotification);
         autoSelect.setOn(values.autoSelect, juce::dontSendNotification);
         embed.setOn(session.embedsTakes(), juce::dontSendNotification);
         theme.setSelected(static_cast<int>(values.theme), juce::dontSendNotification);
@@ -473,6 +509,9 @@ private:
     juce::ComboBox device;
     juce::ComboBox quality;
     juce::ComboBox memory;
+    ui::Toggle notesAuto;
+    ui::SegmentedControl midiTiming;
+    ui::Toggle pitchBends;
     ui::Toggle autoSelect;
     ui::Toggle embed;
     ui::SegmentedControl theme;

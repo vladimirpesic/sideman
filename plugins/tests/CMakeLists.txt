@@ -39,6 +39,7 @@ if(APPLE)
     target_link_libraries(sideman-common-tests PRIVATE "-framework AppKit")
 endif()
 target_compile_definitions(sideman-common-tests PRIVATE
+    SIDEMAN_TEST_DATA_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/data"
     SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures")
 
 # T5 host-load test (plan §10.2): sideman-testhost loads the built plugin bundle like a DAW and checks it.
@@ -199,6 +200,32 @@ endif()
 # T3 real-model test of the plugin's session (plan §10.2): the plugin's Session, SidemanCore and TakePlayer with the
 # real engine and the real model files (ctest -L realmodel); only where this build makes the engine.
 if(SIDEMAN_BUILD_PLUGINS AND SIDEMAN_BUILD_ENGINE)
+    # T2 tests of the plugin's session with the real engine and no model files (notes, P8.7).
+    sideman_add_catch2_tests(sideman-plugin-integration-tests
+        LABEL integration
+        PREFIX plugin
+        SOURCES
+            integration/SessionNotesTests.cpp
+            ../sideman/Preferences.cpp
+            ../sideman/Session.cpp
+            ../sideman/SidemanCore.cpp
+            ../sideman/SongRecorder.cpp
+            ../sideman/TakeEmbedding.cpp
+            ../sideman/TakePlayer.cpp
+        LIBRARIES
+            sideman-common
+            sideman-notation
+            sideman-reaper
+            juce::juce_audio_basics
+            juce::juce_audio_formats
+            juce::juce_events)
+    target_include_directories(sideman-plugin-integration-tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
+    target_compile_definitions(sideman-plugin-integration-tests PRIVATE
+        JUCE_MODAL_LOOPS_PERMITTED=1
+        SIDEMAN_TEST_ENGINE_PATH="$<TARGET_FILE:sideman-engine>"
+        SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures")
+    add_dependencies(sideman-plugin-integration-tests sideman-engine)
+
     sideman_add_catch2_tests(sideman-plugin-realmodel-tests
         LABEL realmodel
         PREFIX plugin
@@ -212,6 +239,7 @@ if(SIDEMAN_BUILD_PLUGINS AND SIDEMAN_BUILD_ENGINE)
             ../sideman/TakePlayer.cpp
         LIBRARIES
             sideman-common
+            sideman-notation
             sideman-reaper
             juce::juce_audio_basics
             juce::juce_audio_formats
@@ -245,6 +273,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             ${SIDEMAN_PLUGIN_SOURCES}
         LIBRARIES
             sideman-common
+            sideman-notation
             sideman-reaper
             SidemanAssets
             clap_juce_extensions

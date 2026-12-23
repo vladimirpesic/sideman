@@ -48,6 +48,7 @@ target_compile_definitions(sideman-editor-preview PRIVATE JUCE_USE_CURL=0 JUCE_W
 target_link_libraries(sideman-editor-preview
     PRIVATE
         sideman-common
+        sideman-notation
         sideman-reaper
         SidemanAssets
         clap_juce_extensions

@@ -413,6 +413,12 @@ private:
     void showInFolder(const std::string& id);
     void exportTake(const std::string& id);
     void saveTake(const std::string& id, const juce::File& target);
+    // Notes (UX_SPEC §6.12): the ♪ chip's click and MIDI drag, the menu's exports, Write out notes again and Place
+    // notes.
+    void notesChipClicked(const std::string& id);
+    void startNotesDrag(const std::string& id, juce::Component& chip);
+    void exportNotes(const std::string& id, bool score);
+    void placeNotes(const std::string& id);
     void showBanner(const juce::String& message);
 
     Session& session;

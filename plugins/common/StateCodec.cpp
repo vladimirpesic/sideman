@@ -8,13 +8,45 @@ namespace sideman
 {
 namespace
 {
-// Migrations: the step that turns a session of version n into version n + 1 is migrations[n - 1]. Version 1 is the
-// first; P8.7 adds the step to version 2.
+// Migrations: the step that turns a session of version n into version n + 1 is migrations[n - 1].
 using Migration = std::function<Result<std::string>(std::string_view)>;
+
+// Version 1 → 2 (P8.7): every take gains its notes state, "" (not written out yet).
+Result<std::string> addNotesState(std::string_view text)
+{
+    const auto document = json::Document::parse(text);
+    if (!document.ok())
+        return makeError("state_corrupt", "The saved session is not readable.");
+    const json::Writer writer;
+    auto root = writer.root();
+    document.value().root().forEachMember(
+        [&root](std::string_view key, json::Value value)
+        {
+            if (key == "state_version")
+            {
+                root.set(key, 2);
+            }
+            else if (key == "takes" && value.isArray())
+            {
+                auto takes = root.setArray(key);
+                for (std::size_t i = 0; i < value.size(); ++i)
+                {
+                    auto take = takes.appendObject();
+                    value.at(i).forEachMember([&take](std::string_view field, json::Value v) { take.set(field, v); });
+                    take.set("notes", "");
+                }
+            }
+            else
+            {
+                root.set(key, value);
+            }
+        });
+    return writer.toString();
+}
 
 const std::vector<Migration>& migrations()
 {
-    static const std::vector<Migration> steps;
+    static const std::vector<Migration> steps{addNotesState};
     return steps;
 }
 
@@ -33,7 +65,8 @@ void writeTake(json::Node entry, const TakeInfo& take)
         .set("bpm", take.bpm)
         .set("time_signature", take.timeSignature)
         .set("keyscale", take.keyscale)
-        .set("created", take.created);
+        .set("created", take.created)
+        .set("notes", take.notes);
 }
 
 // A take record, or nothing when a field is missing or of the wrong type.
@@ -68,7 +101,8 @@ std::optional<TakeInfo> readTake(const json::Value& entry)
                     .bpm = *bpm,
                     .timeSignature = *metre,
                     .keyscale = *key,
-                    .created = entry["created"].asString().value_or("")};
+                    .created = entry["created"].asString().value_or(""),
+                    .notes = entry["notes"].asString().value_or("")};
 }
 
 Result<SessionState> readSession(const json::Value& root)

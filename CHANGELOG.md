@@ -168,6 +168,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Notes of a take (P8.3, P8.6): note events with tuned profiles per instrument (pitch range, thresholds, single-line
   cleanup of bass lines), the key from the notes when the project has none, and `audio.transcribe`, which writes
   `<take>.notes.json` (played notes, quantised notation, statistics) beside a take (ADR-064).
+- Notes in the window (P8.7): each pitched take's ♪ chip shows its notes being written out, then shows them as a
+  piano roll with the playhead (click or N) and drags them into the DAW as MIDI. The take menu exports MIDI and
+  MusicXML scores, writes the notes out again and, in REAPER, places them on a new track below. Settings → Notes
+  chooses automatic notes, MIDI timing (as played or quantised) and pitch bends. Projects keep each take's notes;
+  older projects are migrated (ADR-065).
 - Under Quality, Generate shows how long a take of the song takes on this computer ("About 3 min per take"), or
   "Timing appears after the first take" before one was measured: `GET /v1/estimate` (P7.5).
 - Settings (P7.7, in progress): a slide-over from the header with the sound engine's folder and components (status,

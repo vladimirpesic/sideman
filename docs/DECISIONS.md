@@ -1767,3 +1767,25 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences:** strings and synth score low on the fixtures: long sustained and pad notes are where the model is
   weakest. The owner's ratings in P8.8 decide whether they ship with notes. New fixtures or a resampler change re-run
   `ctest -L accuracy`.
+
+## ADR-065: Notes in the plugin
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Task:** P8.7
+- **Context:** plan P8.7 brings a take's notes into the window: the ♪ chip, its preview and MIDI drag, the notes
+  exports, Settings → Notes, automatic notes after generating and fitting, *Place notes on new track* and state
+  version 2.
+- **Decision:**
+  - State version 2 adds one field per take, `notes`: "" (not written out), "ready" or "failed". The notes file is
+    always the take's file with `.notes.json`. The take store already moves it when it keeps takes, so the state does
+    not record its path. The step from version 1 adds `"notes": ""` to every take. It is tested on a state written
+    by the version-1 encoder (`plugins/tests/data/state-v1.json`).
+  - New and fitted pitched takes are written out when *Write out notes automatically* is on. A project that opens
+    with takes lacking notes (a version-1 project, or a notes file gone missing) has them written out. A take left
+    without notes shows the hollow chip, which writes them out when clicked.
+  - MIDI and score files are written when needed (drag, export, placement), from the notes JSON with the current
+    *MIDI timing* and *Include pitch bends*. *Place notes on new track* inserts the played notes with REAPER's MIDI
+    functions at their project times, so the item follows REAPER's tempo map.
+  - The notes settings are user preferences (`preferences.json`), like the other Takes settings.
+- **Consequences:** a version-1 project saved again is version 2, and older Sideman versions refuse it
+  (`state_too_new`) instead of dropping its notes. Remaining for P8.7: the T7 renders of the chip states and the T8
+  REAPER check of *Place notes*.

@@ -1,8 +1,13 @@
 #include "Session.h"
 
+#include "Midi.h"
+#include "MusicXml.h"
+#include "NotesJson.h"
 #include "TakeEmbedding.h"
 #include "common/Json.h"
 #include "ui/Strings.h"
+
+#include <sideman/Product.h>
 
 #include <algorithm>
 #include <cmath>
@@ -118,6 +123,13 @@ void Session::restore(const SessionState& state)
         if (target.getParentDirectory().createDirectory() && restoreEmbeddedTake(embedded->data, target).ok())
             take.file = target.getFullPathName().toStdString();
     }
+    // Notes whose file went missing (another computer, a cleaned cache) are written out again.
+    for (auto& take : takes)
+    {
+        if (take.notes == "ready"
+            && !juce::File(juce::String(take.file)).withFileExtension("notes.json").existsAsFile())
+            take.notes.clear();
+    }
     store.restore(std::move(takes));
     active = state.activeTakeId.value_or("");
     current = {};
@@ -157,6 +169,7 @@ void Session::restore(const SessionState& state)
             }
         }
     }
+    writeMissingNotes();
     loadActiveTake();
     announce();
 }
@@ -658,6 +671,11 @@ void Session::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
         if (const auto job = core.jobs().job(jobId))
             onFitJob(takeId, *job);
     }
+    for (const auto& [takeId, jobId] : std::map(transcriptions)) // a copy: onNotesJob ends transcriptions
+    {
+        if (const auto job = core.jobs().job(jobId))
+            onNotesJob(takeId, *job);
+    }
 }
 
 std::optional<double> Session::projectTempoAt(double seconds) const
@@ -718,10 +736,18 @@ void Session::onFitJob(const std::string& takeId, const TrackedJob& job)
             // The take stays on its beat: its start in seconds follows the new tempo.
             if (take->startQuarterNotes > 0.0)
                 fitted.startSeconds = host.secondsAt(hostNow(), take->startQuarterNotes);
+            fitted.notes.clear(); // the fitted take's notes are written out again
             if (!store.update(fitted).ok())
+            {
                 fitFailure = takeId;
-            else if (active == takeId)
-                loadActiveTake();
+            }
+            else
+            {
+                if (active == takeId)
+                    loadActiveTake();
+                if (preferences->values().notesAuto)
+                    writeNotes(takeId);
+            }
         }
     }
     else if (job.status.state == JobStatus::State::failed)
@@ -823,8 +849,13 @@ void Session::onGenerationJob(const TrackedJob& job)
                 take.bpm = running.bpm;
                 take.timeSignature = signatureText(running.signature);
                 take.keyscale = root["keyscale"].asString().value_or("");
-                if (auto added = store.add(take); added.ok() && first.empty())
+                auto added = store.add(take);
+                if (!added.ok())
+                    continue;
+                if (first.empty())
                     first = added.value().id;
+                if (preferences->values().notesAuto)
+                    writeNotes(added.value().id);
             }
             // Hear the first take automatically (a setting), or when nothing plays yet.
             if (!first.empty() && (preferences->values().autoSelect || store.find(active) == nullptr))
@@ -1069,5 +1100,186 @@ Result<juce::File> Session::exportTake(const std::string& id, const juce::File& 
     if (writer == nullptr || !writer->writeFromAudioSampleBuffer(output, 0, output.getNumSamples()))
         return makeError("write_failed", file.getFileName().toStdString());
     return file;
+}
+
+// --- notes ----------------------------------------------------------------------------------------------------------
+
+bool Session::hasNotes(std::string_view instrument)
+{
+    return instrument != "drums" && instrument != "percussion" && instrument != "fx";
+}
+
+Session::NotesState Session::notesState(const std::string& id) const
+{
+    const auto* take = store.find(id);
+    if (take == nullptr || !hasNotes(take->instrument))
+        return NotesState::unavailable;
+    if (transcriptions.contains(id))
+        return NotesState::writing;
+    if (take->notes == "ready")
+        return NotesState::ready;
+    if (take->notes == "failed")
+        return NotesState::failed;
+    return NotesState::notWritten;
+}
+
+void Session::writeNotes(const std::string& id)
+{
+    const auto* take = store.find(id);
+    if (take == nullptr || !hasNotes(take->instrument) || transcriptions.contains(id) || !takeAudioPresent(id))
+        return;
+    const auto bar = host.mapFor(hostNow()).barAt(take->startSeconds);
+    const json::Writer writer;
+    auto root = writer.root();
+    root.set("take_path", take->file)
+        .set("take_id", take->id)
+        .set("instrument", take->instrument)
+        .set("caption_used", take->captionUsed)
+        .set("bpm", take->bpm)
+        .set("time_signature", take->timeSignature.empty() ? std::string("4/4") : take->timeSignature)
+        .set("start_bar", bar.bar)
+        .set("start_beat_offset", std::max(0.0, bar.quarterNotesIntoBar));
+    if (take->keyscale.empty())
+        root.setNull("keyscale");
+    else
+        root.set("keyscale", take->keyscale);
+    transcriptions[id] = core.submitJob("audio.transcribe", writer.toString());
+    announce();
+}
+
+void Session::writeMissingNotes()
+{
+    if (!preferences->values().notesAuto)
+        return;
+    for (const auto& take : store.all())
+    {
+        if (notesState(take.id) == NotesState::notWritten)
+            writeNotes(take.id);
+    }
+}
+
+std::optional<std::string> Session::takeNotesFailure()
+{
+    return std::exchange(notesFailure, std::nullopt);
+}
+
+void Session::setNotes(const std::string& takeId, const std::string& state)
+{
+    store.setNotes(takeId, state);
+}
+
+void Session::onNotesJob(const std::string& takeId, const TrackedJob& job)
+{
+    if (!job.status.ended())
+        return;
+    if (store.find(takeId) != nullptr)
+    {
+        if (job.status.state == JobStatus::State::succeeded)
+        {
+            setNotes(takeId, "ready");
+        }
+        else if (job.status.state == JobStatus::State::failed)
+        {
+            setNotes(takeId, "failed");
+            notesFailure = takeId;
+        }
+    }
+    core.jobs().forget(job.id);
+    transcriptions.erase(takeId);
+    persist();
+    announce();
+}
+
+Result<notation::Notes> Session::notes(const std::string& id) const
+{
+    const auto* take = store.find(id);
+    if (take == nullptr || take->notes != "ready")
+        return makeError("notes_missing", "This take's notes are not written out.");
+    const auto file = juce::File(juce::String(take->file)).withFileExtension("notes.json");
+    if (!file.existsAsFile())
+        return makeError("notes_missing", "The take's notes file is missing: " + file.getFullPathName().toStdString());
+    return notation::notesFromJson(file.loadFileAsString().toStdString());
+}
+
+int Session::takeNumber(const std::string& id) const
+{
+    const auto& all = store.all();
+    const auto found = std::ranges::find(all, id, &TakeInfo::id);
+    return found == all.end() ? 1 : static_cast<int>(found - all.begin()) + 1;
+}
+
+Result<juce::File> Session::exportMidi(const std::string& id, const juce::File& target)
+{
+    const auto parsed = notes(id);
+    if (!parsed.ok())
+        return parsed.error();
+    const auto& values = preferences->values();
+    const auto bytes = notation::writeMidi(
+        parsed.value(),
+        {.quantised = values.midiQuantised, .pitchBends = values.pitchBends, .takeNumber = takeNumber(id)});
+    auto file = target;
+    if (file == juce::File{})
+    {
+        const auto folder = exportsFolder();
+        if (!folder.createDirectory())
+            return makeError("write_failed", folder.getFullPathName().toStdString());
+        file = folder.getChildFile(juce::File::createLegalFileName(juce::String(exportName(id))) + ".mid");
+    }
+    if (!file.replaceWithData(bytes.data(), bytes.size()))
+        return makeError("write_failed", file.getFileName().toStdString());
+    return file;
+}
+
+Result<juce::File> Session::exportScore(const std::string& id, const juce::File& target)
+{
+    const auto parsed = notes(id);
+    if (!parsed.ok())
+        return parsed.error();
+    std::string instrument = parsed.value().header.instrument;
+    for (const auto& name : strings::instruments)
+    {
+        if (instrument == name.track)
+            instrument = name.full;
+    }
+    const notation::ScoreOptions options{.instrumentName = instrument,
+                                         .takeNumber = takeNumber(id),
+                                         .software = "Sideman " + std::string(product::version),
+                                         .encodingDate =
+                                             juce::Time::getCurrentTime().formatted("%Y-%m-%d").toStdString()};
+    const auto score = notation::writeMusicXml(parsed.value(), options);
+    if (!target.replaceWithText(juce::String::fromUTF8(score.data(), static_cast<int>(score.size())), false, false,
+                                "\n"))
+        return makeError("write_failed", target.getFileName().toStdString());
+    return target;
+}
+
+bool Session::canPlaceNotes() const
+{
+    return reaper.attached() && reaper.features().placeNotes;
+}
+
+Result<void> Session::placeNotes(const std::string& id)
+{
+    const auto parsed = notes(id);
+    if (!parsed.ok())
+        return parsed.error();
+    const auto* take = store.find(id);
+    std::string instrument = take->instrument;
+    for (const auto& name : strings::instruments)
+    {
+        if (instrument == name.track)
+            instrument = name.full;
+    }
+    std::vector<ReaperNote> placed;
+    placed.reserve(parsed.value().played.size());
+    for (const auto& note : parsed.value().played)
+    {
+        placed.push_back({.pitch = note.pitch,
+                          .startSeconds = take->startSeconds + note.startSeconds,
+                          .endSeconds = take->startSeconds + note.endSeconds,
+                          .velocity = note.velocity});
+    }
+    return reaper.placeNotesOnNewTrack(instrument + " notes (Sideman)", take->startSeconds,
+                                       take->startSeconds + take->lengthSeconds, placed);
 }
 } // namespace sideman

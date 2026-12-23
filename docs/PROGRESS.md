@@ -56,7 +56,7 @@
 | P8.4 | Quantiser and notation model | in-progress | `notation/src/Quantiser.cpp`, `Spelling.cpp`: every rule of §8.10.5 with T1 tests on composed note lists (ADR-062). Next: tuning on transcribed takes (P8.3) |
 | P8.5 | Notes JSON and writers | in-progress | `NotesJson.cpp` with `notes.schema.json`, `Midi.cpp`, `MusicXml.cpp`; `validate_musicxml.py`, `check_smf.py` with their tests; next: the nightly MuseScore smoke, the owner's MuseScore check |
 | P8.6 | audio.transcribe job | in-progress | `jobs/TranscribeJob.cpp`, `audio-transcribe.json`: notes JSON beside the take, cancellable; T2 (validation, paths, cancel, two jobs at once). Next: T3 on generated takes (ADR-064) |
-| P8.7 | Notes in the plugin | todo | |
+| P8.7 | Notes in the plugin | in-progress | ♪ chip (writing, ready, showing, failed, not written) with preview and MIDI drag, Export MIDI and score, Write out notes again, Place notes on new track (REAPER), Settings → Notes, automatic notes after generating and fitting, state version 2 with its migration (T5 on a version-1 state), plugin T2 with the real engine (ADR-065). Next: T7 renders, T8 Place notes |
 | P8.8 | Notes evaluation (owner rating) | todo | |
 | P9.1 | Release workflow and installers | in-progress | `release.yml` (CI through `workflow_call`, packages per system, checksums, notices, notes from CHANGELOG via `tools/release/notes.py`, rehearsal by hand); next: a rehearsal run on CI |
 | P9.2 | macOS checks | in-progress | `installers/macos/build_pkg.sh` (component packages, not relocatable, AU registry refresh), readme with the quarantine instructions, README |

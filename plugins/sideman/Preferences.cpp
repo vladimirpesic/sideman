@@ -88,7 +88,10 @@ std::string Preferences::serialise(const Values& values)
         .set("reduce_motion", std::string(nameOf(motions, values.reduceMotion)))
         .set("auto_select", values.autoSelect)
         .set("tips", values.tips)
-        .set("tour_seen", values.tourSeen);
+        .set("tour_seen", values.tourSeen)
+        .set("notes_auto", values.notesAuto)
+        .set("midi_quantised", values.midiQuantised)
+        .set("pitch_bends", values.pitchBends);
     return writer.toString();
 }
 
@@ -104,6 +107,9 @@ Preferences::Values Preferences::parse(std::string_view json)
     values.autoSelect = root["auto_select"].asBool().value_or(values.autoSelect);
     values.tips = root["tips"].asBool().value_or(values.tips);
     values.tourSeen = root["tour_seen"].asBool().value_or(values.tourSeen);
+    values.notesAuto = root["notes_auto"].asBool().value_or(values.notesAuto);
+    values.midiQuantised = root["midi_quantised"].asBool().value_or(values.midiQuantised);
+    values.pitchBends = root["pitch_bends"].asBool().value_or(values.pitchBends);
     return values;
 }
 } // namespace sideman

@@ -263,8 +263,22 @@ inline constexpr const char* undo = "Undo";                             // ui.co
 inline constexpr const char* takeDeleted = "Take {n} deleted.";         // msg.takes.deleted
 inline constexpr const char* descriptionCopied = "Description copied."; // msg.takes.copied
 inline constexpr const char* takePlaced =
-    "Take {n} placed on this track. Undo in REAPER with Ctrl/Cmd+Z."; // msg.takes.placed
-inline constexpr const char* exportSaved = "Saved {file name}.";      // msg.export.saved
+    "Take {n} placed on this track. Undo in REAPER with Ctrl/Cmd+Z.";                   // msg.takes.placed
+inline constexpr const char* exportSaved = "Saved {file name}.";                        // msg.export.saved
+inline constexpr const char* exportMidi = "Export MIDI…";                               // ui.takes.menuExportMidi
+inline constexpr const char* exportMidiBody = "Saves the take's notes as a MIDI file."; // tip.takes.exportMidi
+inline constexpr const char* exportScore = "Export score (MusicXML)…";                  // ui.takes.menuExportScore
+inline constexpr const char* exportScoreBody =
+    "Saves the take's notes as a score for notation apps.";                              // tip.takes.exportScore
+inline constexpr const char* menuNotesAgain = "Write out notes again";                   // ui.takes.menuNotesAgain
+inline constexpr const char* notesAgainBody = "Writes out this take's notes once more."; // tip.takes.writeNotesAgain
+inline constexpr const char* menuPlaceNotes = "Place notes on new track";                // ui.takes.menuPlaceNotes
+inline constexpr const char* placeNotesBody = "Adds a MIDI track below with this take's notes."; // tip.takes.placeNotes
+inline constexpr const char* placeNotesTip = "Add an instrument to the new track to hear them.";
+inline constexpr const char* notesPlaced =
+    "Notes placed. Add an instrument to the new track to hear them."; // msg.notes.placed
+inline constexpr const char* reasonNotesFailed =
+    "The notes for this take aren't written out. Use Write out notes again."; // ui.takes.reasonNotesFailed
 inline constexpr const char* generationCancelled =
     "Generation cancelled. Finished takes are kept."; // msg.generate.cancelled
 } // namespace editor
@@ -324,6 +338,10 @@ inline constexpr const char* takeAudioMissing =
 inline constexpr const char* exportFailed =
     "Sideman couldn't save {file name}: {reason}. Choose another folder, then try again."; // err.exportFailed
 inline constexpr const char* exportReason = "the folder can't be written to";
+inline constexpr const char* notesFailed =
+    "Sideman couldn't write out the notes for Take {n}. The audio take is fine."; // err.notesFailed
+inline constexpr const char* placeNotesFailed =
+    "Sideman couldn't place the notes: REAPER didn't accept the new track. Try again."; // err.placeNotesFailed
 } // namespace errors
 
 // Instrument names (UX_SPEC §1.1): the request's track, the tile label, the full name and the part phrase.
@@ -454,6 +472,21 @@ inline constexpr Tooltip muted{.title = "Takes muted",
                                    "Take playback is off, so the takes are silent. Click to turn it on; if your DAW "
                                    "automates it, the automation decides."}; // tip.takes.muted
 inline constexpr const char* mutedBadge = "Takes muted";                     // ui.takes.mutedBadge
+inline constexpr Tooltip notes{.title = "Notes",
+                               .body = "Drag into your DAW as MIDI; click to show the notes.",
+                               .hint = nullptr}; // tip.takes.notes (N)
+inline constexpr Tooltip notesWriting{.title = "Writing out the notes…",
+                                      .body = "The audio take is ready to use meanwhile.",
+                                      .hint = nullptr}; // tip.takes.notesWriting
+inline constexpr Tooltip notesFailed{.title = "Notes not written out",
+                                     .body = "Sideman couldn't write out the notes for this take.",
+                                     .hint = "Use Write out notes again in the take's menu."}; // tip.takes.notesFailed
+inline constexpr Tooltip notesOff{.title = "Write out the notes",
+                                  .body = "Writes out the notes for this take.",
+                                  .hint = nullptr}; // tip.takes.notesOff
+inline constexpr Tooltip notesUnavailable{.title = "Notes",
+                                          .body = "Notes are written out for pitched instruments.",
+                                          .hint = nullptr}; // tip.takes.notesUnavailable
 } // namespace tips
 
 // The first-session tour (UX_SPEC §6.16).
@@ -499,16 +532,28 @@ namespace settings
 {
 inline constexpr const char* reduceMotion = "Reduce motion & effects"; // ui.settings.reduceMotion
 inline constexpr const char* reduceMotionBody =
-    "Shortens or turns off animations and blur.";                // tip.settings.reduceMotion
-inline constexpr const char* title = "Settings";                 // ui.settings.title
-inline constexpr const char* open = "Settings";                  // the header's button
-inline constexpr const char* sectionEngine = "Sound engine";     // ui.settings.sectionEngine
-inline constexpr const char* sectionPerformance = "Performance"; // ui.settings.sectionPerformance
-inline constexpr const char* sectionTakes = "Takes";             // ui.settings.sectionTakes
-inline constexpr const char* sectionAppearance = "Appearance";   // ui.settings.sectionAppearance
-inline constexpr const char* sectionAbout = "About";             // ui.settings.sectionAbout
-inline constexpr const char* sectionHelp = "Help";               // ui.settings.sectionHelp
-inline constexpr const char* tips = "Show tips and hints";       // ui.settings.tips
+    "Shortens or turns off animations and blur.";                         // tip.settings.reduceMotion
+inline constexpr const char* title = "Settings";                          // ui.settings.title
+inline constexpr const char* open = "Settings";                           // the header's button
+inline constexpr const char* sectionEngine = "Sound engine";              // ui.settings.sectionEngine
+inline constexpr const char* sectionPerformance = "Performance";          // ui.settings.sectionPerformance
+inline constexpr const char* sectionNotes = "Notes";                      // ui.settings.sectionNotes
+inline constexpr const char* sectionTakes = "Takes";                      // ui.settings.sectionTakes
+inline constexpr const char* notesAuto = "Write out notes automatically"; // ui.settings.notesAuto
+inline constexpr const char* notesAutoBody =
+    "Notes for pitched takes are ready as soon as the take is."; // tip.settings.notesAuto
+inline constexpr const char* midiTiming = "MIDI timing";         // ui.settings.midiTiming
+inline constexpr const char* midiTimingBody =
+    "As played keeps the feel; Quantised snaps notes to the grid.";                        // tip.settings.midiTiming
+inline constexpr const char* asPlayed = "As played";                                       // ui.settings.asPlayed
+inline constexpr const char* quantised = "Quantised";                                      // ui.settings.quantised
+inline constexpr const char* pitchBends = "Include pitch bends (single-line instruments)"; // ui.settings.pitchBends
+inline constexpr const char* pitchBendsTitle = "Include pitch bends";                      // tip.settings.pitchBends
+inline constexpr const char* pitchBendsBody = "Adds bends and slides to single-line parts.";
+inline constexpr const char* sectionAppearance = "Appearance"; // ui.settings.sectionAppearance
+inline constexpr const char* sectionAbout = "About";           // ui.settings.sectionAbout
+inline constexpr const char* sectionHelp = "Help";             // ui.settings.sectionHelp
+inline constexpr const char* tips = "Show tips and hints";     // ui.settings.tips
 inline constexpr const char* tipsBody =
     "Tip lines, description tips and the tour. Warnings always show.";          // tip.settings.tips
 inline constexpr const char* tour = "Show the tour again";                      // ui.settings.tour

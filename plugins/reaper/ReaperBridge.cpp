@@ -101,10 +101,12 @@ struct ReaperBridge::Api
     bool (*SetMediaItemInfo_Value)(MediaItem*, const char*, double) = nullptr;
     bool (*GetSetMediaItemTakeInfo_String)(MediaItemTake*, const char*, char*, bool) = nullptr;
     void (*UpdateArrange)() = nullptr;
-    // Placing notes (P8.7; resolved here for the feature report).
-    void* CreateNewMIDIItemInProj = nullptr;
-    void* MIDI_InsertNote = nullptr;
-    void* InsertTrackAtIndex = nullptr;
+    // Placing notes (Place notes on new track, P8.7).
+    MediaItem* (*CreateNewMIDIItemInProj)(MediaTrack*, double, double, const bool*) = nullptr;
+    bool (*MIDI_InsertNote)(MediaItemTake*, bool, bool, double, double, int, int, int, const bool*) = nullptr;
+    double (*MIDI_GetPPQPosFromProjTime)(MediaItemTake*, double) = nullptr;
+    bool (*MIDI_Sort)(MediaItemTake*) = nullptr;
+    void (*InsertTrackAtIndex)(int, bool) = nullptr;
     // Transport (▶ Play from the take's start).
     void (*OnPlayButtonEx)(ReaProject*) = nullptr;
     void (*SetEditCurPos2)(ReaProject*, double, bool, bool) = nullptr;
@@ -170,9 +172,11 @@ struct ReaperBridge::Api
         resolve(SetMediaItemInfo_Value, "SetMediaItemInfo_Value");
         resolve(GetSetMediaItemTakeInfo_String, "GetSetMediaItemTakeInfo_String");
         resolve(UpdateArrange, "UpdateArrange");
-        resolveRaw(CreateNewMIDIItemInProj, "CreateNewMIDIItemInProj");
-        resolveRaw(MIDI_InsertNote, "MIDI_InsertNote");
-        resolveRaw(InsertTrackAtIndex, "InsertTrackAtIndex");
+        resolve(CreateNewMIDIItemInProj, "CreateNewMIDIItemInProj");
+        resolve(MIDI_InsertNote, "MIDI_InsertNote");
+        resolve(MIDI_GetPPQPosFromProjTime, "MIDI_GetPPQPosFromProjTime");
+        resolve(MIDI_Sort, "MIDI_Sort");
+        resolve(InsertTrackAtIndex, "InsertTrackAtIndex");
         resolve(OnPlayButtonEx, "OnPlayButtonEx");
         resolve(SetEditCurPos2, "SetEditCurPos2");
 
@@ -192,7 +196,9 @@ struct ReaperBridge::Api
                          && SetMediaItemTake_Source != nullptr && SetMediaItemInfo_Value != nullptr
                          && GetSetMediaItemTakeInfo_String != nullptr && UpdateArrange != nullptr;
         features.placeNotes = features.project && features.undo && CreateNewMIDIItemInProj != nullptr
-                              && MIDI_InsertNote != nullptr && InsertTrackAtIndex != nullptr;
+                              && MIDI_InsertNote != nullptr && MIDI_GetPPQPosFromProjTime != nullptr
+                              && MIDI_Sort != nullptr && InsertTrackAtIndex != nullptr && GetActiveTake != nullptr
+                              && GetSetMediaItemTakeInfo_String != nullptr && UpdateArrange != nullptr;
         features.transport = OnPlayButtonEx != nullptr && SetEditCurPos2 != nullptr;
     }
 
@@ -507,6 +513,52 @@ Result<std::string> ReaperBridge::placeOnOwnTrack(const std::string& file, const
     if (!placed)
         return makeError("reaper_failed", "REAPER did not accept the new item.");
     return path;
+}
+
+Result<void> ReaperBridge::placeNotesOnNewTrack(const std::string& trackName, double startSeconds, double endSeconds,
+                                                const std::vector<ReaperNote>& notes) const
+{
+    if (const auto ready = usable(api->features.placeNotes); !ready.ok())
+        return ready;
+    auto* own = api->ownTrack();
+    if (own == nullptr)
+        return makeError("reaper_failed", "REAPER did not name Sideman's track.");
+    auto* project = api->project();
+    // IP_TRACKNUMBER counts from 1, so it is also the 0-based index just below Sideman's track.
+    const auto below = static_cast<int>(api->GetMediaTrackInfo_Value(own, "IP_TRACKNUMBER"));
+    bool placed = false;
+    const auto edited = undoable(
+        "Sideman: place " + trackName,
+        [&]
+        {
+            api->InsertTrackAtIndex(below, true);
+            auto* track = api->GetTrack(project, below);
+            if (track == nullptr)
+                return;
+            std::vector<char> name(trackName.begin(), trackName.end());
+            name.push_back('\0');
+            api->GetSetMediaTrackInfo_String(track, "P_NAME", name.data(), true);
+            auto* item = api->CreateNewMIDIItemInProj(track, startSeconds, endSeconds, nullptr);
+            auto* take = item != nullptr ? api->GetActiveTake(item) : nullptr;
+            if (take == nullptr)
+                return;
+            api->GetSetMediaItemTakeInfo_String(take, "P_NAME", name.data(), true);
+            const bool noSort = true;
+            for (const auto& note : notes)
+            {
+                api->MIDI_InsertNote(take, false, false, api->MIDI_GetPPQPosFromProjTime(take, note.startSeconds),
+                                     api->MIDI_GetPPQPosFromProjTime(take, note.endSeconds), 0, note.pitch,
+                                     note.velocity, &noSort);
+            }
+            api->MIDI_Sort(take);
+            placed = true;
+        });
+    if (!edited.ok())
+        return edited.error();
+    api->UpdateArrange();
+    if (!placed)
+        return makeError("reaper_failed", "REAPER did not accept the new track.");
+    return {};
 }
 
 Result<void> ReaperBridge::playFrom(double seconds) const

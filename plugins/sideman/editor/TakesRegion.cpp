@@ -1,5 +1,8 @@
 #include "editor/Regions.h"
 
+#include "ui/NotesChip.h"
+#include "ui/PianoRoll.h"
+
 #include "SidemanProcessor.h"
 #include "ui/Strings.h"
 #include "ui/TooltipText.h"
@@ -135,6 +138,7 @@ private:
 class TakesRegion::Card final
     : public juce::Component
     , public juce::SettableTooltipClient
+    , private juce::Timer
 {
 public:
     Card(TakesRegion& region, const TakeInfo& take, int number)
@@ -155,16 +159,31 @@ public:
             static_cast<void>(owner.session.playFromTake(id));
         };
         addChildComponent(play);
+        notesChip.setOnClick([this] { owner.notesChipClicked(id); });
+        notesChip.setOnDragStart([this] { owner.startNotesDrag(id, notesChip); });
+        addChildComponent(notesChip);
         refresh();
     }
 
     [[nodiscard]] const std::string& takeId() const noexcept { return id; }
+
+    // The notes preview in place of the description (N, or a click on the ♪ chip).
+    void togglePreview()
+    {
+        preview = !preview && notes;
+        refresh();
+        if (preview)
+            startTimerHz(previewRate);
+        else
+            stopTimer();
+    }
 
     void refresh()
     {
         badge = {};
         missing = !owner.session.takeAudioPresent(id);
         play.setVisible(!missing && owner.session.canPlayFrom());
+        refreshNotes();
         setTooltip(missing ? utf8(strings::errors::takeAudioMissing)
                            : ui::tooltipText(strings::tips::card).replace("{n}", juce::String(index)) + "\n" + caption);
         repaint();
@@ -195,6 +214,17 @@ public:
             g.setColour(palette.warning);
             g.drawText(utf8(strings::editor::audioMissing), content.removeFromTop(18),
                        juce::Justification::centredLeft);
+        }
+        else if (preview && notes)
+        {
+            const auto* take = owner.session.takes().empty() ? nullptr : findTake();
+            const double length = take != nullptr ? take->lengthSeconds : 0.0;
+            std::optional<double> playhead;
+            if (take != nullptr && owner.session.activeTake() == id)
+                playhead = owner.session.playhead().seconds - take->startSeconds;
+            auto roll = content.toFloat();
+            roll.removeFromRight(static_cast<float>(ui::NotesChip::chipWidth + 4));
+            ui::paintPianoRoll(g, roll, *notes, length, playhead, palette);
         }
         else
         {
@@ -245,6 +275,8 @@ public:
     void resized() override
     {
         play.setBounds(getWidth() - play.idealWidth() - 4, 4, play.idealWidth(), play.idealHeight());
+        notesChip.setBounds(getWidth() - ui::NotesChip::chipWidth - 10, getHeight() - ui::NotesChip::chipHeight - 8,
+                            ui::NotesChip::chipWidth, ui::NotesChip::chipHeight);
     }
 
     void mouseUp(const juce::MouseEvent& event) override
@@ -294,6 +326,11 @@ public:
             owner.deleteTake(id, index);
             return true;
         }
+        if (key.getTextCharacter() == 'n' || key.getTextCharacter() == 'N')
+        {
+            owner.notesChipClicked(id); // N: the ♪ chip's click
+            return true;
+        }
         return false;
     }
 
@@ -314,13 +351,83 @@ private:
             menu.addItem(utf8(strings::editor::menuCopy), [this] { owner.copyDescription(id); });
             if (owner.session.canPlace())
                 menu.addItem(utf8(strings::editor::place), [this] { owner.placeTake(id, index); });
+            const auto state = owner.session.notesState(id);
+            const bool ready = state == Session::NotesState::ready;
             menu.addSeparator();
             menu.addItem(utf8(strings::editor::exportAudio), [this] { owner.exportTake(id); });
+            menu.addItem(utf8(strings::editor::exportMidi), ready, false, [this] { owner.exportNotes(id, false); });
+            menu.addItem(utf8(strings::editor::exportScore), ready, false, [this] { owner.exportNotes(id, true); });
             menu.addItem(utf8(strings::editor::menuShow), [this] { owner.showInFolder(id); });
+            menu.addSeparator();
+            const bool canWrite = state != Session::NotesState::unavailable && state != Session::NotesState::writing;
+            menu.addItem(utf8(strings::editor::menuNotesAgain), canWrite, false,
+                         [this] { owner.session.writeNotes(id); });
+            if (owner.session.canPlaceNotes())
+                menu.addItem(utf8(strings::editor::menuPlaceNotes), ready, false, [this] { owner.placeNotes(id); });
+            // Why the notes items are off (UX_SPEC §6.9).
+            if (state == Session::NotesState::unavailable)
+                menu.addItem(utf8(strings::tips::notesUnavailable.body), false, false, [] {});
+            else if (state == Session::NotesState::writing)
+                menu.addItem(utf8(strings::phase::notes), false, false, [] {});
+            else if (state == Session::NotesState::failed)
+                menu.addItem(utf8(strings::editor::reasonNotesFailed), false, false, [] {});
             menu.addSeparator();
             menu.addItem(utf8(strings::editor::deleteTake), [this] { owner.deleteTake(id, index); });
         }
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this));
+    }
+
+    void timerCallback() override { repaint(); } // the preview's playhead
+
+    [[nodiscard]] const TakeInfo* findTake() const
+    {
+        const auto& all = owner.session.takes();
+        const auto found = std::ranges::find(all, id, &TakeInfo::id);
+        return found == all.end() ? nullptr : &*found;
+    }
+
+    // The ♪ chip's state and tooltip (UX_SPEC §5.7), and the notes for the preview once they are written out.
+    void refreshNotes()
+    {
+        const auto state = owner.session.notesState(id);
+        notesChip.setVisible(!missing && state != Session::NotesState::unavailable);
+        if (state == Session::NotesState::ready)
+        {
+            if (!notes)
+            {
+                if (auto read = owner.session.notes(id); read.ok())
+                    notes = std::move(read).value();
+            }
+        }
+        else
+        {
+            notes.reset();
+        }
+        if (!notes && preview)
+        {
+            preview = false;
+            stopTimer();
+        }
+        switch (state)
+        {
+        case Session::NotesState::writing:
+            notesChip.setState(ui::NotesChip::State::writing);
+            notesChip.setTooltip(ui::tooltipText(strings::tips::notesWriting));
+            break;
+        case Session::NotesState::ready:
+            notesChip.setState(preview ? ui::NotesChip::State::showing : ui::NotesChip::State::ready);
+            notesChip.setTooltip(ui::tooltipText(strings::tips::notes));
+            break;
+        case Session::NotesState::failed:
+            notesChip.setState(ui::NotesChip::State::failed);
+            notesChip.setTooltip(ui::tooltipText(strings::tips::notesFailed));
+            break;
+        case Session::NotesState::notWritten:
+        case Session::NotesState::unavailable:
+            notesChip.setState(ui::NotesChip::State::notWritten);
+            notesChip.setTooltip(ui::tooltipText(strings::tips::notesOff));
+            break;
+        }
     }
 
     TakesRegion& owner;
@@ -330,10 +437,14 @@ private:
     juce::String instrument;
     juce::String caption;
     ui::SidemanButton play;
+    ui::NotesChip notesChip;
+    std::optional<notation::Notes> notes; // the take's notes, while written out
+    bool preview = false;
     juce::Rectangle<int> badge; // Tempo changed, while shown
     bool missing = false;
     bool dragged = false;
     static constexpr int badgeWidth = 104;
+    static constexpr int previewRate = 30; // playhead repaints per second
 };
 
 TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeState& state, ui::Toast& toasts)
@@ -421,6 +532,16 @@ TakesRegion::~TakesRegion()
 void TakesRegion::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
 {
     rebuild();
+    if (const auto failed = session.takeNotesFailure())
+    {
+        const auto& all = session.takes();
+        const auto found = std::ranges::find(all, *failed, &TakeInfo::id);
+        if (found != all.end())
+        {
+            const auto number = static_cast<int>(found - all.begin()) + 1;
+            showBanner(utf8(strings::errors::notesFailed).replace("{n}", juce::String(number)));
+        }
+    }
 }
 
 void TakesRegion::rebuild()
@@ -601,7 +722,18 @@ bool TakesRegion::shouldDropFilesWhenDraggedExternally(const SourceDetails& deta
     draggingCard = false;
     dropIndex.reset();
     repaint();
-    const auto id = details.description.toString().fromFirstOccurrenceOf("take:", false, false).toStdString();
+    const auto description = details.description.toString();
+    if (description.startsWith("notes:"))
+    {
+        // The take's notes as a MIDI file in the exports folder, timed per the settings (UX_SPEC §6.12).
+        const auto midi = session.exportMidi(description.fromFirstOccurrenceOf("notes:", false, false).toStdString());
+        if (!midi.ok())
+            return false;
+        files.add(midi.value().getFullPathName());
+        canMoveFiles = false;
+        return true;
+    }
+    const auto id = description.fromFirstOccurrenceOf("take:", false, false).toStdString();
     // The take as a WAV at the host's rate, named after it, in the exports folder (UX_SPEC §6.10).
     auto file = session.exportTake(id);
     if (!file.ok())
@@ -683,6 +815,66 @@ void TakesRegion::saveTake(const std::string& id, const juce::File& target)
     showBanner(utf8(strings::errors::exportFailed)
                    .replace("{file name}", target.getFileName())
                    .replace("{reason}", utf8(strings::errors::exportReason)));
+}
+
+void TakesRegion::notesChipClicked(const std::string& id)
+{
+    const auto state = session.notesState(id);
+    if (state == Session::NotesState::ready)
+    {
+        const auto card = std::ranges::find(cards, id, &Card::takeId);
+        if (card != cards.end())
+            (*card)->togglePreview();
+    }
+    else if (state == Session::NotesState::notWritten || state == Session::NotesState::failed)
+    {
+        session.writeNotes(id);
+    }
+}
+
+void TakesRegion::startNotesDrag(const std::string& id, juce::Component& chip)
+{
+    if (session.notesState(id) != Session::NotesState::ready)
+        return;
+    startDragging(juce::String("notes:") + juce::String(id), &chip,
+                  juce::ScaledImage(chip.createComponentSnapshot(chip.getLocalBounds())), true);
+}
+
+void TakesRegion::exportNotes(const std::string& id, bool score)
+{
+    const auto extension = juce::String(score ? ".musicxml" : ".mid");
+    const auto name = juce::File::createLegalFileName(juce::String(session.exportName(id))) + extension;
+    chooser =
+        std::make_unique<juce::FileChooser>(utf8(score ? strings::editor::exportScore : strings::editor::exportMidi),
+                                            session.exportsFolder().getChildFile(name), "*" + extension);
+    chooser->launchAsync(
+        juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+        [this, id, score, safe = juce::Component::SafePointer<TakesRegion>(this)](const juce::FileChooser& chosen)
+        {
+            const auto target = chosen.getResult();
+            if (safe.getComponent() == nullptr || target == juce::File())
+                return;
+            const auto saved = score ? session.exportScore(id, target) : session.exportMidi(id, target);
+            if (saved.ok())
+            {
+                toast.show(utf8(strings::editor::exportSaved).replace("{file name}", target.getFileName()),
+                           utf8(strings::common::showInFolder), [target] { target.revealToUser(); });
+                return;
+            }
+            showBanner(utf8(strings::errors::exportFailed)
+                           .replace("{file name}", target.getFileName())
+                           .replace("{reason}", utf8(strings::errors::exportReason)));
+        });
+}
+
+void TakesRegion::placeNotes(const std::string& id)
+{
+    if (const auto placed = session.placeNotes(id); !placed.ok())
+    {
+        showBanner(utf8(strings::errors::placeNotesFailed));
+        return;
+    }
+    toast.show(utf8(strings::editor::notesPlaced));
 }
 
 void TakesRegion::showBanner(const juce::String& message)
