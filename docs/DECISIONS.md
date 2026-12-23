@@ -1433,6 +1433,13 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   16 px icon, toggled, tooltip and accessible name from its label); hover in 120 ms on the transition clock (at once
   with reduced motion), a 2 px accent focus ring outside the shape, 40 % opacity when disabled. Tests (T1): hover on a
   stepped clock and with reduced motion, busy, the icon button's target, tooltip and name, sizes from the label.
+- **Check line** (`ui/CheckLine`, UX_SPEC §4, §7.4): the first two hints of the check share one reserved line (the
+  editor and *Generate* never move), each a row with its icon (amber warning, neutral tip), its text truncated with
+  the full text as tooltip, up to two fix buttons (text buttons with the catalogue tooltip) and × ("Dismiss this tip");
+  the buttons report the hint and the fix; new hints cross-fade in (200 ms, an 80 ms fade with reduced motion), an
+  unchanged set does not; new warnings are announced once ("Tip about your description: …"). Applying fixes and
+  remembering dismissals belong to the editor (P7.4). Tests (T1, with JUCE's message manager, without a display): the
+  rows and their parts, the reports, the fade.
 - **CI:** clang-tidy needs the generated `SidemanAssets.h`, so the lint job builds that target after configuring.
 
 ## ADR-059: Sanitizer findings outside Sideman's code

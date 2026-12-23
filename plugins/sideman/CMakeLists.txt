@@ -44,6 +44,7 @@ target_sources(Sideman PRIVATE
     TakeEmbedding.cpp
     ui/BalanceDots.cpp
     ui/Buttons.cpp
+    ui/CheckLine.cpp
     ui/Motion.cpp
     ui/SidemanLookAndFeel.cpp
     ui/Theme.cpp)

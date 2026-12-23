@@ -57,5 +57,9 @@ inline constexpr const char* balanceBody =
 inline constexpr const char* balanceTip = "Three or four lit dots usually give the most predictable takes.";
 inline constexpr const char* balanceState = "Covered: {covered}. Could add: {missing}."; // tip.describe.balanceState
 inline constexpr const char* coverageAnnouncement = "Description covers {covered}.";     // a11y.coverage
+inline constexpr const char* dismissTitle = "Dismiss this tip";                          // tip.describe.dismiss
+inline constexpr const char* dismissBody = "It stays hidden until you change the description.";
+inline constexpr const char* fixBody = "Applies the suggested change.";               // tip.describe.fix
+inline constexpr const char* hintAnnouncement = "Tip about your description: {hint}"; // a11y.hint
 } // namespace guide
 } // namespace sideman::strings

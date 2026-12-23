@@ -136,9 +136,11 @@ if(SIDEMAN_BUILD_PLUGINS)
         SOURCES
             unit/BalanceDotsTests.cpp
             unit/ButtonTests.cpp
+            unit/CheckLineTests.cpp
             unit/ThemeTests.cpp
             ../sideman/ui/BalanceDots.cpp
             ../sideman/ui/Buttons.cpp
+            ../sideman/ui/CheckLine.cpp
             ../sideman/ui/Motion.cpp
             ../sideman/ui/SidemanLookAndFeel.cpp
             ../sideman/ui/Theme.cpp
