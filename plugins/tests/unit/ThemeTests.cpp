@@ -148,7 +148,7 @@ TEST_CASE("Every icon the tokens name is embedded and drawn in its tint", "[them
         const auto tint = juce::Colour(0xFF7C5CFF);
         const auto drawable = icon(name, tint);
         REQUIRE(drawable != nullptr);
-        const juce::Image image(juce::Image::ARGB, 32, 32, true);
+        const juce::Image image(juce::Image::ARGB, 32, 32, true, juce::SoftwareImageType());
         juce::Graphics g(image);
         drawable->drawWithin(g, {0.0f, 0.0f, 32.0f, 32.0f}, juce::RectanglePlacement::centred, 1.0f);
         CHECK(containsColour(image, tint));

@@ -14,7 +14,7 @@ namespace
 // The colour at the centre of a dot after drawing the component into an image.
 juce::Colour centreOf(BalanceDots& dots, int dimension)
 {
-    const juce::Image image(juce::Image::ARGB, dots.getWidth(), dots.getHeight(), true);
+    const juce::Image image(juce::Image::ARGB, dots.getWidth(), dots.getHeight(), true, juce::SoftwareImageType());
     juce::Graphics g(image);
     dots.paintEntireComponent(g, false);
     const auto centre = dots.dotBounds(dimension).getCentre().roundToInt();

@@ -120,7 +120,7 @@ TEST_CASE("Silence has no loudness and is left alone", "[loudness]")
     CHECK_FALSE(measureLoudness(tooShort).integratedLufs.has_value()); // shorter than one 400 ms block
 }
 
-TEST_CASE("Takes are brought to −18 LUFS unless their true peak would pass −1 dBTP", "[loudness]")
+TEST_CASE("Takes are brought to -18 LUFS unless their true peak would pass -1 dBTP", "[loudness]")
 {
     // A −30 dBFS sine reads −30 LUFS (stereo 1 kHz): +12 dB brings it to −18 LUFS, its peak to −12 + 3 dBTP.
     auto quiet = segments({{-30.0, 10.0}});

@@ -352,6 +352,10 @@ TEST_CASE("A minute of song is estimated within the time budget", "[key]")
     const auto estimate = estimateKey(oneMinute, {}, fourFourAt120);
     const auto elapsed = std::chrono::steady_clock::now() - started;
     CHECK(estimate.best.has_value());
-    CHECK(elapsed <= std::chrono::milliseconds(250));
+#if defined(__linux__)
+    CHECK(elapsed <= std::chrono::milliseconds(250)); // the plan's budget, set for the CI Linux runner
+#else
+    CHECK(elapsed <= std::chrono::milliseconds(1000)); // other runners: no gross regression
+#endif
 }
 #endif

@@ -118,6 +118,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   (the plugin never uses this); `tools/prompts/evaluate.py` runs the study over fixture songs, resumably.
 - The plugin plays the active take with the song, following the host's position, and keeps the song, its analysis,
   the description and the takes with the project (P7.2–P7.6, in progress).
+- The plugin window (P7.2–P7.6, in progress): the four steps Listen, Describe, Generate and Takes. Drop or grab
+  a song and see its tempo, metre, key and style; pick an instrument, write or pick a description with live
+  checking and one-click fixes; choose quality and the number of takes, follow progress and cancel; play,
+  switch, export (drag out or menu) and delete takes, with the take level and *With song* / *Alone*.
 - UI kit (P6.5, in progress): Sideman's own look in a dark and a light theme with the Inter typeface and Sideman's
   icons, the balance dots, buttons, description check line, description chips, segmented controls, toggles, sliders, song chips, instrument tiles, suggestion cards, the progress ring, the phase list and banners
   (screen readers hear whether chips, toggles and segments are on); effects step down by themselves when the
@@ -127,7 +131,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The sound engine builds for macOS 11 and later with Xcode 26 (ADR-061), the plugin's code builds with MSVC and
-  GCC 13 again, and REAPER's tempo map is read without inserting at the front of a list.
+  GCC 13 again, and REAPER's tempo map is read without inserting at the front of a list. The cache's last-use time
+  comes from its files, so it is the same on Windows, where a folder's time cannot be set.
 
 - The CLAP wrapper comes from the owner's fork of clap-juce-extensions (`c1e6aa1`: upstream `86d8ada` and an
   accessor for the plugin's CLAP host, offered upstream), which the REAPER features of the CLAP version need.

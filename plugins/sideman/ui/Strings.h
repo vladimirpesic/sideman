@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 // User-facing copy of the plugin (plan §5.8): plain language, Sideman-only terms, and every error says what happened,
 // why, and what to do. Engine error texts are never shown; the plugin maps error codes to this copy.
 
@@ -42,6 +44,10 @@ inline constexpr const char* storageUnavailable =
     "writable, then restart the engine.";
 inline constexpr const char* unreachable =
     "The sound engine stopped responding: it may have closed unexpectedly. Restart the engine to continue.";
+inline constexpr const char* readyOn = "Engine ready · {device}"; // ui.engine.readyOn
+inline constexpr const char* cpu = "CPU";                         // ui.engine.cpu
+inline constexpr const char* gpu = "GPU";                         // ui.engine.gpu
+inline constexpr const char* stopped = "Sound engine stopped";    // ui.engine.stopped
 } // namespace engine
 
 // Description guidance (UX_SPEC §7.1, §8.4, §9).
@@ -65,6 +71,88 @@ inline constexpr const char* chipBody =
     "Click to turn it on or off; right-click for alternatives."; // tip.describe.chip
 inline constexpr const char* chipRemove = "Remove “{chip}”";     // tip.describe.chipRemove
 } // namespace guide
+
+// The editor's regions (UX_SPEC §9.1).
+namespace editor
+{
+inline constexpr const char* stepListen = "Listen";                                    // ui.step.listen
+inline constexpr const char* stepDescribe = "Describe";                                // ui.step.describe
+inline constexpr const char* stepGenerate = "Generate";                                // ui.step.generate
+inline constexpr const char* grab = "Grab from project";                               // ui.listen.grab
+inline constexpr const char* drop = "or drop a bounce";                                // ui.listen.drop
+inline constexpr const char* readingTracks = "Reading your tracks…";                   // ui.listen.readingTracks
+inline constexpr const char* readingFile = "Reading the file…";                        // ui.listen.readingFile
+inline constexpr const char* cancel = "Cancel";                                        // ui.common.cancel
+inline constexpr const char* tryAgain = "Try again";                                   // ui.common.tryAgain
+inline constexpr const char* replace = "Replace";                                      // ui.song.replace
+inline constexpr const char* keyUnknown = "Key ?";                                     // ui.song.keyUnknown
+inline constexpr const char* counter = "{count} / 400";                                // ui.describe.counter
+inline constexpr const char* quality = "Quality";                                      // ui.generate.quality
+inline constexpr const char* draft = "Draft";                                          // ui.generate.draft
+inline constexpr const char* good = "Good";                                            // ui.generate.good
+inline constexpr const char* best = "Best";                                            // ui.generate.best
+inline constexpr const char* takes = "Takes";                                          // ui.generate.takes
+inline constexpr const char* generate = "Generate";                                    // ui.generate.generate
+inline constexpr const char* stopping = "Stopping…";                                   // ui.generate.stopping
+inline constexpr const char* etaLeft = "{eta} left";                                   // ui.generate.etaLeft
+inline constexpr const char* reasonEmpty = "Describe the part, or pick a suggestion."; // ui.generate.reasonEmpty
+inline constexpr const char* reasonEngineNotReady = "Waiting for the sound engine…"; // ui.generate.reasonEngineNotReady
+inline constexpr const char* takesEmpty = "Your takes appear here.";                 // ui.takes.empty
+inline constexpr const char* take = "Take {n}";                                      // ui.takes.take
+inline constexpr const char* withSong = "With song";                                 // ui.takes.withSong
+inline constexpr const char* alone = "Alone";                                        // ui.takes.alone
+inline constexpr const char* takeLevel = "Take level";                               // ui.takes.level
+inline constexpr const char* exportAudio = "Export audio…";                          // ui.takes.menuExportAudio
+inline constexpr const char* deleteTake = "Delete";                                  // ui.takes.menuDelete
+} // namespace editor
+
+// Errors shown in banners (UX_SPEC §9.4).
+namespace errors
+{
+inline constexpr const char* songTooShort =
+    "That's only {seconds} seconds of song. Sideman needs at least 10 seconds to play along. Capture a longer "
+    "section."; // err.songTooShort
+inline constexpr const char* grabNothing =
+    "There's nothing for Sideman to hear: the other tracks are muted or left out. Choose the tracks to hear, then "
+    "grab again."; // err.grabNothing
+inline constexpr const char* grabFailed =
+    "Sideman couldn't read your tracks: REAPER didn't hand over their audio. Try again, or use Listen while "
+    "playing."; // err.grabFailed
+inline constexpr const char* dropUnreadable =
+    "Sideman couldn't read {file name}: the file may be damaged or use an unusual format. Export it again as WAV and "
+    "drop it here."; // err.dropUnreadable
+inline constexpr const char* analysisFailed =
+    "Sideman couldn't finish listening to the song: the sound engine reported a problem. Suggestions stay general, and "
+    "you can still generate."; // err.analysisFailed
+inline constexpr const char* generateFailed =
+    "Sideman couldn't finish the {part}: the sound engine reported a problem. Try again; if it keeps happening, copy "
+    "the diagnostics for support."; // err.generateFailed
+inline constexpr const char* engineStoppedDuringJob =
+    "Sideman stopped working on this: the sound engine closed unexpectedly. Restart the engine, then try "
+    "again."; // err.engineStoppedDuringJob
+} // namespace errors
+
+// Instrument names (UX_SPEC §1.1): the request's track, the tile label, the full name and the part phrase.
+struct InstrumentName
+{
+    const char* track;
+    const char* tile;
+    const char* full;
+    const char* part;
+};
+
+inline constexpr std::array<InstrumentName, 10> instruments{{
+    {.track = "drums", .tile = "Drums", .full = "Drums", .part = "drum part"},
+    {.track = "bass", .tile = "Bass", .full = "Bass", .part = "bass part"},
+    {.track = "guitar", .tile = "Guitar", .full = "Guitar", .part = "guitar part"},
+    {.track = "keyboard", .tile = "Keys", .full = "Keys", .part = "keys part"},
+    {.track = "strings", .tile = "Strings", .full = "Strings", .part = "string part"},
+    {.track = "synth", .tile = "Synth", .full = "Synth", .part = "synth part"},
+    {.track = "brass", .tile = "Brass", .full = "Brass", .part = "brass part"},
+    {.track = "woodwinds", .tile = "Winds", .full = "Woodwinds", .part = "woodwind part"},
+    {.track = "percussion", .tile = "Perc", .full = "Percussion", .part = "percussion part"},
+    {.track = "fx", .tile = "FX", .full = "FX", .part = "effects part"},
+}};
 
 // The Describe region (UX_SPEC §6.6, §8).
 namespace describe

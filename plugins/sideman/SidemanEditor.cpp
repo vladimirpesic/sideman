@@ -3,140 +3,93 @@
 #include "SidemanProcessor.h"
 #include "ui/Strings.h"
 
-#include <sideman/Product.h>
-
 namespace sideman
 {
 namespace
 {
-constexpr int editorWidth = 560;
-constexpr int editorHeight = 200;
-constexpr int margin = 24;
-constexpr int dotSize = 10;
-constexpr float titleFontHeight = 22.0f;
-constexpr float statusFontHeight = 15.0f;
+namespace layout = ui::tokens::layout;
 
-// Copy in Strings.h is UTF-8.
-juce::String text(const char* utf8)
-{
-    return juce::String::fromUTF8(utf8);
-}
+constexpr int gutter = 88; // the step headings' column (the prototype's --gutter)
+constexpr int padding = 16;
+constexpr int regionPadding = 10;
 
-// Plain-language copy for an engine status (plan §5.8): engine error codes are mapped here, never shown verbatim.
-juce::String describe(const SidemanCore::EngineStatus& status)
+juce::String utf8(const char* text)
 {
-    using State = SidemanCore::EngineState;
-    switch (status.state)
-    {
-    case State::notStarted:
-        return text(strings::engine::notStarted);
-    case State::starting:
-        return text(strings::engine::starting);
-    case State::restarting:
-        return text(strings::engine::restarting);
-    case State::ready:
-        return text(strings::engine::ready)
-               + (status.activeDevice.has_value() ? text(" · ") + *status.activeDevice : "");
-    case State::failed:
-        if (status.errorCode == "engine_missing")
-            return text(strings::engine::missing);
-        if (status.errorCode == "engine_start_timeout")
-            return text(strings::engine::startTimeout);
-        if (status.errorCode == "no_home_directory" || status.errorCode == "invalid_models_dir"
-            || status.errorCode == "io_error")
-            return text(strings::engine::storageUnavailable);
-        if (status.errorCode == "engine_unreachable" || status.errorCode == "unauthorized"
-            || status.errorCode == "protocol_mismatch")
-            return text(strings::engine::unreachable);
-        return text(strings::engine::launchFailed);
-    }
-    return {};
-}
-
-juce::Colour colourFor(SidemanCore::EngineState state, const juce::LookAndFeel& lookAndFeel)
-{
-    switch (state)
-    {
-    case SidemanCore::EngineState::ready:
-        return juce::Colours::limegreen;
-    case SidemanCore::EngineState::failed:
-        return juce::Colours::orangered;
-    case SidemanCore::EngineState::notStarted:
-    case SidemanCore::EngineState::starting:
-    case SidemanCore::EngineState::restarting:
-        return lookAndFeel.findColour(juce::Label::textColourId).withAlpha(0.5f);
-    }
-    return lookAndFeel.findColour(juce::Label::textColourId);
+    return juce::String::fromUTF8(text);
 }
 } // namespace
 
 SidemanEditor::SidemanEditor(SidemanProcessor& owner)
     : juce::AudioProcessorEditor(owner)
+    , look(ui::tokens::dark)
     , core(owner.core())
+    , header(owner.core())
+    , listen(owner.model())
+    , describe(owner.model(), owner.core())
+    , generate(owner.model(), owner.core())
+    , takes(owner.model(), owner.parameters())
 {
-    title.setText(product::name, juce::dontSendNotification);
-    title.setFont(juce::FontOptions(titleFontHeight, juce::Font::bold));
-    title.setTitle(product::name);
-    addAndMakeVisible(title);
-
-    statusText.setFont(juce::FontOptions(statusFontHeight));
-    statusText.setTitle(text(strings::engine::statusTitle));
-    statusText.setJustificationType(juce::Justification::topLeft);
-    statusText.setMinimumHorizontalScale(1.0f);
-    addAndMakeVisible(statusText);
-
-    restartButton.setButtonText(text(strings::engine::restart));
-    restartButton.setTitle(text(strings::engine::restart));
-    restartButton.setDescription(text(strings::engine::restartDescription));
-    restartButton.onClick = [this]
-    {
-        core.restartEngine();
-    };
-    addAndMakeVisible(restartButton);
-
-    setSize(editorWidth, editorHeight);
-    core.statusBroadcaster().addChangeListener(this);
-    showStatus();
+    setLookAndFeel(&look);
+    for (auto* region : std::initializer_list<juce::Component*>{&header, &listen, &describe, &generate, &takes})
+        addAndMakeVisible(region);
+    setResizable(true, true);
+    setResizeLimits(layout::windowMinimumWidth, layout::windowMinimumHeight, layout::windowMaximumWidth,
+                    layout::windowMaximumHeight);
+    setSize(defaultWidth, defaultHeight);
     core.setEngineWatched(true);
 }
 
 SidemanEditor::~SidemanEditor()
 {
     core.setEngineWatched(false);
-    core.statusBroadcaster().removeChangeListener(this);
+    setLookAndFeel(nullptr);
+}
+
+SidemanEditor::Areas SidemanEditor::areas() const
+{
+    auto area = getLocalBounds();
+    Areas result;
+    result.header = area.removeFromTop(layout::regionHeader);
+    result.listen = area.removeFromTop(layout::regionListen);
+    result.takes = area.removeFromBottom(layout::regionTakes);
+    result.generate = area.removeFromBottom(layout::regionGenerate);
+    result.describe = area; // the Describe region takes the extra height (UX_SPEC §3.1)
+    return result;
 }
 
 void SidemanEditor::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
-    // The status dot sits beside the first line of the status text.
-    const auto size = static_cast<float>(dotSize);
-    const auto top = static_cast<float>(statusText.getY()) + ((statusFontHeight - size) / 2.0f) + 2.0f;
-    g.setColour(statusColour);
-    g.fillEllipse(static_cast<float>(margin), top, size, size);
+    const auto& palette = look.palette();
+    g.fillAll(palette.background);
+    const auto regions = areas();
+    g.setColour(palette.hairline);
+    for (const auto& region : {regions.listen, regions.describe, regions.generate, regions.takes})
+        g.fillRect(region.withHeight(1));
+    // Step headings: capitals at caption size with wide letter spacing (UX_SPEC §1.1).
+    g.setColour(palette.textSecondary);
+    g.setFont(juce::Font(look.typography().font(ui::tokens::type::sectionHeading)));
+    const auto heading = [&](const juce::Rectangle<int>& region, const char* text)
+    {
+        g.drawText(utf8(text).toUpperCase(), region.withWidth(gutter).withTrimmedLeft(padding).withHeight(40),
+                   juce::Justification::centredLeft);
+    };
+    heading(regions.listen, strings::editor::stepListen);
+    heading(regions.describe, strings::editor::stepDescribe);
+    heading(regions.generate, strings::editor::stepGenerate);
+    heading(regions.takes, strings::editor::takes);
 }
 
 void SidemanEditor::resized()
 {
-    auto area = getLocalBounds().reduced(margin);
-    title.setBounds(area.removeFromTop(32));
-    area.removeFromTop(12);
-    restartButton.setBounds(area.removeFromBottom(32).removeFromLeft(160));
-    statusText.setBounds(area.withTrimmedLeft(dotSize + 6));
-}
-
-void SidemanEditor::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
-{
-    showStatus();
-}
-
-void SidemanEditor::showStatus()
-{
-    const auto status = core.engineStatus();
-    statusText.setText(describe(status), juce::dontSendNotification);
-    statusColour = colourFor(status.state, getLookAndFeel());
-    restartButton.setEnabled(status.state != SidemanCore::EngineState::starting
-                             && status.state != SidemanCore::EngineState::restarting);
-    repaint();
+    const auto regions = areas();
+    header.setBounds(regions.header);
+    const auto body = [](juce::Rectangle<int> region)
+    {
+        return region.withTrimmedLeft(gutter).withTrimmedRight(padding).reduced(0, regionPadding);
+    };
+    listen.setBounds(body(regions.listen));
+    describe.setBounds(body(regions.describe));
+    generate.setBounds(body(regions.generate));
+    takes.setBounds(body(regions.takes));
 }
 } // namespace sideman

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "SidemanCore.h"
+#include "editor/Regions.h"
+#include "ui/SidemanLookAndFeel.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -9,13 +11,14 @@ namespace sideman
 {
 class SidemanProcessor;
 
-// The plugin window. This version shows the sound engine's status and lets the user restart the engine; the full
-// interface of plan §5 replaces its contents in Phases 6–7.
-class SidemanEditor final
-    : public juce::AudioProcessorEditor
-    , private juce::ChangeListener
+// The plugin window (plan §5, UX_SPEC §3): the header and the Listen, Describe, Generate and Takes regions, top to
+// bottom with step headings in the left gutter, in Sideman's own look. While it is open the engine is watched.
+class SidemanEditor final : public juce::AudioProcessorEditor
 {
 public:
+    static constexpr int defaultWidth = ui::tokens::layout::windowDefaultWidth;
+    static constexpr int defaultHeight = ui::tokens::layout::windowDefaultHeight;
+
     explicit SidemanEditor(SidemanProcessor& owner);
     ~SidemanEditor() override;
 
@@ -28,13 +31,23 @@ public:
     void resized() override;
 
 private:
-    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
-    void showStatus();
+    struct Areas
+    {
+        juce::Rectangle<int> header;
+        juce::Rectangle<int> listen;
+        juce::Rectangle<int> describe;
+        juce::Rectangle<int> generate;
+        juce::Rectangle<int> takes;
+    };
 
+    [[nodiscard]] Areas areas() const;
+
+    ui::SidemanLookAndFeel look;
     SidemanCore& core;
-    juce::Label title;
-    juce::Label statusText;
-    juce::TextButton restartButton;
-    juce::Colour statusColour;
+    HeaderBar header;
+    ListenRegion listen;
+    DescribeRegion describe;
+    GenerateRegion generate;
+    TakesRegion takes;
 };
 } // namespace sideman

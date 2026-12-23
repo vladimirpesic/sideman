@@ -84,11 +84,16 @@ std::vector<CacheStore::Entry> CacheStore::entries() const
             Entry entry{.folder = item, .bytes = 0, .lastUsed = item.getLastModificationTime()};
             if (item.isDirectory() && !item.isSymbolicLink())
             {
+                // An entry was last used when one of its files was last written or touched; a folder's own time
+                // counts only while it holds no files (it cannot be set on every system).
+                bool hasFiles = false;
                 for (const auto& file :
                      item.findChildFiles(juce::File::findFiles, true, "*", juce::File::FollowSymlinks::no))
                 {
                     entry.bytes += file.isSymbolicLink() ? 0 : file.getSize();
-                    entry.lastUsed = std::max(entry.lastUsed, file.getLastModificationTime());
+                    entry.lastUsed = hasFiles ? std::max(entry.lastUsed, file.getLastModificationTime())
+                                              : file.getLastModificationTime();
+                    hasFiles = true;
                 }
             }
             else if (!item.isSymbolicLink())

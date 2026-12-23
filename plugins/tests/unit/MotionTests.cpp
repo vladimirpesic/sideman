@@ -12,7 +12,7 @@
 using namespace sideman::ui;
 namespace motion = sideman::ui::tokens::motion;
 
-TEST_CASE("Every transition has the duration and easing of UX_SPEC §12", "[motion]")
+TEST_CASE("Every transition has the duration and easing of UX_SPEC section 12", "[motion]")
 {
     CHECK(motionFor(Transition::hoverPress, false).durationMs == 120);
     CHECK(motionFor(Transition::popover, false).startScale == 0.98f);

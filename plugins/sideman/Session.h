@@ -86,13 +86,16 @@ public:
     // --- the song (Listen) ---
     [[nodiscard]] const Song& song() const noexcept { return current; }
 
-    // A dropped audio file, decoded and stored in the cache (its first four minutes), then analysed.
+    // A dropped audio file, decoded and stored in the cache (its first four minutes), then analysed. Errors
+    // "unreadable_audio", and "song_too_short" with the song's whole seconds as its message.
     Result<void> useFile(const juce::File& file);
     // REAPER only: the unmuted tracks except Sideman's own over the time selection (else the loop, else the project
     // start), mixed by REAPER, with their MIDI notes for the key estimator; then analysed.
     Result<void> grabFromProject();
     [[nodiscard]] bool canGrab() const;
     void setKey(std::optional<std::string> keyscale);
+    // Replace: back to the ways in; the takes stay.
+    void clearSong();
 
     // --- the description (Describe) ---
     [[nodiscard]] const std::string& instrument() const noexcept { return part; }

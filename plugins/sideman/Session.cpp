@@ -178,8 +178,8 @@ Result<void> Session::useFile(const juce::File& file)
         return makeError("unreadable_audio", "Sideman cannot read this file. Use a WAV, AIFF, FLAC, Ogg or MP3 file.");
     const auto frames = std::min<juce::int64>(reader->lengthInSamples,
                                               static_cast<juce::int64>(longestSongSeconds * reader->sampleRate));
-    if (static_cast<double>(frames) / reader->sampleRate < shortestSongSeconds)
-        return makeError("song_too_short", "The song must be at least 10 seconds long.");
+    if (const double seconds = static_cast<double>(frames) / reader->sampleRate; seconds < shortestSongSeconds)
+        return makeError("song_too_short", std::to_string(static_cast<int>(seconds)));
     juce::AudioBuffer<float> audio(static_cast<int>(std::min(reader->numChannels, 2U)), static_cast<int>(frames));
     reader->read(&audio, 0, audio.getNumSamples(), 0, true, true);
     const auto position = hostNow();
@@ -210,8 +210,8 @@ Result<void> Session::grabFromProject()
     const auto section = reaper.section(longestSongSeconds);
     if (!section.ok())
         return section.error();
-    if (section.value().endSeconds - section.value().startSeconds < shortestSongSeconds)
-        return makeError("song_too_short", "Select at least 10 seconds of the project to grab.");
+    if (const double seconds = section.value().endSeconds - section.value().startSeconds; seconds < shortestSongSeconds)
+        return makeError("song_too_short", std::to_string(static_cast<int>(seconds)));
     const auto grabbed = reaper.readTracks(chosen, section.value(), analysisRate);
     if (!grabbed.ok())
         return grabbed.error();
@@ -286,6 +286,19 @@ Result<void> Session::analyse(Song song, const juce::AudioBuffer<float>& audio, 
     return {};
 }
 
+void Session::clearSong()
+{
+    if (!analysisJob.empty())
+    {
+        core.jobs().cancel(analysisJob);
+        core.jobs().forget(analysisJob);
+        analysisJob.clear();
+    }
+    current = {};
+    persist();
+    announce();
+}
+
 void Session::setKey(std::optional<std::string> keyscale)
 {
     current.keyscale = std::move(keyscale);
@@ -328,10 +341,6 @@ std::string Session::generateBlocker() const
         return "generating";
     if (current.state == SongState::none)
         return "no_song";
-    if (current.state == SongState::analysing)
-        return "analysing";
-    if (current.state == SongState::failed)
-        return "song_failed";
     if (juce::String(text).trim().isEmpty())
         return "no_description";
     return {};

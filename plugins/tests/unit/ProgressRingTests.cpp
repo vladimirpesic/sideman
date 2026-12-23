@@ -21,7 +21,7 @@ bool near(juce::Colour a, juce::Colour b)
 
 juce::Image drawn(ProgressRing& ring)
 {
-    const juce::Image image(juce::Image::ARGB, ring.getWidth(), ring.getHeight(), true);
+    const juce::Image image(juce::Image::ARGB, ring.getWidth(), ring.getHeight(), true, juce::SoftwareImageType());
     juce::Graphics g(image);
     ring.paintEntireComponent(g, false);
     return image;

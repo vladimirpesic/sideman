@@ -37,31 +37,39 @@ juce_add_binary_data(SidemanAssets
         "${PROJECT_SOURCE_DIR}/design/fonts/InterVariable.ttf"
         ${sideman_icon_files})
 
-target_sources(Sideman PRIVATE
-    SidemanCore.cpp
-    SidemanEditor.cpp
-    Session.cpp
-    SidemanProcessor.cpp
-    TakeEmbedding.cpp
-    TakePlayer.cpp
-    ui/AdaptiveQuality.cpp
-    ui/BalanceDots.cpp
-    ui/Banner.cpp
-    ui/Buttons.cpp
-    ui/CheckLine.cpp
-    ui/DescriptionChip.cpp
-    ui/InstrumentTiles.cpp
-    ui/Motion.cpp
-    ui/PhaseList.cpp
-    ui/ProgressRing.cpp
-    ui/SegmentedControl.cpp
-    ui/SidemanLookAndFeel.cpp
-    ui/Skeleton.cpp
-    ui/SongChip.cpp
-    ui/SuggestionCard.cpp
-    ui/Theme.cpp
-    ui/Toggle.cpp
-    ui/ValueSlider.cpp)
+# The plugin's own sources; the editor preview (plugins/gallery) builds the same window from them.
+set(SIDEMAN_PLUGIN_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/SidemanCore.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/SidemanEditor.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Session.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/editor/DescribeRegion.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/editor/GenerateRegion.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/editor/HeaderBar.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/editor/ListenRegion.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/editor/TakesRegion.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/SidemanProcessor.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/TakeEmbedding.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/TakePlayer.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/AdaptiveQuality.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/BalanceDots.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/Banner.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/Buttons.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/CheckLine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/DescriptionChip.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/InstrumentTiles.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/Motion.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/PhaseList.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/ProgressRing.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/SegmentedControl.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/SidemanLookAndFeel.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/Skeleton.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/SongChip.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/SuggestionCard.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/Theme.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/Toggle.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/ValueSlider.cpp")
+set(SIDEMAN_PLUGIN_SOURCES "${SIDEMAN_PLUGIN_SOURCES}" PARENT_SCOPE)
+target_sources(Sideman PRIVATE ${SIDEMAN_PLUGIN_SOURCES})
 if(APPLE)
     target_sources(Sideman PRIVATE ui/Motion_mac.mm)
 endif()

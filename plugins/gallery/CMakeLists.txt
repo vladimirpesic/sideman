@@ -35,3 +35,25 @@ target_link_libraries(sideman-gallery
     PUBLIC
         juce::juce_recommended_config_flags)
 sideman_enable_warnings(sideman-gallery)
+
+# sideman-editor-preview: the plugin window from the plugin's own processor and editor (for the owner's review and the
+# T7 renders). A development tool, never installed or shipped.
+juce_add_gui_app(sideman-editor-preview PRODUCT_NAME "Sideman Editor Preview")
+target_sources(sideman-editor-preview PRIVATE EditorPreview.cpp ${SIDEMAN_PLUGIN_SOURCES})
+if(APPLE)
+    target_sources(sideman-editor-preview PRIVATE ../sideman/ui/Motion_mac.mm)
+endif()
+target_include_directories(sideman-editor-preview PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
+target_compile_definitions(sideman-editor-preview PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+target_link_libraries(sideman-editor-preview
+    PRIVATE
+        sideman-common
+        sideman-reaper
+        SidemanAssets
+        clap_juce_extensions
+        juce::juce_audio_formats
+        juce::juce_audio_processors
+        juce::juce_gui_basics
+    PUBLIC
+        juce::juce_recommended_config_flags)
+sideman_enable_warnings(sideman-editor-preview)

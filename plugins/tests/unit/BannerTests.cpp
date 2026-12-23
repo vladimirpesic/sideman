@@ -15,7 +15,7 @@ const char* const engineStopped =
     "The sound engine stopped responding: it may have closed unexpectedly. Restart the engine to continue.";
 } // namespace
 
-TEST_CASE("Fix buttons and × report; at most two fixes", "[banner]")
+TEST_CASE("Fix buttons and Close report; at most two fixes", "[banner]")
 {
     Banner banner(Banner::Level::error, engineStopped, {"Restart engine", "Copy diagnostics", "Third"});
     std::vector<int> fixes;
@@ -50,7 +50,7 @@ TEST_CASE("The copy wraps and the banner grows to hold it", "[banner]")
     banner.setLookAndFeel(nullptr);
 }
 
-TEST_CASE("Icon, text, fixes and × sit in order without overlapping", "[banner]")
+TEST_CASE("Icon, text, fixes and Close sit in order without overlapping", "[banner]")
 {
     SidemanLookAndFeel look(tokens::light);
     Banner banner(Banner::Level::error, engineStopped, {"Restart engine", "Copy diagnostics"});

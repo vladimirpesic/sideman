@@ -55,12 +55,16 @@ std::string errorOf(const Result<juce::File>& result)
     return result.ok() ? std::string("ok") : result.error().code;
 }
 
-// Gives an entry and everything in it the modification time `when`.
+// Gives everything in an entry the modification time `when` (an entry's files tell when it was last used).
 void ageEntry(const juce::File& entry, juce::Time when)
 {
     for (const auto& file : entry.findChildFiles(juce::File::findFiles, true))
         REQUIRE(file.setLastModificationTime(when));
-    REQUIRE(entry.setLastModificationTime(when));
+    if (!entry.isDirectory())
+        REQUIRE(entry.setLastModificationTime(when));
+    else
+        static_cast<void>(
+            entry.setLastModificationTime(when)); // a link's time is its folder's; not settable on Windows
 }
 
 juce::Time hoursAgo(int hours)

@@ -50,7 +50,7 @@ TEST_CASE("Keys toggle, remove and ask for alternatives", "[chips]")
     CHECK(menus == 1);
 }
 
-TEST_CASE("The × target and the tooltips", "[chips]")
+TEST_CASE("The remove target and the tooltips", "[chips]")
 {
     DescriptionChip chip("warm round tone");
     CHECK(chip.getWidth() == chip.idealWidth());

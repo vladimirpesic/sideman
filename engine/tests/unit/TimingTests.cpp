@@ -149,7 +149,7 @@ TEST_CASE("A loop's tempo is measured near the host's", "[timing]")
     }
 }
 
-TEST_CASE("Loops stretched by ±3 % are measured and brought back to the host tempo within 0.2 %", "[timing]")
+TEST_CASE("Loops stretched by 3 % either way are measured and brought back to the host tempo within 0.2 %", "[timing]")
 {
     for (const auto& [song, bpm] : std::vector<std::pair<std::string, double>>{{"funk_01", 100.0}, {"rock_01", 136.0}})
     {

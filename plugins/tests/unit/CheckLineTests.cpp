@@ -36,7 +36,7 @@ std::vector<CheckHint> threeHints()
 }
 } // namespace
 
-TEST_CASE("Two hints at most share the line, each with its fixes and ×", "[checkline]")
+TEST_CASE("Two hints at most share the line, each with its fixes and dismiss button", "[checkline]")
 {
     double clock = 0.0;
     CheckLine line([&clock] { return clock; });
@@ -54,7 +54,7 @@ TEST_CASE("Two hints at most share the line, each with its fixes and ×", "[chec
     CHECK(tooltip->getTooltip() == threeHints()[0].message);
 }
 
-TEST_CASE("Each shown hint has its fix buttons and ×", "[checkline]")
+TEST_CASE("Each shown hint has its fix buttons and dismiss button", "[checkline]")
 {
     CheckLine line;
     line.setSize(760, CheckLine::lineHeight);

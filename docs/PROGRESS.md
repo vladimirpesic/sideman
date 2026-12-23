@@ -42,9 +42,9 @@
 | P6.5 | UI kit | in-progress | ADR-058: `Motion.h` (UX_SPEC §12 transitions and reduced forms, easings, clock-stepped transitions, critically damped spring, Reduce motion & effects with system detection on macOS, Windows, KDE and GNOME). Theme layer: embedded Inter and icons (`SidemanAssets`), palettes, `Typography` with the variable font's axes, tinted icons. `SidemanLookAndFeel`; balance dots; buttons (primary, secondary, text, icon); check line; description chip; segmented control; toggle; slider; song chip; instrument tiles; suggestion card; adaptive quality monitor; progress ring; phase list; banner; button heights and small buttons as in the prototype; on/off state for screen readers; the component gallery (`sideman-gallery`, `--render DIR` for PNGs at 100 % and 200 %); the UI tests run in one JUCE GUI session. Next: glass panel and toast, slide-over, popover, rich tooltip, coach mark, waveform view, take card and the other components of UX_SPEC §4 in the gallery, then T7 baselines after the owner approves the gallery. Owner (2026-12-23): reviews the finished components now and sends notes |
 | P7.1 | First run and models | todo | |
 | P7.2 | Listen | in-progress | `Session` (song from a dropped file or Grab from project with its MIDI notes, analysis, key from the key phase) |
-| P7.3 | Song card | todo | |
-| P7.4 | Describe | todo | |
-| P7.5 | Generate | todo | |
+| P7.3 | Song card | in-progress | Waveform, chips, Replace |
+| P7.4 | Describe | in-progress | Tiles, suggestions, guide text, live check with fixes |
+| P7.5 | Generate | in-progress | Quality, takes, progress with cancel, failure with retry |
 | P7.6 | Takes | in-progress | `TakePlayer` (the active take plays with the song at the host position, lock-free), takes kept with the project |
 | P7.7 | Settings and About | todo | |
 | P7.8 | Persistence | todo | |

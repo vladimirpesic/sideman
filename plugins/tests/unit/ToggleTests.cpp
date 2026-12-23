@@ -34,7 +34,8 @@ juce::MouseEvent clickOn(juce::Component& component)
 
 juce::Colour pixelAt(juce::Component& component, juce::Point<float> point)
 {
-    const juce::Image image(juce::Image::ARGB, component.getWidth(), component.getHeight(), true);
+    const juce::Image image(juce::Image::ARGB, component.getWidth(), component.getHeight(), true,
+                            juce::SoftwareImageType());
     juce::Graphics g(image);
     component.paintEntireComponent(g, false);
     const auto at = point.roundToInt();

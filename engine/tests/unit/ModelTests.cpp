@@ -188,7 +188,7 @@ TEST_CASE("SHA-256 gives the same digest however the input is split", "[models]"
     }
 }
 
-TEST_CASE("The embedded manifest is complete and lists every set of plan §8.7", "[models]")
+TEST_CASE("The embedded manifest is complete and lists every set of plan section 8.7", "[models]")
 {
     const auto& manifest = Manifest::embedded();
     REQUIRE(manifest.ok());
