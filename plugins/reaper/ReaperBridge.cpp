@@ -1,0 +1,408 @@
+#include "reaper/ReaperBridge.h"
+
+#include <pluginterfaces/base/funknown.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <type_traits>
+
+// REAPER's VST3 interface (reaper-sdk, as copied into JUCE's examples): declared in its own namespace with the
+// Steinberg types it expects.
+namespace reaper_vst3
+{
+using namespace Steinberg; // NOLINT(google-build-using-namespace): the header names Steinberg types unqualified
+#include <reaper_vst3_interfaces.h>
+} // namespace reaper_vst3
+
+namespace sideman
+{
+namespace
+{
+// REAPER's types, used only through pointers.
+struct ReaProject;
+struct MediaTrack;
+struct MediaItem;
+struct MediaItemTake;
+struct AudioAccessor;
+
+constexpr int projectParent = 3;
+constexpr int trackParent = 1;
+constexpr int drumChannel = 9; // MIDI channel 10
+constexpr int framesPerRead = 4096;
+
+// A function of REAPER's API from the address getReaperApi returned, which gives functions as void* (like dlsym).
+template <typename Function>
+Function functionAt(void* address)
+{
+    static_assert(std::is_pointer_v<Function> && sizeof(Function) == sizeof(void*));
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the API hands out its functions as void*
+    return reinterpret_cast<Function>(address);
+}
+} // namespace
+
+struct ReaperBridge::Api
+{
+    reaper_vst3::IReaperHostApplication* host = nullptr;
+
+    // Project and tracks.
+    int (*CountTracks)(ReaProject*) = nullptr;
+    MediaTrack* (*GetTrack)(ReaProject*, int) = nullptr;
+    bool (*GetSetMediaTrackInfo_String)(MediaTrack*, const char*, char*, bool) = nullptr;
+    double (*GetMediaTrackInfo_Value)(MediaTrack*, const char*) = nullptr;
+    void (*GetProjectPathEx)(ReaProject*, char*, int) = nullptr;
+    double (*GetProjectLength)(ReaProject*) = nullptr;
+    // Time.
+    double (*TimeMap2_QNToTime)(ReaProject*, double) = nullptr;
+    void (*TimeMap_GetTimeSigAtTime)(ReaProject*, double, int*, int*, double*) = nullptr;
+    int (*CountTempoTimeSigMarkers)(ReaProject*) = nullptr;
+    bool (*GetTempoTimeSigMarker)(ReaProject*, int, double*, int*, double*, double*, int*, int*, bool*) = nullptr;
+    void (*GetSet_LoopTimeRange2)(ReaProject*, bool, bool, double*, double*, bool) = nullptr;
+    // Audio.
+    AudioAccessor* (*CreateTrackAudioAccessor)(MediaTrack*) = nullptr;
+    int (*GetAudioAccessorSamples)(AudioAccessor*, int, int, double, int, double*) = nullptr;
+    void (*DestroyAudioAccessor)(AudioAccessor*) = nullptr;
+    // Items and MIDI.
+    int (*CountTrackMediaItems)(MediaTrack*) = nullptr;
+    MediaItem* (*GetTrackMediaItem)(MediaTrack*, int) = nullptr;
+    double (*GetMediaItemInfo_Value)(MediaItem*, const char*) = nullptr;
+    MediaItemTake* (*GetActiveTake)(MediaItem*) = nullptr;
+    bool (*TakeIsMIDI)(MediaItemTake*) = nullptr;
+    int (*MIDI_CountEvts)(MediaItemTake*, int*, int*, int*) = nullptr;
+    bool (*MIDI_GetNote)(MediaItemTake*, int, bool*, bool*, double*, double*, int*, int*, int*) = nullptr;
+    double (*MIDI_GetProjTimeFromPPQPos)(MediaItemTake*, double) = nullptr;
+    // Undo.
+    void (*Undo_BeginBlock2)(ReaProject*) = nullptr;
+    void (*Undo_EndBlock2)(ReaProject*, const char*, int) = nullptr;
+    // Placing (used by Place on track and Place notes, P7.6 and P8.7; resolved here for the feature report).
+    void* AddMediaItemToTrack = nullptr;
+    void* PCM_Source_CreateFromFile = nullptr;
+    void* CreateNewMIDIItemInProj = nullptr;
+    void* MIDI_InsertNote = nullptr;
+    void* InsertTrackAtIndex = nullptr;
+    void* OnPlayButtonEx = nullptr;
+    void* SetEditCurPos2 = nullptr;
+
+    ReaperFeatures features;
+
+    template <typename Function>
+    void resolve(Function& function, const char* name)
+    {
+        function = functionAt<Function>(host->getReaperApi(name));
+    }
+
+    void resolveRaw(void*& address, const char* name) const { address = host->getReaperApi(name); }
+
+    void resolveAll()
+    {
+        resolve(CountTracks, "CountTracks");
+        resolve(GetTrack, "GetTrack");
+        resolve(GetSetMediaTrackInfo_String, "GetSetMediaTrackInfo_String");
+        resolve(GetMediaTrackInfo_Value, "GetMediaTrackInfo_Value");
+        resolve(GetProjectPathEx, "GetProjectPathEx");
+        resolve(GetProjectLength, "GetProjectLength");
+        resolve(TimeMap2_QNToTime, "TimeMap2_QNToTime");
+        resolve(TimeMap_GetTimeSigAtTime, "TimeMap_GetTimeSigAtTime");
+        resolve(CountTempoTimeSigMarkers, "CountTempoTimeSigMarkers");
+        resolve(GetTempoTimeSigMarker, "GetTempoTimeSigMarker");
+        resolve(GetSet_LoopTimeRange2, "GetSet_LoopTimeRange2");
+        resolve(CreateTrackAudioAccessor, "CreateTrackAudioAccessor");
+        resolve(GetAudioAccessorSamples, "GetAudioAccessorSamples");
+        resolve(DestroyAudioAccessor, "DestroyAudioAccessor");
+        resolve(CountTrackMediaItems, "CountTrackMediaItems");
+        resolve(GetTrackMediaItem, "GetTrackMediaItem");
+        resolve(GetMediaItemInfo_Value, "GetMediaItemInfo_Value");
+        resolve(GetActiveTake, "GetActiveTake");
+        resolve(TakeIsMIDI, "TakeIsMIDI");
+        resolve(MIDI_CountEvts, "MIDI_CountEvts");
+        resolve(MIDI_GetNote, "MIDI_GetNote");
+        resolve(MIDI_GetProjTimeFromPPQPos, "MIDI_GetProjTimeFromPPQPos");
+        resolve(Undo_BeginBlock2, "Undo_BeginBlock2");
+        resolve(Undo_EndBlock2, "Undo_EndBlock2");
+        resolveRaw(AddMediaItemToTrack, "AddMediaItemToTrack");
+        resolveRaw(PCM_Source_CreateFromFile, "PCM_Source_CreateFromFile");
+        resolveRaw(CreateNewMIDIItemInProj, "CreateNewMIDIItemInProj");
+        resolveRaw(MIDI_InsertNote, "MIDI_InsertNote");
+        resolveRaw(InsertTrackAtIndex, "InsertTrackAtIndex");
+        resolveRaw(OnPlayButtonEx, "OnPlayButtonEx");
+        resolveRaw(SetEditCurPos2, "SetEditCurPos2");
+
+        features.project = CountTracks != nullptr && GetTrack != nullptr && GetSetMediaTrackInfo_String != nullptr
+                           && GetMediaTrackInfo_Value != nullptr && GetProjectPathEx != nullptr;
+        features.grab = features.project && GetSet_LoopTimeRange2 != nullptr && CreateTrackAudioAccessor != nullptr
+                        && GetAudioAccessorSamples != nullptr && DestroyAudioAccessor != nullptr;
+        features.notes = features.project && CountTrackMediaItems != nullptr && GetTrackMediaItem != nullptr
+                         && GetMediaItemInfo_Value != nullptr && GetActiveTake != nullptr && TakeIsMIDI != nullptr
+                         && MIDI_CountEvts != nullptr && MIDI_GetNote != nullptr
+                         && MIDI_GetProjTimeFromPPQPos != nullptr;
+        features.tempoMap = CountTempoTimeSigMarkers != nullptr && GetTempoTimeSigMarker != nullptr
+                            && TimeMap_GetTimeSigAtTime != nullptr;
+        features.undo = Undo_BeginBlock2 != nullptr && Undo_EndBlock2 != nullptr;
+        features.place =
+            features.project && features.undo && AddMediaItemToTrack != nullptr && PCM_Source_CreateFromFile != nullptr;
+        features.placeNotes = features.project && features.undo && CreateNewMIDIItemInProj != nullptr
+                              && MIDI_InsertNote != nullptr && InsertTrackAtIndex != nullptr;
+        features.transport = OnPlayButtonEx != nullptr && SetEditCurPos2 != nullptr;
+    }
+
+    [[nodiscard]] ReaProject* project() const { return static_cast<ReaProject*>(host->getReaperParent(projectParent)); }
+
+    [[nodiscard]] MediaTrack* ownTrack() const { return static_cast<MediaTrack*>(host->getReaperParent(trackParent)); }
+};
+
+ReaperBridge::ReaperBridge(std::function<bool()> messageThread)
+    : onMessageThread(std::move(messageThread))
+    , api(std::make_unique<Api>())
+{
+}
+
+ReaperBridge::~ReaperBridge()
+{
+    if (api->host != nullptr)
+        api->host->release();
+}
+
+void ReaperBridge::attachVst3Host(void* hostApplication)
+{
+    if (hostApplication == nullptr || api->host != nullptr)
+        return;
+    auto* unknown = static_cast<Steinberg::FUnknown*>(hostApplication);
+    void* object = nullptr;
+    const auto* interfaceId = static_cast<const char*>(reaper_vst3::IReaperHostApplication_iid);
+    if (unknown->queryInterface(interfaceId, &object) != Steinberg::kResultOk || object == nullptr)
+        return;
+    api->host = static_cast<reaper_vst3::IReaperHostApplication*>(object);
+    api->resolveAll();
+}
+
+bool ReaperBridge::attached() const noexcept
+{
+    return api->host != nullptr;
+}
+
+ReaperFeatures ReaperBridge::features() const noexcept
+{
+    return api->features;
+}
+
+Result<void> ReaperBridge::usable(bool feature) const
+{
+    if (api->host == nullptr)
+        return makeError("not_in_reaper", "The plugin is not running in REAPER.");
+    if (!onMessageThread())
+        return makeError("not_message_thread", "REAPER's API is used from the message thread only.");
+    if (!feature)
+        return makeError("reaper_function_missing", "This REAPER does not offer a function this needs.");
+    if (api->project() == nullptr)
+        return makeError("reaper_failed", "REAPER did not name the plugin's project.");
+    return {};
+}
+
+Result<std::vector<ReaperTrack>> ReaperBridge::tracks() const
+{
+    if (const auto ready = usable(api->features.project); !ready.ok())
+        return ready.error();
+    auto* project = api->project();
+    auto* own = api->ownTrack();
+    std::vector<ReaperTrack> found;
+    const int count = api->CountTracks(project);
+    for (int i = 0; i < count; ++i)
+    {
+        auto* track = api->GetTrack(project, i);
+        if (track == nullptr)
+            continue;
+        std::array<char, 512> name{};
+        api->GetSetMediaTrackInfo_String(track, "P_NAME", name.data(), false);
+        found.push_back({.handle = track,
+                         .number = i + 1,
+                         .name = std::string(name.data()),
+                         .muted = api->GetMediaTrackInfo_Value(track, "B_MUTE") > 0.5,
+                         .own = track == own});
+    }
+    return found;
+}
+
+Result<ReaperSection> ReaperBridge::section(double longestSeconds) const
+{
+    if (const auto ready = usable(api->features.grab); !ready.ok())
+        return ready.error();
+    auto* project = api->project();
+    const auto bounded = [&](double start, double end, ReaperSection::Source source)
+    {
+        return ReaperSection{
+            .startSeconds = start, .endSeconds = std::min(end, start + longestSeconds), .source = source};
+    };
+    double start = 0.0;
+    double end = 0.0;
+    api->GetSet_LoopTimeRange2(project, false, false, &start, &end, false);
+    if (end - start > 1e-6)
+        return bounded(start, end, ReaperSection::Source::timeSelection);
+    api->GetSet_LoopTimeRange2(project, false, true, &start, &end, false);
+    if (end - start > 1e-6)
+        return bounded(start, end, ReaperSection::Source::loop);
+    const double length = api->GetProjectLength != nullptr ? api->GetProjectLength(project) : 0.0;
+    return bounded(0.0, length > 0.0 ? length : longestSeconds, ReaperSection::Source::projectStart);
+}
+
+Result<GrabbedAudio> ReaperBridge::readTracks(const std::vector<ReaperTrack>& tracks, const ReaperSection& section,
+                                              int sampleRate) const
+{
+    if (const auto ready = usable(api->features.grab); !ready.ok())
+        return ready.error();
+    const auto frames =
+        static_cast<std::size_t>(std::llround((section.endSeconds - section.startSeconds) * sampleRate));
+    GrabbedAudio audio{.sampleRate = sampleRate, .channels = 2, .samples = std::vector<float>(frames * 2, 0.0F)};
+    std::vector<double> block(static_cast<std::size_t>(framesPerRead) * 2);
+    for (const auto& track : tracks)
+    {
+        auto* accessor = api->CreateTrackAudioAccessor(static_cast<MediaTrack*>(track.handle));
+        if (accessor == nullptr)
+            return makeError("reaper_failed", "REAPER could not read the track \"" + track.name + "\".");
+        for (std::size_t done = 0; done < frames; done += framesPerRead)
+        {
+            const auto count = static_cast<int>(std::min<std::size_t>(framesPerRead, frames - done));
+            const double at = section.startSeconds + (static_cast<double>(done) / sampleRate);
+            std::ranges::fill(block, 0.0);
+            if (api->GetAudioAccessorSamples(accessor, sampleRate, 2, at, count, block.data()) < 0)
+            {
+                api->DestroyAudioAccessor(accessor);
+                return makeError("reaper_failed", "REAPER could not read the track \"" + track.name + "\".");
+            }
+            for (std::size_t i = 0; i < static_cast<std::size_t>(count) * 2; ++i)
+                audio.samples[(done * 2) + i] += static_cast<float>(block[i]);
+        }
+        api->DestroyAudioAccessor(accessor);
+    }
+    return audio;
+}
+
+Result<std::vector<ReaperNote>> ReaperBridge::notes(const std::vector<ReaperTrack>& tracks,
+                                                    const ReaperSection& section) const
+{
+    if (const auto ready = usable(api->features.notes); !ready.ok())
+        return ready.error();
+    std::vector<ReaperNote> found;
+    for (const auto& track : tracks)
+    {
+        auto* mediaTrack = static_cast<MediaTrack*>(track.handle);
+        const int items = api->CountTrackMediaItems(mediaTrack);
+        for (int i = 0; i < items; ++i)
+        {
+            auto* item = api->GetTrackMediaItem(mediaTrack, i);
+            const double itemStart = api->GetMediaItemInfo_Value(item, "D_POSITION");
+            const double itemEnd = itemStart + api->GetMediaItemInfo_Value(item, "D_LENGTH");
+            if (itemEnd <= section.startSeconds || itemStart >= section.endSeconds
+                || api->GetMediaItemInfo_Value(item, "B_MUTE") > 0.5)
+                continue;
+            auto* take = api->GetActiveTake(item);
+            if (take == nullptr || !api->TakeIsMIDI(take))
+                continue;
+            int noteCount = 0;
+            int controllers = 0;
+            int texts = 0;
+            api->MIDI_CountEvts(take, &noteCount, &controllers, &texts);
+            for (int n = 0; n < noteCount; ++n)
+            {
+                bool selected = false;
+                bool muted = false;
+                double startPpq = 0.0;
+                double endPpq = 0.0;
+                int channel = 0;
+                int pitch = 0;
+                int velocity = 0;
+                if (!api->MIDI_GetNote(take, n, &selected, &muted, &startPpq, &endPpq, &channel, &pitch, &velocity)
+                    || muted || channel == drumChannel)
+                    continue;
+                // A note sounds only inside its item, and Sideman uses the part inside the section.
+                const double start =
+                    std::max({api->MIDI_GetProjTimeFromPPQPos(take, startPpq), itemStart, section.startSeconds});
+                const double end =
+                    std::min({api->MIDI_GetProjTimeFromPPQPos(take, endPpq), itemEnd, section.endSeconds});
+                if (end <= start)
+                    continue;
+                found.push_back({.pitch = pitch,
+                                 .startSeconds = start - section.startSeconds,
+                                 .endSeconds = end - section.startSeconds,
+                                 .velocity = velocity});
+            }
+        }
+    }
+    std::ranges::sort(
+        found, [](const ReaperNote& a, const ReaperNote& b)
+        { return a.startSeconds != b.startSeconds ? a.startSeconds < b.startSeconds : a.pitch < b.pitch; });
+    return found;
+}
+
+Result<TempoMap> ReaperBridge::tempoMap() const
+{
+    if (const auto ready = usable(api->features.tempoMap); !ready.ok())
+        return ready.error();
+    auto* project = api->project();
+    std::vector<TempoMarker> markers;
+    const int count = api->CountTempoTimeSigMarkers(project);
+    for (int i = 0; i < count; ++i)
+    {
+        double seconds = 0.0;
+        int measure = 0;
+        double beat = 0.0;
+        double bpm = 0.0;
+        int numerator = 0;
+        int denominator = 0;
+        bool gradual = false;
+        if (!api->GetTempoTimeSigMarker(project, i, &seconds, &measure, &beat, &bpm, &numerator, &denominator,
+                                        &gradual))
+            continue;
+        TempoMarker marker{.seconds = seconds, .bpm = bpm, .signature = std::nullopt, .gradual = gradual};
+        if (numerator > 0 && denominator > 0)
+            marker.signature = TimeSignature{.numerator = numerator, .denominator = denominator};
+        markers.push_back(marker);
+    }
+    // Before the first marker (or without any) the project's own tempo and time signature play.
+    if (markers.empty() || markers.front().seconds > 1e-9)
+    {
+        int numerator = 4;
+        int denominator = 4;
+        double bpm = 120.0;
+        api->TimeMap_GetTimeSigAtTime(project, 0.0, &numerator, &denominator, &bpm);
+        markers.insert(markers.begin(),
+                       TempoMarker{.seconds = 0.0,
+                                   .bpm = bpm,
+                                   .signature = TimeSignature{.numerator = numerator, .denominator = denominator},
+                                   .gradual = false});
+    }
+    return TempoMap::fromMarkers(std::move(markers));
+}
+
+Result<std::string> ReaperBridge::projectMediaPath() const
+{
+    if (const auto ready = usable(api->features.project); !ready.ok())
+        return ready.error();
+    std::array<char, 4096> path{};
+    api->GetProjectPathEx(api->project(), path.data(), static_cast<int>(path.size()));
+    if (path.front() == '\0')
+        return makeError("reaper_failed", "REAPER did not name the project's media folder.");
+    return std::string(path.data());
+}
+
+Result<void> ReaperBridge::setTrackName(const ReaperTrack& track, const std::string& name) const
+{
+    if (const auto ready = usable(api->features.project); !ready.ok())
+        return ready;
+    std::vector<char> text(name.begin(), name.end());
+    text.push_back('\0');
+    if (!api->GetSetMediaTrackInfo_String(static_cast<MediaTrack*>(track.handle), "P_NAME", text.data(), true))
+        return makeError("reaper_failed", "REAPER did not rename the track.");
+    return {};
+}
+
+Result<void> ReaperBridge::undoable(const std::string& description, const std::function<void()>& edit) const
+{
+    if (const auto ready = usable(api->features.undo); !ready.ok())
+        return ready;
+    auto* project = api->project();
+    api->Undo_BeginBlock2(project);
+    edit();
+    api->Undo_EndBlock2(project, description.c_str(), -1);
+    return {};
+}
+} // namespace sideman

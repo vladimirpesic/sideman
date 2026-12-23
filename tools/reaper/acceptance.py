@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""T8 REAPER acceptance (plan §10.2): drives REAPER with Lua scripts and checks Sideman's REAPER integration.
+
+Stage "bridge" (task P6.2): REAPER builds a project from the fixture songs (a tempo change into 3/4, audio tracks, a
+MIDI item with a drum note and a muted note, a muted track, a time selection), loads the ReaperBridge probe
+(plugins/tests/reaperprobe, a test-only VST3) on its own track, and the probe reports what every bridge function
+returned; REAPER's own answers for the same project are written beside it and the two are compared.
+
+Usage: acceptance.py [--reaper PATH] [--probe PATH] [--keep]
+  --reaper  REAPER executable (default: SIDEMAN_REAPER_BIN)
+  --probe   the probe's .vst3 bundle (default: the dev-linux build)
+  --keep    keep the temporary project folder and print its path
+REAPER runs with a temporary resource folder (the user's configuration is not touched) and quits by itself.
+Exit status: 0 when every check passed, 1 when one failed, 2 on usage errors.
+Standard library only (plan F-14).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+DEFAULT_PROBE = (ROOT / "build" / "dev-linux" / "plugins" / "tests" / "SidemanReaperProbe_artefacts" / "Debug" / "VST3"
+                 / "Sideman Reaper Probe.vst3")
+
+LUA = r'''
+local fixtures = "@FIXTURES@"
+local folder = "@FOLDER@"
+local report_path = folder .. "/report.json"
+local function quote(s) return '"' .. tostring(s):gsub('\\', '\\\\'):gsub('"', '\\"') .. '"' end
+local function number(x) return string.format("%.12g", x) end
+
+local function add_audio(track, file)
+  local item = reaper.AddMediaItemToTrack(track)
+  local take = reaper.AddTakeToMediaItem(item)
+  local source = reaper.PCM_Source_CreateFromFile(file)
+  reaper.SetMediaItemTake_Source(take, source)
+  reaper.SetMediaItemInfo_Value(item, "D_POSITION", 0)
+  reaper.SetMediaItemInfo_Value(item, "D_LENGTH", (reaper.GetMediaSourceLength(source)))
+end
+
+reaper.SetTempoTimeSigMarker(0, -1, 0, -1, -1, 100, 4, 4, false)
+reaper.SetTempoTimeSigMarker(0, -1, 9.6, -1, -1, 140, 3, 4, false)
+reaper.UpdateTimeline()
+local names = {"Drums", "Bass", "Keys MIDI", "Muted guitar", "Sideman"}
+for i = 1, #names do
+  reaper.InsertTrackAtIndex(i - 1, false)
+  reaper.GetSetMediaTrackInfo_String(reaper.GetTrack(0, i - 1), "P_NAME", names[i], true)
+end
+local drums, bass, keys, guitar, sideman = reaper.GetTrack(0, 0), reaper.GetTrack(0, 1), reaper.GetTrack(0, 2),
+  reaper.GetTrack(0, 3), reaper.GetTrack(0, 4)
+add_audio(drums, fixtures .. "/songs/blues_01/stems/drums.wav")
+add_audio(bass, fixtures .. "/songs/blues_01/stems/bass.wav")
+add_audio(guitar, fixtures .. "/songs/blues_01/stems/guitar.wav")
+reaper.SetMediaTrackInfo_Value(guitar, "B_MUTE", 1)
+
+local midi = reaper.CreateNewMIDIItemInProj(keys, 0, 20, false)
+local take = reaper.GetActiveTake(midi)
+local function insert(qn, length, channel, pitch, muted)
+  local s = reaper.MIDI_GetPPQPosFromProjQN(take, qn)
+  local e = reaper.MIDI_GetPPQPosFromProjQN(take, qn + length)
+  reaper.MIDI_InsertNote(take, false, muted, s, e, channel, pitch, 90, true)
+end
+for _, qn in ipairs({1, 4, 8, 12, 16, 20, 24, 28}) do insert(qn, 1.5, 0, 60 + qn % 12, false) end
+insert(6, 1, 9, 36, false)   -- a drum note (channel 10): left out
+insert(10, 1, 0, 64, true)   -- a muted note: left out
+reaper.MIDI_Sort(take)
+
+local fx = reaper.TrackFX_AddByName(sideman, "Sideman Reaper Probe", false, -1)
+reaper.GetSet_LoopTimeRange2(0, true, false, 2.0, 12.0, false)
+reaper.Main_SaveProject(0, false)
+
+local function expected_notes()
+  local list = {}
+  local _, count = reaper.MIDI_CountEvts(take)
+  for i = 0, count - 1 do
+    local _, _, muted, sp, ep, channel, pitch, velocity = reaper.MIDI_GetNote(take, i)
+    if not muted and channel ~= 9 then
+      local s = math.max(reaper.MIDI_GetProjTimeFromPPQPos(take, sp), 2.0)
+      local e = math.min(reaper.MIDI_GetProjTimeFromPPQPos(take, ep), 12.0)
+      if e > s then
+        list[#list + 1] = string.format('{"pitch": %d, "start_s": %s, "end_s": %s, "velocity": %d}', pitch,
+          number(s - 2.0), number(e - 2.0), velocity)
+      end
+    end
+  end
+  return "[" .. table.concat(list, ", ") .. "]"
+end
+
+local function finish(reported)
+  local f = io.open(folder .. "/expected.json", "w")
+  local tracks = {}
+  for i = 0, reaper.CountTracks(0) - 1 do
+    local track = reaper.GetTrack(0, i)
+    local _, name = reaper.GetSetMediaTrackInfo_String(track, "P_NAME", "", false)
+    tracks[#tracks + 1] = string.format('{"number": %d, "name": %s, "muted": %s, "own": %s}', i + 1, quote(name),
+      tostring(reaper.GetMediaTrackInfo_Value(track, "B_MUTE") > 0.5), tostring(track == sideman))
+  end
+  local _, _, bpm = reaper.TimeMap_GetTimeSigAtTime(0, 11.0)
+  f:write('{\n "fx_index": ' .. fx .. ',\n "reported": ' .. tostring(reported) .. ',\n "tracks": [' .. table.concat(tracks, ", ") .. '],\n')
+  f:write(' "notes": ' .. expected_notes() .. ',\n')
+  f:write(' "bpm_at_11_s": ' .. number(bpm) .. ',\n "seconds_at_qn_24": ' .. number(reaper.TimeMap2_QNToTime(0, 24)) .. ',\n')
+  f:write(' "media_path": ' .. quote(reaper.GetProjectPathEx(0, "")) .. ',\n')
+  f:write(' "last_undo": ' .. quote(reaper.Undo_CanUndo2(0) or "") .. '\n}\n')
+  f:close()
+  reaper.Main_SaveProject(0, false) -- the project has a file, so this saves without asking, and quitting asks nothing
+  reaper.Main_OnCommand(40004, 0) -- quit
+end
+
+local started = reaper.time_precise()
+local function wait()
+  local f = io.open(report_path, "r")
+  if f then f:close(); finish(true); return end
+  if fx < 0 or reaper.time_precise() - started > 60 then finish(false); return end
+  reaper.defer(wait)
+end
+reaper.defer(wait)
+'''
+
+
+class Checks:
+    def __init__(self) -> None:
+        self.failed = 0
+
+    def check(self, name: str, passed: bool, detail: str = "") -> None:
+        print(f"{'PASS' if passed else 'FAIL'} {name}" + (f": {detail}" if detail and not passed else ""))
+        if not passed:
+            self.failed += 1
+
+
+def compare(report: dict, expected: dict, checks: Checks) -> None:
+    checks.check("the probe is loaded", expected["fx_index"] >= 0, f"TrackFX_AddByName gave {expected['fx_index']}")
+    checks.check("the probe reported", expected["reported"])
+    if not expected["reported"]:
+        return
+    checks.check("REAPER's API is found", report.get("attached") is True)
+    features = report.get("features", {})
+    for name in ("project", "grab", "notes", "tempo_map", "undo", "place", "place_notes", "transport"):
+        checks.check(f"feature {name}", features.get(name) is True)
+    # The probe renamed its own track afterwards; REAPER's list is taken after that.
+    before = [dict(t) for t in expected["tracks"]]
+    for track in before:
+        if track["own"]:
+            track["name"] = "Sideman"
+    checks.check("tracks, muted and own", report.get("tracks") == before, json.dumps(report.get("tracks")))
+    section = report.get("section", {})
+    checks.check("section is the time selection",
+                 section == {"start_s": 2.0, "end_s": 12.0, "source": "time_selection"}, json.dumps(section))
+    grab = report.get("grab", {})
+    checks.check("grab reads 10 s of stereo at 48 kHz",
+                 grab.get("frames") == 480000 and grab.get("channels") == 2 and grab.get("sample_rate") == 48000,
+                 json.dumps(grab))
+    checks.check("grab holds the unmuted tracks' audio",
+                 grab.get("rms_left", 0) > 0.001 and grab.get("rms_right", 0) > 0.001, json.dumps(grab))
+    notes = report.get("notes", [])
+    wanted = expected["notes"]
+    same = len(notes) == len(wanted) and all(
+        a["pitch"] == b["pitch"] and a["velocity"] == b["velocity"] and abs(a["start_s"] - b["start_s"]) < 1e-6
+        and abs(a["end_s"] - b["end_s"]) < 1e-6 for a, b in zip(notes, wanted))
+    checks.check(f"notes in the section through the tempo map ({len(wanted)}, no drum or muted note)", same,
+                 f"{json.dumps(notes)} vs {json.dumps(wanted)}")
+    tempo = report.get("tempo", {})
+    checks.check("tempo map", tempo.get("markers") == 2 and abs(tempo.get("bpm_at_11_s", 0) - expected["bpm_at_11_s"]) < 1e-9
+                 and abs(tempo.get("seconds_at_qn_24", 0) - expected["seconds_at_qn_24"]) < 1e-6, json.dumps(tempo))
+    checks.check("project media folder", report.get("media_path") == expected["media_path"],
+                 f"{report.get('media_path')} vs {expected['media_path']}")
+    own = [t for t in expected["tracks"] if t["own"]]
+    checks.check("edits in one named undo block",
+                 report.get("undo") is True and bool(own) and own[0]["name"] == "Sideman probe"
+                 and expected["last_undo"] == "Sideman probe: rename", expected["last_undo"])
+    checks.check("the API is refused off the message thread", report.get("off_thread") == "not_message_thread",
+                 str(report.get("off_thread")))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--reaper", default=os.environ.get("SIDEMAN_REAPER_BIN"))
+    parser.add_argument("--probe", default=str(DEFAULT_PROBE))
+    parser.add_argument("--keep", action="store_true")
+    args = parser.parse_args()
+    if not args.reaper or not pathlib.Path(args.reaper).is_file():
+        print("acceptance: give --reaper or set SIDEMAN_REAPER_BIN", file=sys.stderr)
+        return 2
+    probe = pathlib.Path(args.probe)
+    if not probe.is_dir():
+        print(f"acceptance: the probe {probe} is not built (target SidemanReaperProbe_VST3)", file=sys.stderr)
+        return 2
+    folder = pathlib.Path(tempfile.mkdtemp(prefix="sideman-t8-"))
+    try:
+        plugins = folder / "plugins"
+        plugins.mkdir()
+        shutil.copytree(probe, plugins / probe.name)
+        (folder / "reaper.ini").write_text(f"[REAPER]\nvstpath={plugins.as_posix()}\n", encoding="utf-8")
+        # REAPER opens an empty project that already has its file: saving then never asks for a name.
+        (folder / "t8.rpp").write_text('<REAPER_PROJECT 0.1 "7.0" 0\n>\n', encoding="utf-8")
+        script = folder / "bridge.lua"
+        script.write_text(LUA.replace("@FIXTURES@", (ROOT / "fixtures").as_posix()).replace("@FOLDER@", folder.as_posix()),
+                          encoding="utf-8")
+        environment = dict(os.environ, SIDEMAN_REAPER_PROBE_REPORT=str(folder / "report.json"))
+        try:
+            subprocess.run([args.reaper, "-cfgfile", str(folder / "reaper.ini"), "-nosplash", "-newinst",
+                            str(folder / "t8.rpp"), str(script)], env=environment, capture_output=True, text=True,
+                           timeout=240, check=False)
+        except subprocess.TimeoutExpired:
+            print("FAIL REAPER did not finish the script within 240 s")
+            return 1
+        expected_file = folder / "expected.json"
+        if not expected_file.exists():
+            print("FAIL REAPER did not run the script")
+            return 1
+        expected = json.loads(expected_file.read_text(encoding="utf-8"))
+        report_file = folder / "report.json"
+        report = json.loads(report_file.read_text(encoding="utf-8")) if report_file.exists() else {}
+        checks = Checks()
+        compare(report, expected, checks)
+        print(f"acceptance: bridge stage, {checks.failed} failed")
+        return 1 if checks.failed else 0
+    finally:
+        if args.keep:
+            print(f"acceptance: kept {folder}")
+        else:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -2,6 +2,7 @@
 
 #include "SidemanCore.h"
 #include "common/HostContext.h"
+#include "reaper/ReaperBridge.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -77,6 +78,11 @@ public:
     // The host's position, published by every audio block; read on the message thread only (one reader).
     [[nodiscard]] HostContext& host() noexcept { return hostContext; }
 
+    // REAPER's extension API in REAPER (VST3), detached elsewhere; message thread only (plan Appendix B).
+    [[nodiscard]] ReaperBridge& reaper() noexcept { return reaperBridge; }
+
+    [[nodiscard]] juce::VST3ClientExtensions* getVST3ClientExtensions() override { return &vst3Extensions; }
+
     [[nodiscard]] juce::AudioProcessorValueTreeState& parameters() noexcept { return state; }
 
 private:
@@ -87,5 +93,23 @@ private:
     std::atomic<float>& songMonitor;
     SidemanCore sidemanCore;
     HostContext hostContext;
+    ReaperBridge reaperBridge{[] { return juce::MessageManager::existsAndIsCurrentThread(); }};
+
+    // Receives the VST3 host application, through which REAPER offers its API.
+    class Vst3Extensions final : public juce::VST3ClientExtensions
+    {
+    public:
+        explicit Vst3Extensions(ReaperBridge& reaperBridge)
+            : bridge(&reaperBridge)
+        {
+        }
+
+        void setIHostApplication(Steinberg::FUnknown* host) override { bridge->attachVst3Host(host); }
+
+    private:
+        ReaperBridge* bridge;
+    };
+
+    Vst3Extensions vst3Extensions{reaperBridge};
 };
 } // namespace sideman

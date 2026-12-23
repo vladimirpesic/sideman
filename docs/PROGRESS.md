@@ -36,7 +36,7 @@
 | P5.6 | Generation settings study | blocked | Needs the owner: listening ratings for every setting, the decisions of §6.11 and the owner-approved plan update. The engine side is ready (prompt routes, polish, check); the study runner `tools/prompts/evaluate.py` and the study-only request settings come with the study run (CPU about 1 min per 10 s take here, or a rented GPU machine) |
 | P5.7 | Evaluation round 1 | blocked | After P5.6: listening ratings of the 282 templates (median ≥ 3.5), `docs/prompts/EVALUATION.md` |
 | P6.1 | HostContext | done | ADR-054. `TempoMap` (gradual changes linear in time, as measured in REAPER), `HostPosition` from JUCE's PositionInfo, `HostContext` with a lock-free triple buffer from `processBlock`; T1 against REAPER's own conversions on five fixture projects (`tools/reaper/record_tempo_maps.py`) |
-| P6.2 | ReaperBridge | todo | |
+| P6.2 | ReaperBridge | review | ADR-055. `sideman-reaper` (functions by name, soft failure, message thread only, undo blocks, audio accessors, notes through the tempo map, media folder, tempo map); T8 bridge stage (`tools/reaper/run_acceptance.sh`, probe VST3) passes on REAPER 7.86. Owner: CLAP route (clap-juce-extensions accessor upstream or fork), AU check on macOS |
 | P6.3 | EngineClient hardening | todo | |
 | P6.4 | TakeStore and StateCodec | todo | |
 | P6.5 | UI kit | todo | |

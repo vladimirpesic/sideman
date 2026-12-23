@@ -1,0 +1,114 @@
+#pragma once
+
+#include "common/Result.h"
+#include "common/TempoMap.h"
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace sideman
+{
+// A track of the REAPER project.
+struct ReaperTrack
+{
+    void* handle = nullptr; // REAPER's MediaTrack*
+    int number = 0;         // 1 for the first track
+    std::string name;
+    bool muted = false;
+    bool own = false; // the track Sideman is on
+};
+
+// The part of the project Grab from project reads (plan §8.5): the time selection, else the loop range, else from the
+// project start for at most the given length.
+struct ReaperSection
+{
+    enum class Source
+    {
+        timeSelection,
+        loop,
+        projectStart,
+    };
+
+    double startSeconds = 0.0;
+    double endSeconds = 0.0;
+    Source source = Source::projectStart;
+};
+
+// A MIDI note of a grabbed track, in seconds from the section's start (notes.json of plan §8.5).
+struct ReaperNote
+{
+    int pitch = 60;
+    double startSeconds = 0.0;
+    double endSeconds = 0.0;
+    int velocity = 100;
+};
+
+// Tracks mixed down by REAPER's audio accessors: interleaved, at the asked sample rate.
+struct GrabbedAudio
+{
+    int sampleRate = 48'000;
+    int channels = 2;
+    std::vector<float> samples;
+};
+
+// What this REAPER offers Sideman (each a group of Appendix B functions, all found by name).
+struct ReaperFeatures
+{
+    bool project = false;  // the project, its tracks and folder
+    bool grab = false;     // audio accessors and the time selection
+    bool notes = false;    // MIDI notes of items
+    bool tempoMap = false; // tempo and time-signature markers
+    bool undo = false;     // undo blocks
+    bool place = false;    // media items from files (Place on track)
+    bool placeNotes = false;
+    bool transport = false; // play from a position
+};
+
+// REAPER's extension API for the plugin (task P6.2, plan Appendix B): found through IReaperHostApplication in the VST3
+// version, each function by name; a missing function turns off only what needs it. Every call must come from the
+// message thread (`onMessageThread` tells); errors "not_in_reaper", "not_message_thread", "reaper_function_missing",
+// "reaper_failed".
+class ReaperBridge
+{
+public:
+    explicit ReaperBridge(std::function<bool()> onMessageThread);
+    ~ReaperBridge();
+
+    ReaperBridge(const ReaperBridge&) = delete;
+    ReaperBridge& operator=(const ReaperBridge&) = delete;
+    ReaperBridge(ReaperBridge&&) = delete;
+    ReaperBridge& operator=(ReaperBridge&&) = delete;
+
+    // VST3: the host's application object (a Steinberg::FUnknown*) from VST3ClientExtensions::setIHostApplication.
+    // Outside REAPER the bridge stays detached.
+    void attachVst3Host(void* hostApplication);
+    [[nodiscard]] bool attached() const noexcept;
+    [[nodiscard]] ReaperFeatures features() const noexcept;
+
+    [[nodiscard]] Result<std::vector<ReaperTrack>> tracks() const;
+    [[nodiscard]] Result<ReaperSection> section(double longestSeconds) const;
+    // The tracks mixed to stereo over the section (CreateTrackAudioAccessor, GetAudioAccessorSamples).
+    [[nodiscard]] Result<GrabbedAudio> readTracks(const std::vector<ReaperTrack>& tracks, const ReaperSection& section,
+                                                  int sampleRate) const;
+    // The unmuted notes of the tracks' MIDI items that sound within the section, positioned through the project's
+    // tempo map (MIDI_GetProjTimeFromPPQPos) and cut to the section; notes on MIDI channel 10 (drums) are left out.
+    [[nodiscard]] Result<std::vector<ReaperNote>> notes(const std::vector<ReaperTrack>& tracks,
+                                                        const ReaperSection& section) const;
+    [[nodiscard]] Result<TempoMap> tempoMap() const;
+    // The project's media folder (GetProjectPathEx).
+    [[nodiscard]] Result<std::string> projectMediaPath() const;
+    [[nodiscard]] Result<void> setTrackName(const ReaperTrack& track, const std::string& name) const;
+    // Runs `edit` inside one undo block called `description` (Undo_BeginBlock2, Undo_EndBlock2).
+    [[nodiscard]] Result<void> undoable(const std::string& description, const std::function<void()>& edit) const;
+
+private:
+    struct Api;
+
+    [[nodiscard]] Result<void> usable(bool feature) const;
+
+    std::function<bool()> onMessageThread;
+    std::unique_ptr<Api> api;
+};
+} // namespace sideman

@@ -33,6 +33,13 @@ components:
     website: https://github.com/ServeurpersoCom/ggml (fork of ggml-org/ggml used by acestep.cpp)
     used_in: sound engine
     licence_file: external/acestep.cpp/ggml/LICENSE
+  - name: REAPER SDK (reaper_vst3_interfaces.h, as copied into JUCE's examples)
+    version: reaper-sdk ec0c1dc
+    licence: zlib
+    copyright: Copyright (c) Cockos Incorporated
+    website: https://github.com/justinfrankel/reaper-sdk
+    used_in: plugin (VST3 in REAPER)
+    licence_file: external/JUCE/examples/Plugins/extern/LICENSE.md
   - name: r8brain-free-src
     version: version-6.5
     licence: MIT

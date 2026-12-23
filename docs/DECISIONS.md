@@ -1300,3 +1300,36 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences:** ReaperBridge (P6.2) reads the project's markers with `CountTempoTimeSigMarkers` /
   `GetTempoTimeSigMarker` and passes them to `TempoMap::fromMarkers`. `record_tempo_maps.py` runs REAPER with a
   temporary resource folder, so the user's configuration is not touched.
+
+## ADR-055: ReaperBridge
+
+- **Date:** 2026-12-23 · **Status:** accepted for VST3; CLAP and AU need the owner · **Task:** P6.2
+- **Context:** Plan P6.2 and Appendix B: REAPER's extension API through `IReaperHostApplication`
+  (`VST3ClientExtensions::setIHostApplication`), functions resolved by name with soft failure, the plugin's track and
+  project, message thread only, undo blocks, audio-accessor reading, the MIDI notes of the grabbed tracks within the
+  section through the tempo map (for the key estimator), the project's media folder; T8 scripts for the bridge.
+- **Decision:**
+  - `sideman-reaper` (`plugins/reaper/ReaperBridge`), linked by the plugin and the T8 probe. It holds the host object as
+    an opaque pointer and calls only virtual functions of the VST3 interfaces (`queryInterface` with REAPER's interface
+    id, `getReaperApi`, `getReaperParent`), so the CLAP and standalone builds, which carry no VST3 code, link it too.
+  - Every Appendix B function used so far is resolved by name at attach; features (project, grab, notes, tempo map,
+    undo, place, place notes, transport) are on only when all their functions exist; every call checks that it runs
+    in REAPER, on the message thread, with its functions and a project (`not_in_reaper`, `not_message_thread`,
+    `reaper_function_missing`, `reaper_failed`).
+  - Grab: the time selection, else the loop range, else the project from its start, at most the requested length;
+    tracks mixed to stereo through audio accessors at the requested rate. Notes: unmuted notes of unmuted MIDI items,
+    channel 10 left out as drums, positioned by `MIDI_GetProjTimeFromPPQPos` (the project's tempo map), cut to their
+    item and to the section, in seconds from the section start. The tempo map comes from the markers (with the
+    project's tempo and time signature before the first). Edits run inside `Undo_BeginBlock2` / `Undo_EndBlock2`.
+  - The processor attaches the bridge in `setIHostApplication`; outside REAPER it stays detached.
+- **Tests (T8):** `tools/reaper/run_acceptance.sh` (`acceptance.py`, standard library) starts REAPER with a temporary
+  resource folder on an empty project file, builds a project from the fixture songs with Lua (a tempo change into 3/4,
+  drums and bass audio, a MIDI item with eight notes, a drum note and a muted note, a muted guitar track, a 2–12 s
+  time selection), loads the test-only VST3 probe (`plugins/tests/reaperprobe`, never shipped), and compares the
+  probe's report with REAPER's own answers: all features, the tracks with muted and own, the section, 10 s of stereo
+  audio at 48 kHz, the five notes in the section (within 1 µs), the tempo map, the media folder, one named undo block,
+  and the refusal off the message thread. It passes on REAPER 7.86 (Linux) in about 2 s.
+- **For the owner:** (1) CLAP: clap-juce-extensions `cacbc07` still does not expose the plugin's `clap_host`; submit
+  the accessor upstream or fork the repository, then the pin names that commit and the CLAP route is added (until
+  then the CLAP version in REAPER works like other hosts). (2) AU in REAPER on macOS: verify the API access and
+  record the features (the T8 probe has a VST3 build only so far). (3) Run T8 on the owner's machine from Phase 7 on.

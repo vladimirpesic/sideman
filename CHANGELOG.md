@@ -101,6 +101,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Host position and tempo map (P6.1): the plugin follows the host's position on every audio block without blocking,
   and converts between seconds, beats and bars as REAPER does, including gradual tempo changes and odd time
   signatures; `tools/reaper/record_tempo_maps.py` records REAPER's own conversions for the tests.
+- REAPER integration (P6.2): in REAPER the VST3 plugin reads the project's tracks, time selection and tempo map,
+  mixes tracks down, takes the MIDI notes of the grabbed tracks for the key estimator and makes its edits undoable in
+  one step; `tools/reaper/run_acceptance.sh` checks it inside REAPER.
 
 ### Changed
 

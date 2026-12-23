@@ -44,6 +44,7 @@ endif()
 target_link_libraries(Sideman
     PRIVATE
         sideman-common
+        sideman-reaper
         juce::juce_audio_processors
         juce::juce_gui_basics
     PUBLIC
