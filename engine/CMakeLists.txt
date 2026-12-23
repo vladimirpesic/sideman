@@ -80,6 +80,7 @@ add_library(sideman-engine-core STATIC
     src/system/Settings.cpp
     src/system/Tiers.cpp
     src/system/Timings.cpp
+    src/transcribe/NoteCreation.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/generated/SchemaTexts.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedManifest.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedTexts.cpp")

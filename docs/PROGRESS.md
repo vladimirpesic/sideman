@@ -50,9 +50,9 @@
 | P7.8 | Persistence | in-progress | Song, description, settings and takes with the project; takes kept on save |
 | P7.9 | Tips, tooltips and tour | in-progress | Catalogue tooltips on every control (`strings::tips`, `ui::tooltipText`); T7 coverage test `editor.Every interactive control…` walks the window with and without takes and with Settings open. Tooltip window (600 ms) drawn in Sideman's look with the tip line; *Show tips and hints*; the three-step tour (`Tour`) with *Show the tour again*. Next: T7 renders after the owner's design review |
 | P7.10 | Design review | todo | |
-| P8.1 | Reference data and weights | todo | |
+| P8.1 | Reference data and weights | in-progress | `tools/transcribe/make_reference.py`, `requirements.lock`, `transcribe-reference.yml`; next: the workflow's run and its outputs committed |
 | P8.2 | Transcriber | todo | |
-| P8.3 | Note events and instrument profiles | todo | |
+| P8.3 | Note events and instrument profiles | in-progress | `engine/src/transcribe/NoteCreation.cpp`: the port of note_creation (onsets, inferred onsets, melodia trick, pitch bends, frame times) with T1 tests on synthetic maps; next: parity with the reference events, the profiles |
 | P8.4 | Quantiser and notation model | in-progress | `notation/src/Quantiser.cpp`, `Spelling.cpp`: every rule of §8.10.5 with T1 tests on composed note lists (ADR-062). Next: tuning on transcribed takes (P8.3) |
 | P8.5 | Notes JSON and writers | in-progress | `NotesJson.cpp` with `notes.schema.json`, `Midi.cpp`, `MusicXml.cpp`; `validate_musicxml.py`, `check_smf.py` with their tests; next: the nightly MuseScore smoke, the owner's MuseScore check |
 | P8.6 | audio.transcribe job | todo | |

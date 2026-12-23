@@ -162,6 +162,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   voice, octave clefs for bass and guitar, a grand staff for keys, spelling by key) and writes the notes JSON
   (`notes.schema.json`), Standard MIDI Files (as played or quantised, with pitch bends) and MusicXML 4.0 scores;
   `tools/ci/validate_musicxml.py` and `check_smf.py` check every file the tests write (ADR-062).
+- Transcriber (P8.1, P8.3, in progress): the reference export of the model's weights and data runs in its own
+  workflow; the engine's note creation (note events from the activation maps, with pitch bends) is in place.
 - Settings (P7.7, in progress): a slide-over from the header with the sound engine's folder and components (status,
   Download, Repair, total on disk), the device, default quality and memory budget, *Hear the first take
   automatically*, *Embed takes in this project* (a project opens complete on another computer), theme (dark,
