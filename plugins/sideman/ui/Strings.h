@@ -140,12 +140,22 @@ inline constexpr const char* chipRemove = "Remove “{chip}”";     // tip.desc
 // The editor's regions (UX_SPEC §9.1).
 namespace editor
 {
-inline constexpr const char* stepListen = "Listen";           // ui.step.listen
-inline constexpr const char* stepDescribe = "Describe";       // ui.step.describe
-inline constexpr const char* stepGenerate = "Generate";       // ui.step.generate
-inline constexpr const char* grab = "Grab from project";      // ui.listen.grab
-inline constexpr const char* drop = "or drop a bounce";       // ui.listen.drop
-inline constexpr const char* listen = "Listen while playing"; // ui.listen.listen
+inline constexpr const char* stepListen = "Listen";                 // ui.step.listen
+inline constexpr const char* stepDescribe = "Describe";             // ui.step.describe
+inline constexpr const char* stepGenerate = "Generate";             // ui.step.generate
+inline constexpr const char* grab = "Grab from project";            // ui.listen.grab
+inline constexpr const char* drop = "or drop a bounce";             // ui.listen.drop
+inline constexpr const char* dropValid = "Drop to use as the song"; // ui.drop.valid
+inline constexpr const char* dropInvalid =
+    "{type} files can't be used. Use WAV, AIFF, FLAC, MP3 or OGG.";                           // ui.drop.invalidFormat
+inline constexpr const char* positionTitle = "Where does this audio start?";                  // ui.drop.positionTitle
+inline constexpr const char* atPlayhead = "At the playhead ({position})";                     // ui.drop.atPlayhead
+inline constexpr const char* atPlayheadBody = "The audio begins where your playhead is.";     // tip.drop.atPlayhead
+inline constexpr const char* atBarOne = "At bar 1";                                           // ui.drop.atBarOne
+inline constexpr const char* atBarOneBody = "The audio begins at the start of your project."; // tip.drop.atBarOne
+inline constexpr const char* positionBar = "bar {n}";
+inline constexpr const char* dropLimit = "Sideman uses the first 4 minutes."; // msg.drop.limit
+inline constexpr const char* listen = "Listen while playing";                 // ui.listen.listen
 inline constexpr const char* listenBody =
     "Records the song from Sideman's sidechain input the next time you press Play."; // tip.listen.listen
 inline constexpr const char* listenTip =
@@ -188,7 +198,19 @@ inline constexpr const char* lengthFromLoop =
 inline constexpr const char* reasonEmpty = "Describe the part, or pick a suggestion."; // ui.generate.reasonEmpty
 inline constexpr const char* reasonEngineNotReady = "Waiting for the sound engine…"; // ui.generate.reasonEngineNotReady
 inline constexpr const char* reasonNoEngineFiles =
-    "Download the sound engine to start."; // ui.generate.reasonNoEngineFiles
+    "Download the sound engine to start.";                 // ui.generate.reasonNoEngineFiles
+inline constexpr const char* moreOptions = "More options"; // ui.generate.moreOptions
+inline constexpr const char* moreOptionsBody =
+    "Finer control over how Sideman follows your description."; // tip.generate.moreOptions
+inline constexpr const char* performance = "Performance";       // ui.options.performance
+inline constexpr const char* performanceBody =
+    "“New each time” gives fresh takes; “Keep” reuses one performance so you hear exactly what a description change "
+    "does."; // tip.generate.performance
+inline constexpr const char* newEachTime = "New each time";
+inline constexpr const char* keepSeed = "Keep #{seed}"; // ui.options.keepSeed
+inline constexpr const char* keep = "Keep";
+inline constexpr const char* resetOptions = "Reset to defaults";                            // ui.options.reset
+inline constexpr const char* resetOptionsBody = "Sets the options back to their defaults."; // tip.generate.reset
 inline constexpr const char* reasonLowMemory = "This computer has too little memory for songs over 60 seconds. Capture "
                                                "a shorter section.";       // ui.generate.reasonLowMemory
 inline constexpr const char* takesEmpty = "Your takes appear here.";       // ui.takes.empty
@@ -207,15 +229,19 @@ inline constexpr const char* placeTip = "Undo in REAPER with Ctrl/Cmd+Z.";
 inline constexpr const char* dragHint = "Drag a take onto any track to place it."; // ui.takes.dragHint
 inline constexpr const char* audioMissing = "Audio missing";                       // ui.takes.audioMissing
 inline constexpr const char* menuCopy = "Copy description";                        // ui.takes.menuCopy
-inline constexpr const char* menuDetails = "Details";                              // ui.takes.menuDetails
-inline constexpr const char* menuShow = "Show in folder";                          // ui.takes.menuShow
-inline constexpr const char* menuRemove = "Remove";                                // ui.takes.menuRemove
-inline constexpr const char* detailsTitle = "Take {n} · {Instrument}";             // ui.takes.detailsTitle
-inline constexpr const char* detailsDescription = "Description: {description}";    // ui.takes.detailsDescription
-inline constexpr const char* detailsQuality = "Quality: {quality}";                // ui.takes.detailsQuality
-inline constexpr const char* detailsSeed = "Performance: #{seed}";                 // ui.takes.detailsSeed
-inline constexpr const char* detailsMadeAt = "Made at {bpm} BPM, {metre}, {key}";  // ui.takes.detailsMadeAt
-inline constexpr const char* detailsWhen = "Made {date and time}";                 // ui.takes.detailsWhen
+inline constexpr const char* menuRefine = "Refine this take";                      // ui.takes.menuRefine
+inline constexpr const char* refineBody =
+    "Loads this take's description and keeps its performance, so only your changes are heard."; // tip.takes.refine
+inline constexpr const char* refineTip = "Also the way to render a Draft idea in Best.";
+inline constexpr const char* menuDetails = "Details";                             // ui.takes.menuDetails
+inline constexpr const char* menuShow = "Show in folder";                         // ui.takes.menuShow
+inline constexpr const char* menuRemove = "Remove";                               // ui.takes.menuRemove
+inline constexpr const char* detailsTitle = "Take {n} · {Instrument}";            // ui.takes.detailsTitle
+inline constexpr const char* detailsDescription = "Description: {description}";   // ui.takes.detailsDescription
+inline constexpr const char* detailsQuality = "Quality: {quality}";               // ui.takes.detailsQuality
+inline constexpr const char* detailsSeed = "Performance: #{seed}";                // ui.takes.detailsSeed
+inline constexpr const char* detailsMadeAt = "Made at {bpm} BPM, {metre}, {key}"; // ui.takes.detailsMadeAt
+inline constexpr const char* detailsWhen = "Made {date and time}";                // ui.takes.detailsWhen
 inline constexpr const char* keyNone = "no key";
 inline constexpr const char* undo = "Undo";                             // ui.common.undo
 inline constexpr const char* takeDeleted = "Take {n} deleted.";         // msg.takes.deleted

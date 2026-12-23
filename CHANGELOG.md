@@ -137,6 +137,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   write a 24-bit WAV at the host's rate named after the instrument, tempo, key and take; in REAPER *Place on track*
   (copied into the project's media folder, one undo step) and ▶ play from the take's start; a toast when a
   generation is cancelled instead of an error.
+- A dropped bounce is placed where it starts ("At the playhead (bar 17)" or "At bar 1") with the tempo and metre
+  there; dragging a file over the window says whether it can be used. *More options* keeps a performance (Keep
+  #seed) or makes a new one each time; *Refine this take* loads a take's description and quality and keeps its
+  performance (P7.2, P7.5, P7.6).
 - Settings (P7.7, in progress): a slide-over from the header with the sound engine's folder and components (status,
   Download, Repair, total on disk), the device, default quality and memory budget, *Hear the first take
   automatically*, *Embed takes in this project* (a project opens complete on another computer), theme (dark,

@@ -373,13 +373,116 @@ bool ListenRegion::isInterestedInFileDrag(const juce::StringArray& files)
     return files.size() == 1;
 }
 
-void ListenRegion::filesDropped(const juce::StringArray& files, int /*x*/, int /*y*/)
+void ListenRegion::fileDragEnter(const juce::StringArray& files, int /*x*/, int /*y*/)
 {
-    banner.reset();
     const juce::File file(files[0]);
-    if (auto used = session.useFile(file); !used.ok())
+    drag = session.canRead(file) ? Drag::valid : Drag::invalid;
+    dragType = file.getFileExtension().trimCharactersAtStart(".").toUpperCase();
+    repaint();
+}
+
+void ListenRegion::fileDragExit(const juce::StringArray& /*files*/)
+{
+    drag = Drag::none;
+    repaint();
+}
+
+namespace
+{
+// The position popover after a drop: at the playhead, or at bar 1.
+class DropStart final : public juce::Component
+{
+public:
+    DropStart(const juce::String& playhead, std::function<void(bool atPlayhead)> choose)
+        : chosen(std::move(choose))
+        , here(ui::SidemanButton::Kind::secondary, utf8(strings::editor::atPlayhead).replace("{position}", playhead))
+        , barOne(ui::SidemanButton::Kind::secondary, utf8(strings::editor::atBarOne))
+    {
+        here.setTooltip(utf8(strings::editor::atPlayhead).replace("{position}", playhead) + "\n"
+                        + utf8(strings::editor::atPlayheadBody));
+        barOne.setTooltip(utf8(strings::editor::atBarOne) + "\n" + utf8(strings::editor::atBarOneBody));
+        here.onClick = [this]
+        {
+            done(true);
+        };
+        barOne.onClick = [this]
+        {
+            done(false);
+        };
+        addAndMakeVisible(here);
+        addAndMakeVisible(barOne);
+        setSize(std::max(promptWidth, here.idealWidth() + barOne.idealWidth() + (3 * promptPadding)), promptHeight);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& look = ui::lookOf(*this, &fallbackLook.get());
+        g.setColour(look.palette().textPrimary);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::bodyStrong)));
+        g.drawText(utf8(strings::editor::positionTitle),
+                   getLocalBounds().reduced(promptPadding).removeFromTop(titleHeight),
+                   juce::Justification::centredLeft);
+    }
+
+    void resized() override
+    {
+        auto row = getLocalBounds().reduced(promptPadding).removeFromBottom(here.idealHeight());
+        here.setBounds(row.removeFromLeft(here.idealWidth()));
+        row.removeFromLeft(promptPadding);
+        barOne.setBounds(row.removeFromLeft(barOne.idealWidth()));
+    }
+
+private:
+    static constexpr int promptWidth = 340;
+    static constexpr int promptHeight = 96;
+    static constexpr int promptPadding = 12;
+    static constexpr int titleHeight = 22;
+
+    void done(bool atPlayhead)
+    {
+        chosen(atPlayhead);
+        if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+            box->dismiss();
+    }
+
+    std::function<void(bool)> chosen;
+    ui::SidemanButton here;
+    ui::SidemanButton barOne;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
+} // namespace
+
+void ListenRegion::askStart(const juce::File& file)
+{
+    const auto playhead = session.playhead();
+    const auto position = playhead.bar ? utf8(strings::editor::positionBar).replace("{n}", juce::String(*playhead.bar))
+                                       : ui::minutesAndSeconds(playhead.seconds);
+    auto prompt = std::make_unique<DropStart>(
+        position,
+        [safe = juce::Component::SafePointer<ListenRegion>(this), file, start = playhead.seconds](bool atPlayhead)
+        {
+            if (auto* self = safe.getComponent())
+                self->useFile(file, atPlayhead ? start : 0.0);
+        });
+    juce::CallOutBox::launchAsynchronously(std::move(prompt), getScreenBounds().withHeight(getHeight() / 2), nullptr);
+}
+
+void ListenRegion::useFile(const juce::File& file, double startSeconds)
+{
+    if (auto used = session.useFile(file, startSeconds); !used.ok())
         showError(used.error(), file.getFileName());
     resized();
+}
+
+void ListenRegion::filesDropped(const juce::StringArray& files, int /*x*/, int /*y*/)
+{
+    const bool usable = drag == Drag::valid;
+    drag = Drag::none;
+    repaint();
+    if (!usable)
+        return;
+    banner.reset();
+    askStart(juce::File(files[0]));
 }
 
 void ListenRegion::paint(juce::Graphics& g)
@@ -387,6 +490,19 @@ void ListenRegion::paint(juce::Graphics& g)
     const auto& look = ui::lookOf(*this, &fallbackLook.get());
     const auto& palette = look.palette();
     const auto& song = session.song();
+    if (drag != Drag::none)
+    {
+        // A file over the window: the region says what a drop does (UX_SPEC §6.4).
+        const bool valid = drag == Drag::valid;
+        g.setColour(valid ? palette.accent : palette.danger);
+        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(1.0f), ui::tokens::radius::medium, 2.0f);
+        g.setColour(valid ? palette.textPrimary : palette.danger);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::bodyStrong)));
+        g.drawText(valid ? utf8(strings::editor::dropValid)
+                         : utf8(strings::editor::dropInvalid).replace("{type}", dragType),
+                   getLocalBounds(), juce::Justification::centred);
+        return;
+    }
     if (stripShown())
         paintStrip(g);
     if (song.state == Session::SongState::none)
@@ -419,12 +535,12 @@ void ListenRegion::paint(juce::Graphics& g)
             g.fillRect(box.getX() + static_cast<float>(x), box.getCentreY() - half, 1.0f, std::max(1.0f, half * 2.0f));
         }
     }
-    if (song.state == Session::SongState::analysing || song.listenedToLimit)
+    if (song.state == Session::SongState::analysing || song.cutAtLimit)
     {
         g.setColour(palette.textSecondary);
         g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
-        g.drawText(utf8(song.state == Session::SongState::analysing ? strings::phase::listening
-                                                                    : strings::editor::listenLimit),
+        const auto* limit = song.source == "listen" ? strings::editor::listenLimit : strings::editor::dropLimit;
+        g.drawText(utf8(song.state == Session::SongState::analysing ? strings::phase::listening : limit),
                    tempo.getBounds().withX(style.getRight() + gap).withRight(getWidth()),
                    juce::Justification::centredLeft);
     }

@@ -130,6 +130,96 @@ private:
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
 
+// The More options popover (UX_SPEC §7.7): Performance (New each time or Keep #seed) and Reset to defaults; the options
+// that depend on the generation settings study come with it (P5.6).
+class OptionsPopover final
+    : public juce::Component
+    , private juce::ChangeListener
+{
+public:
+    explicit OptionsPopover(Session& songSession)
+        : session(songSession)
+        , performance(utf8(strings::editor::performance),
+                      {utf8(strings::editor::newEachTime), utf8(strings::editor::keep)},
+                      ui::SegmentedControl::Size::small)
+        , reset(ui::SidemanButton::Kind::text, utf8(strings::editor::resetOptions))
+    {
+        performance.setTooltip(utf8(strings::editor::performance) + "\n" + utf8(strings::editor::performanceBody));
+        performance.onChange(
+            [this](int index)
+            {
+                if (index == 1)
+                    session.keepPerformance();
+                else
+                    session.newPerformanceEachTime();
+            });
+        reset.setTooltip(utf8(strings::editor::resetOptions) + "\n" + utf8(strings::editor::resetOptionsBody));
+        reset.onClick = [this]
+        {
+            session.newPerformanceEachTime();
+        };
+        addAndMakeVisible(performance);
+        addAndMakeVisible(reset);
+        session.changes().addChangeListener(this);
+        update();
+        setSize(optionsWidth, optionsHeight);
+    }
+
+    ~OptionsPopover() override { session.changes().removeChangeListener(this); }
+
+    OptionsPopover(const OptionsPopover&) = delete;
+    OptionsPopover& operator=(const OptionsPopover&) = delete;
+    OptionsPopover(OptionsPopover&&) = delete;
+    OptionsPopover& operator=(OptionsPopover&&) = delete;
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& look = ui::lookOf(*this, &fallbackLook.get());
+        auto area = getLocalBounds().reduced(optionsPadding);
+        g.setColour(look.palette().textPrimary);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::bodyStrong)));
+        g.drawText(utf8(strings::editor::moreOptions), area.removeFromTop(rowHeight), juce::Justification::centredLeft);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
+        g.drawText(utf8(strings::editor::performance), area.removeFromTop(rowHeight), juce::Justification::centredLeft);
+        if (const auto seed = session.keptPerformance())
+        {
+            g.setColour(look.palette().textSecondary);
+            g.drawText(utf8(strings::editor::keepSeed).replace("{seed}", juce::String(*seed)),
+                       performance.getBounds().translated(0, rowHeight), juce::Justification::centredRight);
+        }
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced(optionsPadding);
+        area.removeFromTop(rowHeight);
+        auto row = area.removeFromTop(rowHeight);
+        performance.setBounds(row.removeFromRight(performance.idealWidth())
+                                  .withSizeKeepingCentre(performance.idealWidth(), performance.idealHeight()));
+        area.removeFromTop(rowHeight);
+        reset.setBounds(area.removeFromBottom(reset.idealHeight()).withWidth(reset.idealWidth()));
+    }
+
+private:
+    static constexpr int optionsWidth = 320;
+    static constexpr int optionsHeight = 150;
+    static constexpr int optionsPadding = 14;
+    static constexpr int rowHeight = 26;
+
+    void changeListenerCallback(juce::ChangeBroadcaster* /*source*/) override { update(); }
+
+    void update()
+    {
+        performance.setSelected(session.keptPerformance() ? 1 : 0, juce::dontSendNotification);
+        repaint();
+    }
+
+    Session& session;
+    ui::SegmentedControl performance;
+    ui::SidemanButton reset;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
+
 GenerateRegion::GenerateRegion(Session& songSession, SidemanCore& sidemanCore, ModelSetup& modelSetup,
                                ui::Toast& toasts)
     : session(songSession)
@@ -144,7 +234,13 @@ GenerateRegion::GenerateRegion(Session& songSession, SidemanCore& sidemanCore, M
               utf8(strings::editor::lengthChoices.at(2)), utf8(strings::editor::lengthChoices.at(3))})
     , generate(ui::SidemanButton::Kind::primary, utf8(strings::editor::generate))
     , cancel(ui::SidemanButton::Kind::secondary, utf8(strings::editor::cancel))
+    , options(ui::SidemanButton::Kind::text, utf8(strings::editor::moreOptions), ui::tokens::icons::moreOptions)
 {
+    options.setTooltip(utf8(strings::editor::moreOptions) + "\n" + utf8(strings::editor::moreOptionsBody));
+    options.onClick = [this]
+    {
+        showOptions();
+    };
     quality.onChange([this](int index) { session.setQuality(qualities.at(static_cast<std::size_t>(index))); });
     takes.onChange([this](int index) { session.setTakeCount(index + 1); });
     length.onChange([this](int index)
@@ -164,8 +260,8 @@ GenerateRegion::GenerateRegion(Session& songSession, SidemanCore& sidemanCore, M
     {
         session.cancelGeneration();
     };
-    for (auto* component :
-         std::initializer_list<juce::Component*>{&quality, &takes, &length, &generate, &cancel, &ring, &phases})
+    for (auto* component : std::initializer_list<juce::Component*>{&quality, &takes, &length, &options, &generate,
+                                                                   &cancel, &ring, &phases})
         addChildComponent(component);
     session.changes().addChangeListener(this);
     core.statusBroadcaster().addChangeListener(this);
@@ -233,7 +329,7 @@ void GenerateRegion::updateSpan()
 void GenerateRegion::update()
 {
     const bool busy = !session.generation().jobId.empty();
-    for (auto* control : std::initializer_list<juce::Component*>{&quality, &takes, &generate})
+    for (auto* control : std::initializer_list<juce::Component*>{&quality, &takes, &options, &generate})
         control->setVisible(!busy);
     updateSpan();
     for (auto* progress : std::initializer_list<juce::Component*>{&cancel, &ring, &phases})
@@ -276,6 +372,12 @@ void GenerateRegion::update()
         showFailure();
     resized();
     repaint();
+}
+
+void GenerateRegion::showOptions()
+{
+    juce::CallOutBox::launchAsynchronously(std::make_unique<OptionsPopover>(session), options.getScreenBounds(),
+                                           nullptr);
 }
 
 void GenerateRegion::askForSketch()
@@ -358,7 +460,7 @@ juce::Rectangle<int> GenerateRegion::rowArea() const
 
 int GenerateRegion::rowEnd() const
 {
-    return length.isVisible() ? length.getRight() : takes.getRight();
+    return options.getRight();
 }
 
 void GenerateRegion::paint(juce::Graphics& g)
@@ -396,6 +498,14 @@ void GenerateRegion::resized()
                     takes.idealHeight());
     length.setBounds(takes.getRight() + gap, centreY - (length.idealHeight() / 2), length.idealWidth(),
                      length.idealHeight());
+    // After Length, or after the selection's or loop's length when the part covers one.
+    int optionsX = (length.isVisible() ? length.getRight() : takes.getRight()) + gap;
+    if (spanText.isNotEmpty())
+    {
+        const juce::Font caption(ui::lookOf(*this, &fallbackLook.get()).typography().font(ui::tokens::type::caption));
+        optionsX += static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(caption, spanText))) + gap;
+    }
+    options.setBounds(optionsX, centreY - (options.idealHeight() / 2), options.idealWidth(), options.idealHeight());
     const auto generateWidth = std::max(generate.idealWidth(), 140);
     generate.setBounds(area.getRight() - generateWidth, centreY - (generate.idealHeight() / 2), generateWidth,
                        generate.idealHeight());

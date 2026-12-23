@@ -170,12 +170,17 @@ public:
     void paint(juce::Graphics& g) override;
     void resized() override;
     bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void fileDragEnter(const juce::StringArray& files, int x, int y) override;
+    void fileDragExit(const juce::StringArray& files) override;
     void filesDropped(const juce::StringArray& files, int x, int y) override;
 
 private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     void update();
     void showError(const Error& error, const juce::String& fileName, bool fromListening = false);
+    // After a drop: where does the audio start (UX_SPEC §6.4)?
+    void askStart(const juce::File& file);
+    void useFile(const juce::File& file, double startSeconds);
     // Listen while playing: the pulsing dot and the live waveform move while it waits or listens.
     void timerCallback() override;
     void paintListening(juce::Graphics& g, juce::Rectangle<int> area) const;
@@ -189,6 +194,14 @@ private:
     ModelSetup& setup;
     ui::SidemanButton stripAction;
     std::unique_ptr<ui::Banner> downloadBanner;
+    enum class Drag
+    {
+        none,
+        valid,
+        invalid,
+    };
+    Drag drag = Drag::none;
+    juce::String dragType; // the file type that cannot be used
     std::string bannerFor; // the error the download banner shows
     juce::Rectangle<int> stripArea;
     ui::SidemanButton grab;
@@ -302,6 +315,8 @@ private:
     void showFailure();
     // Without a song and without the sketch performer: the popover that offers its download (UX_SPEC §6.8).
     void askForSketch();
+    // More options (UX_SPEC §7.7): Performance and Reset to defaults.
+    void showOptions();
 
     Session& session;
     SidemanCore& core;
@@ -315,6 +330,7 @@ private:
     juce::String spanText;       // the selection or loop the part covers, in place of Length
     ui::SidemanButton generate;
     ui::SidemanButton cancel;
+    ui::SidemanButton options;
     ui::ProgressRing ring;
     ui::PhaseList phases;
     juce::String reason;
@@ -349,6 +365,7 @@ private:
     // A card's actions (`number` is the take's number in the tray).
     void deleteTake(const std::string& id, int number);
     void copyDescription(const std::string& id);
+    void refineTake(const std::string& id);
     void placeTake(const std::string& id, int number);
     void showDetails(const std::string& id, int number, juce::Component& card);
     void showInFolder(const std::string& id);

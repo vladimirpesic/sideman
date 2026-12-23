@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace sideman
@@ -145,6 +146,7 @@ void Session::restore(const SessionState& state)
             qualityName = root["quality"].asString().value_or(qualityName);
             count = std::clamp(static_cast<int>(root["takes"].asInt64().value_or(count)), 1, 3);
             lengthSeconds = root["part_length_s"].asNumber().value_or(lengthSeconds);
+            keptSeed = root["kept_seed"].asInt64();
             current.state = current.file.existsAsFile() ? SongState::ready : SongState::none;
             if (auto reader = std::unique_ptr<juce::AudioFormatReader>(formats.createReaderFor(current.file)))
             {
@@ -179,6 +181,10 @@ void Session::persist()
         .set("quality", qualityName)
         .set("takes", count)
         .set("part_length_s", lengthSeconds);
+    if (keptSeed)
+        root.set("kept_seed", *keptSeed);
+    else
+        root.setNull("kept_seed");
     if (current.keyscale)
         root.set("keyscale", *current.keyscale);
     else
@@ -201,7 +207,21 @@ juce::File Session::newInputFolder() const
     return storage.value_or(StorageLocations{}).cache.getChildFile("inputs").getChildFile(TakeStore::newId());
 }
 
-Result<void> Session::useFile(const juce::File& file)
+bool Session::canRead(const juce::File& file)
+{
+    return formats.findFormatForFileExtension(file.getFileExtension()) != nullptr;
+}
+
+Session::Playhead Session::playhead() const
+{
+    const auto position = hostNow();
+    Playhead result{.seconds = std::max(0.0, position.seconds.value_or(0.0)), .bar = std::nullopt};
+    if (position.quarterNotes)
+        result.bar = host.barAt(position).bar;
+    return result;
+}
+
+Result<void> Session::useFile(const juce::File& file, double startSeconds)
 {
     const std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
     if (reader == nullptr)
@@ -212,13 +232,17 @@ Result<void> Session::useFile(const juce::File& file)
         return makeError("song_too_short", std::to_string(static_cast<int>(seconds)));
     juce::AudioBuffer<float> audio(static_cast<int>(std::min(reader->numChannels, 2U)), static_cast<int>(frames));
     reader->read(&audio, 0, audio.getNumSamples(), 0, true, true);
+    // The tempo and metre where the audio starts: the project's (REAPER), else the host's.
     const auto position = hostNow();
+    const auto map = host.mapFor(position);
     Song song;
     song.source = "file";
     song.name = file.getFileName().toStdString();
-    song.startSeconds = 0.0;
-    song.bpm = position.bpm.value_or(defaultBpm);
-    song.signature = position.signature.value_or(TimeSignature{});
+    song.startSeconds = std::max(0.0, startSeconds);
+    song.bpm = host.hasProjectTempoMap() ? map.bpmAt(song.startSeconds) : position.bpm.value_or(defaultBpm);
+    song.signature =
+        host.hasProjectTempoMap() ? map.signatureAt(song.startSeconds) : position.signature.value_or(TimeSignature{});
+    song.cutAtLimit = reader->lengthInSamples > frames; // cut to the first four minutes
     return analyse(std::move(song), audio, reader->sampleRate, {});
 }
 
@@ -412,7 +436,7 @@ void Session::finishListening()
     song.startSeconds = start.seconds;
     song.bpm = start.bpm;
     song.signature = start.signature;
-    song.listenedToLimit = capture->ending == SongRecorder::Ending::limit;
+    song.cutAtLimit = capture->ending == SongRecorder::Ending::limit;
     std::vector<float*> channels;
     for (auto& channel : capture->channels)
         channels.push_back(channel.data());
@@ -454,6 +478,40 @@ void Session::applyDefaults(const std::string& quality, int takes)
         return;
     qualityName = quality;
     count = std::clamp(takes, 1, 3);
+    announce();
+}
+
+void Session::keepPerformance()
+{
+    const auto& all = store.all();
+    if (const auto* selected = store.find(active))
+        keptSeed = selected->seed;
+    else if (!all.empty())
+        keptSeed = all.back().seed;
+    else
+        keptSeed = juce::Random::getSystemRandom().nextInt(std::numeric_limits<int>::max()); // a new number, kept
+    persist();
+    announce();
+}
+
+void Session::newPerformanceEachTime()
+{
+    keptSeed.reset();
+    persist();
+    announce();
+}
+
+void Session::refineTake(const std::string& id)
+{
+    const auto* take = store.find(id);
+    if (take == nullptr)
+        return;
+    part = take->instrument;
+    text = take->captionUsed;
+    qualityName = take->quality;
+    settingsChosen = true;
+    keptSeed = take->seed;
+    persist();
     announce();
 }
 
@@ -566,6 +624,8 @@ Result<void> Session::generate()
         .set("time_signature", signatureText(next.signature))
         .set("quality", qualityName)
         .set("takes", count);
+    if (keptSeed)
+        params.set("seed", *keptSeed); // Keep: the same performance, so only the words change
     next.jobId = core.submitJob("audio.generate", writer.toString());
     next.phase = "preparing";
     running = std::move(next);

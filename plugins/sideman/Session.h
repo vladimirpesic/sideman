@@ -58,9 +58,9 @@ public:
         std::vector<std::string> genres; // the style chip
         std::string analysisId;
         SongState state = SongState::none;
-        std::string error;            // the failure's error code
-        std::vector<float> overview;  // peak per 1/100 s for the song card's waveform
-        bool listenedToLimit = false; // Listen while playing stopped at four minutes
+        std::string error;           // the failure's error code
+        std::vector<float> overview; // peak per 1/100 s for the song card's waveform
+        bool cutAtLimit = false;     // only its first four minutes are used (a long file, or listening that long)
     };
 
     enum class ListenState
@@ -135,7 +135,19 @@ public:
 
     // A dropped audio file, decoded and stored in the cache (its first four minutes), then analysed. Errors
     // "unreadable_audio", and "song_too_short" with the song's whole seconds as its message.
-    Result<void> useFile(const juce::File& file);
+    // `startSeconds` is where the audio starts in the project (the playhead or bar 1, UX_SPEC §6.4).
+    Result<void> useFile(const juce::File& file, double startSeconds = 0.0);
+    // Whether a dropped file can be used (its extension is one Sideman reads).
+    [[nodiscard]] bool canRead(const juce::File& file);
+
+    // Where the playhead is: its time, and its bar when the host reports musical position.
+    struct Playhead
+    {
+        double seconds = 0.0;
+        std::optional<int> bar;
+    };
+
+    [[nodiscard]] Playhead playhead() const;
     // REAPER only: the unmuted tracks except Sideman's own over the time selection (else the loop, else the project
     // start), mixed by REAPER, with their MIDI notes for the key estimator; then analysed.
     Result<void> grabFromProject();
@@ -174,6 +186,16 @@ public:
     [[nodiscard]] int takeCount() const noexcept { return count; }
 
     void setTakeCount(int takes);
+
+    // More options → Performance (UX_SPEC §7.7): New each time (nothing) or Keep #seed, which every take then uses.
+    [[nodiscard]] std::optional<std::int64_t> keptPerformance() const noexcept { return keptSeed; }
+
+    // Keep: the selected take's performance, else the last take's, else a new number.
+    void keepPerformance();
+    void newPerformanceEachTime();
+    // Refine this take (UX_SPEC §6.9): its description, instrument and quality, keeping its performance.
+    void refineTake(const std::string& id);
+
     // The computer's defaults (plan §8.7: the tier's quality; 1 take on the processor, 2 on a graphics card), for a
     // project that has not chosen its own.
     void applyDefaults(const std::string& quality, int takes);
@@ -259,6 +281,7 @@ private:
     std::string qualityName = "good";
     int count = 2;
     bool settingsChosen = false; // quality and takes come from the project or the user, not the defaults
+    std::optional<std::int64_t> keptSeed;
     double lengthSeconds = defaultPartSeconds;
     Generation running;
     std::string projectId;

@@ -45,9 +45,19 @@ juce::String qualityName(const std::string& quality)
 class TakeDetails final : public juce::Component
 {
 public:
-    TakeDetails(const TakeInfo& take, int number, std::function<void()> onCopy)
+    TakeDetails(const TakeInfo& take, int number, std::function<void()> onCopy, std::function<void()> onRefine)
         : copy(ui::SidemanButton::Kind::secondary, utf8(strings::editor::menuCopy), ui::tokens::icons::copy)
+        , refine(ui::SidemanButton::Kind::secondary, utf8(strings::editor::menuRefine))
     {
+        refine.setTooltip(utf8(strings::editor::menuRefine) + "\n" + utf8(strings::editor::refineBody) + "\n"
+                          + utf8(strings::editor::refineTip));
+        refine.onClick = [this, onRefine = std::move(onRefine)]
+        {
+            onRefine();
+            if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+                box->dismiss();
+        };
+        addAndMakeVisible(refine);
         namespace text = strings::editor;
         title = utf8(text::detailsTitle)
                     .replace("{n}", juce::String(number))
@@ -93,7 +103,10 @@ public:
     void resized() override
     {
         const auto area = getLocalBounds().reduced(detailsPadding);
-        copy.setBounds(area.getX(), area.getBottom() - copy.idealHeight(), copy.idealWidth(), copy.idealHeight());
+        refine.setBounds(area.getX(), area.getBottom() - refine.idealHeight(), refine.idealWidth(),
+                         refine.idealHeight());
+        copy.setBounds(refine.getRight() + gap, area.getBottom() - copy.idealHeight(), copy.idealWidth(),
+                       copy.idealHeight());
     }
 
 private:
@@ -109,6 +122,7 @@ private:
     juce::String title;
     juce::StringArray lines;
     ui::SidemanButton copy;
+    ui::SidemanButton refine;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
 } // namespace
@@ -244,6 +258,7 @@ private:
         else
         {
             menu.addItem(utf8(strings::editor::menuDetails), [this] { owner.showDetails(id, index, *this); });
+            menu.addItem(utf8(strings::editor::menuRefine), [this] { owner.refineTake(id); });
             menu.addItem(utf8(strings::editor::menuCopy), [this] { owner.copyDescription(id); });
             if (owner.session.canPlace())
                 menu.addItem(utf8(strings::editor::place), [this] { owner.placeTake(id, index); });
@@ -360,6 +375,11 @@ void TakesRegion::copyDescription(const std::string& id)
     toast.show(utf8(strings::editor::descriptionCopied));
 }
 
+void TakesRegion::refineTake(const std::string& id)
+{
+    session.refineTake(id); // Describe and Generate follow the session
+}
+
 void TakesRegion::placeTake(const std::string& id, int number)
 {
     if (const auto placed = session.placeTake(id); !placed.ok())
@@ -376,7 +396,8 @@ void TakesRegion::showDetails(const std::string& id, int number, juce::Component
     const auto found = std::ranges::find(all, id, &TakeInfo::id);
     if (found == all.end())
         return;
-    auto details = std::make_unique<TakeDetails>(*found, number, [this, id] { copyDescription(id); });
+    auto details = std::make_unique<TakeDetails>(
+        *found, number, [this, id] { copyDescription(id); }, [this, id] { refineTake(id); });
     juce::CallOutBox::launchAsynchronously(std::move(details), card.getScreenBounds(), nullptr);
 }
 
