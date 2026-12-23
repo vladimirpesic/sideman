@@ -6,6 +6,7 @@
 #include "Session.h"
 #include "SidemanCore.h"
 #include "TakePlayer.h"
+#include "common/DiscoveryFile.h"
 #include "common/EngineLauncher.h"
 #include "common/HostContext.h"
 #include "common/StorageLocations.h"
@@ -17,9 +18,18 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdint>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <string>
+
+#if !defined(_WIN32)
+#include <csignal>
+#endif
 
 namespace
 {
@@ -162,3 +172,80 @@ TEST_CASE("A take's notes are written out, exported as MIDI and a score, and kep
     }
     stopEngine(storage.locations());
 }
+
+#if !defined(_WIN32)
+namespace
+{
+// Three minutes of a sine at 22 050 Hz, long enough to be stopped while its notes are written out.
+void writeLongTake(const juce::File& take)
+{
+    REQUIRE(take.getParentDirectory().createDirectory());
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream>(take);
+    auto writer = wav.createWriterFor(
+        stream, juce::AudioFormatWriterOptions{}.withSampleRate(22'050).withNumChannels(1).withBitsPerSample(16));
+    REQUIRE(writer != nullptr);
+    juce::AudioBuffer<float> line(1, 22'050 * 180);
+    for (int i = 0; i < line.getNumSamples(); ++i)
+        line.setSample(0, i, 0.3f * std::sin(static_cast<float>(i) * 0.05f));
+    REQUIRE(writer->writeFromAudioSampleBuffer(line, 0, line.getNumSamples()));
+}
+
+// Waits until the engine runs the instance's transcription, then kills the engine.
+void killEngineWhileTranscribing(Instance& instance, const sideman::StorageLocations& locations)
+{
+    const auto transcribing = [&instance]
+    {
+        const auto jobs = instance.core.jobs().jobs();
+        return std::ranges::any_of(jobs,
+                                   [](const sideman::TrackedJob& job)
+                                   {
+                                       return job.type == "audio.transcribe" && job.engineJobId
+                                              && job.status.state == sideman::JobStatus::State::running;
+                                   });
+    };
+    REQUIRE(runUntil(transcribing, 1min));
+    const auto engine = sideman::readDiscoveryFile(locations.discoveryFile(sideman::product::engineProtocol));
+    REQUIRE(engine.ok());
+    REQUIRE(::kill(static_cast<pid_t>(engine.value().pid), SIGKILL) == 0);
+}
+} // namespace
+
+TEST_CASE("When the engine stops while notes are written out, the take reports it and writes them out again",
+          "[session][notes]")
+{
+    // Plan P10.2: the engine killed during a transcription. The take's audio is untouched, the failure shows once,
+    // and Write out notes again starts a new engine.
+    const sideman::test::ScopedTestStorage storage;
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const auto take = storage.locations().cache.getChildFile("results/long-job/take1.wav");
+    writeLongTake(take);
+    const auto before = take.getSize();
+    {
+        Instance instance(storage.locations());
+        auto& session = instance.session;
+        // Not the active take, so its audio is not loaded for playback first.
+        session.restore({.projectId = "engine-stops",
+                         .songJson = std::nullopt,
+                         .takes = {takeAt(take, "long-take", "bass")},
+                         .activeTakeId = std::nullopt,
+                         .embedTakes = false,
+                         .embedded = {}});
+        REQUIRE(session.notesState("long-take") == sideman::Session::NotesState::writing);
+        killEngineWhileTranscribing(instance, storage.locations());
+        const auto written = [&session]
+        {
+            return session.notesState("long-take") != sideman::Session::NotesState::writing;
+        };
+        REQUIRE(runUntil(written, 2min));
+        CHECK(session.notesState("long-take") == sideman::Session::NotesState::failed);
+        CHECK(session.takeNotesFailure() == std::optional<std::string>("long-take"));
+        CHECK(take.getSize() == before);
+
+        session.writeNotes("long-take");
+        REQUIRE(runUntil(written, 3min));
+        CHECK(session.notesState("long-take") == sideman::Session::NotesState::ready);
+    }
+    stopEngine(storage.locations());
+}
+#endif
