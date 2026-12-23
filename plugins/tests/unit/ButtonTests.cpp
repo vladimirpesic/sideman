@@ -1,0 +1,67 @@
+// T1 tests of the buttons (task P6.5, UX_SPEC §4, §12): hover changes in 120 ms on a stepped clock and at once with
+// Reduce motion & effects; a busy primary button is disabled while it spins; icon buttons have their target size,
+// tooltip and accessible name; text sizes the buttons.
+
+#include "ui/Buttons.h"
+#include "ui/SidemanLookAndFeel.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+using namespace sideman::ui;
+
+TEST_CASE("Hover changes in 120 ms, or at once with reduced motion", "[buttons]")
+{
+    double clock = 0.0;
+    SidemanButton button(SidemanButton::Kind::secondary, "Cancel", {}, [&clock] { return clock; });
+    button.setSize(120, 32);
+    CHECK(button.hoverAmount() == 0.0f);
+    button.setState(juce::Button::buttonOver);
+    CHECK(button.hoverAmount() == 0.0f);
+    clock += 60.0;
+    CHECK(button.hoverAmount() > 0.8f); // easeOutCubic halfway
+    clock += 60.0;
+    CHECK(button.hoverAmount() == 1.0f);
+    button.setState(juce::Button::buttonNormal);
+    clock += 120.0;
+    CHECK(button.hoverAmount() == 0.0f);
+
+    SidemanLookAndFeel reduced(tokens::dark, true);
+    SidemanButton calm(SidemanButton::Kind::text, "Show in folder", {}, [&clock] { return clock; });
+    calm.setLookAndFeel(&reduced);
+    calm.setState(juce::Button::buttonOver);
+    CHECK(calm.hoverAmount() == 1.0f);
+    calm.setLookAndFeel(nullptr);
+}
+
+TEST_CASE("A busy primary button spins and cannot be pressed", "[buttons]")
+{
+    SidemanButton generate(SidemanButton::Kind::primary, "Generate");
+    generate.setBusy(true);
+    CHECK(generate.isBusy());
+    CHECK_FALSE(generate.isEnabled());
+    generate.setBusy(false);
+    CHECK(generate.isEnabled());
+    SidemanButton secondary(SidemanButton::Kind::secondary, "Cancel");
+    secondary.setBusy(true); // only primary buttons have a busy state
+    CHECK_FALSE(secondary.isBusy());
+    CHECK(secondary.isEnabled());
+}
+
+TEST_CASE("Icon buttons have their target, tooltip and accessible name", "[buttons]")
+{
+    SidemanButton settings(SidemanButton::Kind::icon, "Settings", tokens::icons::settings);
+    CHECK(settings.getWidth() == tokens::layout::hitTarget);
+    CHECK(settings.getHeight() == tokens::layout::hitTarget);
+    CHECK(settings.getTooltip() == "Settings");
+    CHECK(settings.getTitle() == "Settings");
+    CHECK(settings.idealWidth() == tokens::layout::hitTarget);
+    CHECK(settings.getWantsKeyboardFocus());
+}
+
+TEST_CASE("Buttons are as wide as their label needs", "[buttons]")
+{
+    const SidemanButton text(SidemanButton::Kind::text, "Replace");
+    const SidemanButton primary(SidemanButton::Kind::primary, "Replace");
+    CHECK(text.idealWidth() > 20);
+    CHECK(primary.idealWidth() >= text.idealWidth() + static_cast<int>(2 * tokens::spacing::l) - 1);
+}

@@ -62,3 +62,14 @@ if(SIDEMAN_COVERAGE)
     add_link_options(-fprofile-instr-generate)
     message(STATUS "Sideman instrumentation: source-based coverage")
 endif()
+
+# JUCE 9.0.7 passes its FLAC callbacks to the libFLAC it bundles with parameter types of its own namespace, so libFLAC
+# calls them through pointers of another function type, which -fsanitize=function reports (ADR-059). Only that check is
+# left out, only for JUCE's audio-formats module (one source file, holding that libFLAC), only in sanitizer builds.
+# Call it in each directory whose targets link juce_audio_formats: source file properties are per directory.
+function(sideman_juce_flac_without_function_check)
+    if("undefined" IN_LIST SIDEMAN_SANITIZERS OR SIDEMAN_FUZZ)
+        set_source_files_properties("${SIDEMAN_JUCE_MODULES_DIR}/juce_audio_formats/juce_audio_formats.cpp"
+            PROPERTIES COMPILE_OPTIONS "-fno-sanitize=function")
+    endif()
+endfunction()

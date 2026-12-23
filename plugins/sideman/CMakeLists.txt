@@ -43,6 +43,7 @@ target_sources(Sideman PRIVATE
     SidemanProcessor.cpp
     TakeEmbedding.cpp
     ui/BalanceDots.cpp
+    ui/Buttons.cpp
     ui/Motion.cpp
     ui/SidemanLookAndFeel.cpp
     ui/Theme.cpp)
@@ -51,6 +52,7 @@ if(APPLE)
 endif()
 
 target_include_directories(Sideman PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+sideman_juce_flac_without_function_check()
 
 # Plan §9.2. On Linux JUCE derives JUCE_USE_CURL=0 and JUCE_WEB_BROWSER=0 from the options above.
 target_compile_definitions(Sideman PUBLIC

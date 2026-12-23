@@ -21,6 +21,7 @@ sideman_add_catch2_tests(sideman-common-tests
         juce::juce_audio_basics
         juce::juce_audio_formats)
 target_include_directories(sideman-common-tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
+sideman_juce_flac_without_function_check()
 if(APPLE)
     target_sources(sideman-common-tests PRIVATE ../sideman/ui/Motion_mac.mm)
     target_link_libraries(sideman-common-tests PRIVATE "-framework AppKit")
@@ -134,8 +135,10 @@ if(SIDEMAN_BUILD_PLUGINS)
         PREFIX ui
         SOURCES
             unit/BalanceDotsTests.cpp
+            unit/ButtonTests.cpp
             unit/ThemeTests.cpp
             ../sideman/ui/BalanceDots.cpp
+            ../sideman/ui/Buttons.cpp
             ../sideman/ui/Motion.cpp
             ../sideman/ui/SidemanLookAndFeel.cpp
             ../sideman/ui/Theme.cpp

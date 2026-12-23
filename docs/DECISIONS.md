@@ -1428,4 +1428,32 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   some but not all are lit; the accessible description and the announcement (at most every 2 s) say what is covered.
   Tests (T1, without a display): the fill on a stepped clock and with reduced motion, the tooltip and accessible text,
   the targets, and the accent drawn at a lit dot's centre.
+- **Buttons** (`ui/Buttons`, UX_SPEC §4): primary (accent fill; busy shows a spinner, still with reduced motion, and
+  disables the button), secondary (surface 2, hairline), text (accent label, underline on hover) and icon (28 × 28,
+  16 px icon, toggled, tooltip and accessible name from its label); hover in 120 ms on the transition clock (at once
+  with reduced motion), a 2 px accent focus ring outside the shape, 40 % opacity when disabled. Tests (T1): hover on a
+  stepped clock and with reduced motion, busy, the icon button's target, tooltip and name, sizes from the label.
 - **CI:** clang-tidy needs the generated `SidemanAssets.h`, so the lint job builds that target after configuring.
+
+## ADR-059: Sanitizer findings outside Sideman's code
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Tasks:** P6.4, P6.5
+- **Context:** The asan preset (AddressSanitizer, LeakSanitizer, UndefinedBehaviorSanitizer, every report fatal) found
+  two reports in third-party code once take embedding (FLAC) and the UI kit's fonts were tested:
+  - JUCE 9.0.7 passes its FLAC callbacks (for example `juce::FlacWriter::encodeTellCallback`) to the libFLAC copy it
+    bundles with parameter types of its own namespace, so libFLAC's encoder calls them through pointers of another
+    function type (`-fsanitize=function`); the layouts are the same.
+  - fontconfig loads its configuration once per process (`FcInitLoadConfigAndFonts`, reached from JUCE's FreeType font
+    list) and keeps it; JUCE never calls `FcFini`, so LeakSanitizer reports it at exit.
+  With `-fno-sanitize-recover=all`, UndefinedBehaviorSanitizer does not consult suppressions for function-type
+  reports (measured: even `function:*` did not apply).
+- **Decision:** as with ThreadSanitizer (`tools/ci/tsan_suppressions.txt`), each exclusion names a report outside
+  Sideman's code and the reason:
+  - `tools/ci/lsan_suppressions.txt` (`leak:FcInitLoadConfigAndFonts`), loaded by the asan test preset through
+    `LSAN_OPTIONS`;
+  - `sideman_juce_flac_without_function_check()` (`cmake/Instrumentation.cmake`) compiles JUCE's audio-formats module
+    (one source file, holding that libFLAC) without the function-type check, only in sanitizer builds, in the
+    directories whose targets link it (the plugin and the plugin-side tests). Every other check stays on for it, and
+    every check stays on for all other code.
+- **Consequences:** a JUCE update that fixes its FLAC callback types removes the CMake exclusion; never add entries for
+  Sideman's own code.

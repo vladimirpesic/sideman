@@ -1,0 +1,6 @@
+# LeakSanitizer suppressions for the asan preset (CMakePresets.json). Each entry names a leak outside Sideman's code
+# that cannot be fixed here, with the reason. Never add entries for Sideman's own code.
+#
+# fontconfig loads its configuration once per process (FcInitLoadConfigAndFonts, from JUCE's FreeType font list) and
+# keeps it until exit; JUCE does not call FcFini, so the configuration's expat-parsed strings are reported at exit.
+leak:FcInitLoadConfigAndFonts
