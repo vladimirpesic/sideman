@@ -25,12 +25,25 @@ juce_add_plugin(Sideman
     NEEDS_WEB_BROWSER FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
+# The design's font and icons (plan §5.2, P1.2), embedded as SidemanAssets.
+file(GLOB sideman_icon_files CONFIGURE_DEPENDS
+    "${PROJECT_SOURCE_DIR}/design/icons/lucide/*.svg"
+    "${PROJECT_SOURCE_DIR}/design/icons/sideman/*.svg")
+list(SORT sideman_icon_files)
+juce_add_binary_data(SidemanAssets
+    HEADER_NAME SidemanAssets.h
+    NAMESPACE SidemanAssets
+    SOURCES
+        "${PROJECT_SOURCE_DIR}/design/fonts/InterVariable.ttf"
+        ${sideman_icon_files})
+
 target_sources(Sideman PRIVATE
     SidemanCore.cpp
     SidemanEditor.cpp
     SidemanProcessor.cpp
     TakeEmbedding.cpp
-    ui/Motion.cpp)
+    ui/Motion.cpp
+    ui/Theme.cpp)
 if(APPLE)
     target_sources(Sideman PRIVATE ui/Motion_mac.mm)
 endif()
@@ -50,6 +63,7 @@ target_link_libraries(Sideman
     PRIVATE
         sideman-common
         sideman-reaper
+        SidemanAssets
         juce::juce_audio_formats
         juce::juce_audio_processors
         juce::juce_gui_basics

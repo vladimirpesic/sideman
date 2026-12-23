@@ -61,7 +61,7 @@ jobs:
       - name: Design values up to date
         run: python3 tools/design/generate_tokens.py --check
       - name: Shell scripts
-        run: shellcheck tools/dev/check_prereqs.sh
+        run: shellcheck tools/dev/check_prereqs.sh tools/reaper/run_acceptance.sh
       - name: Markdown
         run: npx --yes "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}" $(git ls-files '*.md')
       - name: clang-format
@@ -70,6 +70,8 @@ jobs:
             | xargs /usr/lib/llvm-21/bin/clang-format --dry-run --Werror
       - name: Configure (compile commands for clang-tidy)
         run: cmake --preset asan
+      - name: Generated sources for clang-tidy (the plugin's embedded assets header)
+        run: cmake --build --preset asan --target SidemanAssets
       - name: clang-tidy
         run: |
           git ls-files '*.cpp' | grep -E '^(engine|notation|plugins)/' \

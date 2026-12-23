@@ -126,3 +126,18 @@ if(SIDEMAN_BUILD_PLUGINS)
         PUBLIC
             juce::juce_recommended_config_flags)
 endif()
+
+# T1 tests of the plugin's UI kit (task P6.5): theme, type and icons, with the embedded assets.
+if(SIDEMAN_BUILD_PLUGINS)
+    sideman_add_catch2_tests(sideman-ui-tests
+        LABEL unit
+        PREFIX ui
+        SOURCES
+            unit/ThemeTests.cpp
+            ../sideman/ui/Theme.cpp
+        LIBRARIES
+            SidemanAssets
+            juce::juce_gui_basics)
+    target_include_directories(sideman-ui-tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
+    target_include_directories(sideman-ui-tests SYSTEM PRIVATE "${SIDEMAN_JUCE_MODULES_DIR}")
+endif()

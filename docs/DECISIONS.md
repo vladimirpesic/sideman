@@ -1391,7 +1391,7 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   back its one complete take of two and is kept as text; an embedded take is shorter than its WAV and comes back with
   the same format and length, every sample within one 24-bit step.
 
-## ADR-058: UI kit — motion
+## ADR-058: UI kit — motion and theme
 
 - **Date:** 2026-12-23 · **Status:** accepted (the rest of the UI kit follows in P6.5) · **Task:** P6.5
 - **Context:** UX_SPEC §12 fixes every transition's duration, easing and reduced form; plan P6.5 asks for `Motion.h`
@@ -1411,3 +1411,12 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     (`enable-animations`); false when the system does not say.
 - **Tests (T1):** every transition's values and reduced form, the 400 ms and 80 ms ceilings, the easing curves,
   clock-stepped progress, the spring settling without overshoot from rest and when thrown, the setting's resolution.
+- **Theme** (`plugins/sideman/ui/Theme`): the design's font and icons are embedded as `SidemanAssets`
+  (`juce_add_binary_data`: Inter variable and every SVG of `design/icons`); `paletteOf` turns a token theme into JUCE
+  colours and `themeFor` resolves Dark, Light and Match system; `Typography`, held through
+  `juce::SharedResourcePointer` by what draws text (so its typefaces are released before JUCE shuts down), gives each
+  text style Inter at its size, weight and optical size through instances of the variable font made once per pair
+  (`Typeface::cloneWithVariableSettings`), with tracking and tabular figures; `icon` draws an embedded icon in a tint
+  (the icons draw in `currentColor`). Tests: the palettes, the theme choice, Inter with each style's axes (bold text
+  measures wider), every icon of the tokens embedded and drawn in its tint.
+- **CI:** clang-tidy needs the generated `SidemanAssets.h`, so the lint job builds that target after configuring.
