@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iostream>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -482,6 +483,14 @@ public:
     void initialise(const juce::String& commandLine) override
     {
         const auto arguments = juce::StringArray::fromTokens(commandLine, true);
+        const auto at = arguments.indexOf("--render");
+        if (at >= 0 && arguments[at + 1].unquoted().isEmpty())
+        {
+            std::cerr << "usage: sideman-gallery [--render DIR]\n";
+            setApplicationReturnValue(2);
+            quit();
+            return;
+        }
         auto gallery = std::make_unique<Gallery>();
         auto* shown = gallery.get();
         window = std::make_unique<juce::DocumentWindow>(getApplicationName(), juce::Colours::black,
@@ -491,7 +500,7 @@ public:
         window->setResizable(true, false);
         window->centreWithSize(window->getWidth(), window->getHeight());
         window->setVisible(true);
-        if (const auto at = arguments.indexOf("--render"); at >= 0)
+        if (at >= 0)
         {
             const auto folder = juce::File::getCurrentWorkingDirectory().getChildFile(arguments[at + 1].unquoted());
             juce::Timer::callAfterDelay(settleMs,
