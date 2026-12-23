@@ -1445,6 +1445,23 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   menu is open; click or Space/Enter toggles, × or Delete removes, right-click or Shift+F10 asks for alternatives; the
   tooltip is "Remove “…”" over × and the catalogue text elsewhere; screen readers see a toggle button. Tests (T1): the
   morph, the keys, the × target and the tooltips.
+- **Segmented control** (`ui/SegmentedControl`, UX_SPEC §4): two or three segments (26 px, or 22 px for the *More
+  options* choices) in a surface-2 track with a hairline; the selection pill (24 % accent over surface 2, as in the
+  prototype) slides to the chosen segment in 200 ms (state change, easeInOutCubic) and, with reduced motion, fades in
+  there in 80 ms; labels in caption strong brighten on hover in 120 ms; click, Left/Right and Home/End choose; a
+  disabled control is drawn at 40 % and ignores input. Each segment is a child component: a radio button for screen
+  readers (checked when chosen, pressing chooses), with its own tooltip or the control's. Tests (T1): the slide and
+  the reduced fade on a stepped clock, clicks and keys with their reports, quiet and outside selections, disabled
+  input, the hover, tooltips and accessible descriptions, every label fitting.
+- **Toggle** (`ui/Toggle`, UX_SPEC §4, the prototype's switch): the label at the left, a 34 × 20 track at the right
+  with a 16 px thumb; off: surface 2 with a hairline and the thumb in secondary text; on: the accent fill and the
+  thumb in the on-accent colour; the thumb slides in 120 ms (at once with reduced motion); click, Space or Enter
+  switches it. Tests (T1): the slide, the input and reports, disabled input, the accent fill drawn when on, the label
+  and switch fitting.
+- **Accessibility:** controls that are on or off (toggle, description chip, segment) use
+  `CheckableAccessibilityHandler` (`ui/Accessible.h`), so screen readers hear whether they are checked; the tooltips
+  of the segmented control and the toggle are also their accessible descriptions. JUCE creates accessibility handlers
+  only for components on a window, so T1 tests the handler itself and T7 (under Xvfb) checks the accessibility tree.
 - **Sizes:** buttons, chips and balance dots report the width their content needs (`idealWidth`); a button's includes
   the focus ring's inset, so a text button's label is never cut off at its own width.
 - **Gallery** (`plugins/gallery`, target `sideman-gallery`, a development tool that is never installed or shipped):

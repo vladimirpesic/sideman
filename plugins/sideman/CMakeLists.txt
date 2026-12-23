@@ -47,8 +47,10 @@ target_sources(Sideman PRIVATE
     ui/CheckLine.cpp
     ui/DescriptionChip.cpp
     ui/Motion.cpp
+    ui/SegmentedControl.cpp
     ui/SidemanLookAndFeel.cpp
-    ui/Theme.cpp)
+    ui/Theme.cpp
+    ui/Toggle.cpp)
 if(APPLE)
     target_sources(Sideman PRIVATE ui/Motion_mac.mm)
 endif()

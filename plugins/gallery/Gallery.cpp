@@ -11,8 +11,10 @@
 #include "ui/Buttons.h"
 #include "ui/CheckLine.h"
 #include "ui/DescriptionChip.h"
+#include "ui/SegmentedControl.h"
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/Strings.h"
+#include "ui/Toggle.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -57,6 +59,12 @@ public:
                items(make<SidemanButton>(SidemanButton::Kind::icon, "Settings", tokens::icons::settings),
                      toggled(make<SidemanButton>(SidemanButton::Kind::icon, "Pin", tokens::icons::pinned)),
                      make<SidemanButton>(SidemanButton::Kind::icon, "Delete", tokens::icons::trash)));
+        addRow("Segmented control",
+               items(segmented(SegmentedControl::Size::regular, {"Draft", "Standard", "High"}, 1),
+                     disabled(segmented(SegmentedControl::Size::regular, {"With song", "Alone"}, 0)),
+                     segmented(SegmentedControl::Size::small, {"1", "2", "4"}, 2)));
+        addRow("Toggle", items(toggle("Show tips and hints", false), toggle("Write out notes automatically", true),
+                               disabled(toggle("Reduce motion & effects", true))));
         addRow("Balance dots", items(dots({false, false, false, false}), dots({true, true, false, false}),
                                      dots({true, true, true, true})));
         addRow("Description chips", items(chip("warm round tone", true, false),
@@ -168,6 +176,21 @@ private:
         return balance;
     }
 
+    static std::unique_ptr<juce::Component> segmented(SegmentedControl::Size size, const juce::StringArray& labels,
+                                                      int selected)
+    {
+        auto control = std::make_unique<SegmentedControl>("Gallery", labels, size);
+        control->setSelected(selected, juce::dontSendNotification);
+        return control;
+    }
+
+    static std::unique_ptr<juce::Component> toggle(const char* label, bool on)
+    {
+        auto control = std::make_unique<Toggle>(utf8(label));
+        control->setOn(on, juce::dontSendNotification);
+        return control;
+    }
+
     static std::unique_ptr<juce::Component> chip(const char* phrase, bool on, bool menuOpen)
     {
         auto descriptionChip = std::make_unique<DescriptionChip>(phrase);
@@ -182,6 +205,10 @@ private:
             return button->idealWidth();
         if (const auto* descriptionChip = dynamic_cast<const DescriptionChip*>(&item))
             return descriptionChip->idealWidth();
+        if (const auto* control = dynamic_cast<const SegmentedControl*>(&item))
+            return control->idealWidth();
+        if (const auto* control = dynamic_cast<const Toggle*>(&item))
+            return control->idealWidth();
         return dynamic_cast<const BalanceDots&>(item).idealWidth();
     }
 
@@ -189,6 +216,10 @@ private:
     {
         if (dynamic_cast<const DescriptionChip*>(&item) != nullptr)
             return DescriptionChip::height;
+        if (const auto* control = dynamic_cast<const SegmentedControl*>(&item))
+            return control->idealHeight();
+        if (dynamic_cast<const Toggle*>(&item) != nullptr)
+            return tokens::layout::hitTarget;
         if (const auto* button = dynamic_cast<const SidemanButton*>(&item))
             return button->kind() == SidemanButton::Kind::icon ? tokens::layout::hitTarget : 32;
         return 24;

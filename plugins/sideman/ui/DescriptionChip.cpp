@@ -1,5 +1,6 @@
 #include "ui/DescriptionChip.h"
 
+#include "ui/Accessible.h"
 #include "ui/Strings.h"
 
 #include <cmath>
@@ -181,8 +182,9 @@ void DescriptionChip::focusLost(FocusChangeType /*cause*/)
 
 std::unique_ptr<juce::AccessibilityHandler> DescriptionChip::createAccessibilityHandler()
 {
-    return std::make_unique<juce::AccessibilityHandler>(
+    return std::make_unique<CheckableAccessibilityHandler>(
         *this, juce::AccessibilityRole::toggleButton,
-        juce::AccessibilityActions().addAction(juce::AccessibilityActionType::toggle, [this] { toggle(); }));
+        juce::AccessibilityActions().addAction(juce::AccessibilityActionType::toggle, [this] { toggle(); }),
+        [this] { return on; });
 }
 } // namespace sideman::ui

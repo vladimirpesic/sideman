@@ -139,15 +139,19 @@ if(SIDEMAN_BUILD_PLUGINS)
             unit/ButtonTests.cpp
             unit/CheckLineTests.cpp
             unit/DescriptionChipTests.cpp
+            unit/SegmentedControlTests.cpp
             unit/ThemeTests.cpp
+            unit/ToggleTests.cpp
             support/GuiTestSession.cpp
             ../sideman/ui/BalanceDots.cpp
             ../sideman/ui/Buttons.cpp
             ../sideman/ui/CheckLine.cpp
             ../sideman/ui/DescriptionChip.cpp
             ../sideman/ui/Motion.cpp
+            ../sideman/ui/SegmentedControl.cpp
             ../sideman/ui/SidemanLookAndFeel.cpp
             ../sideman/ui/Theme.cpp
+            ../sideman/ui/Toggle.cpp
         LIBRARIES
             SidemanAssets
             juce::juce_gui_basics)
