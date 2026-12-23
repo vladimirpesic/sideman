@@ -1354,8 +1354,8 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   `86d8ada` plus `clap_juce_audio_processor_capabilities::getClapHost()`: initialised from `clapHostStatic` while
   `clap_create_plugin` constructs the processor, and set again where the wrapper attaches it). The submodule, its
   `.gitmodules` URL, `verify_pins.py`, the notices and plan §7 name the fork; the plugin builds, clap-validator finds
-  no problems and the host-load tests pass. The pull request to `free-audio/clap-juce-extensions` is pending; once it
-  is merged, the pin returns to upstream. The CLAP route of the bridge (`clap_get_reaper_context`) comes next.
+  no problems and the host-load tests pass. The pull request is `free-audio/clap-juce-extensions#208`; once it is
+  merged, the pin returns to upstream. The CLAP route of the bridge (`clap_get_reaper_context`) comes next.
 
 ## ADR-056: Engine client hardening
 
