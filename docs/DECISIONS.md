@@ -1068,6 +1068,8 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     beat either: the generated part against the song's own drum stem showed peaks at −85, +29, +55 and +181 ms).
 - **Consequences:** the 20 ms threshold, the window and the 10 % peak rule are revisited with real generated takes in P5.7 and
   P10.1. Notes (P8) are written from the locked take; *Fit to new tempo* writes them again (§8.5 step 7).
+- **Owner decision (2026-12-23):** the search window stays at half a sixteenth note (at most 250 ms); the window, the
+  20 ms threshold and the strength floor are revisited with real takes in P5.7 and P10.1 as planned.
 
 ## ADR-048: Key estimator
 
@@ -1111,6 +1113,11 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   the labelled recordings of §10.3 (at least 30) to set `τ` (≥ 90 % exact among reported) and run T3a; (3) listen to
   five songs reported as "Key ?" or with another key (P4.6 acceptance). P5.6 measures the request policy for unsure
   keys and key changes.
+- **Owner decision (2026-12-23):** the fixture songs stay a regression check at the reached level (16 exact, at least
+  22 read as one key); the acceptance gate is T3a on at least 30 labelled real recordings (at least 90 % exact among
+  the keys reported), which also sets `τ`. The owner provides the labels; the recordings are evaluated locally and
+  are not committed. The plan's P4.6 wording is updated after the owner approves it; the status stays proposed until
+  then.
 
 ## ADR-049: Vocabulary
 
@@ -1149,6 +1156,9 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     lead or a digital piano, and the vocabulary reads what the caption says.
 - **Consequences:** ranking (P5.3) and the description check (P5.5) use this reader; the templates are checked
   against it (P5.2). New template or guidance words are added here first.
+- **Owner decision (2026-12-23):** Sideman's own tooltips (hi-hat rolls, rim clicks, one drop, train beat, tumbao,
+  rasgueado, offbeat chops, montuno, ostinato) are kept and added to the UX_SPEC §7.2 tooltip table, so the spec stays
+  their source.
 
 ## ADR-050: Template library
 
@@ -1230,6 +1240,9 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences / for the owner:** as the model writes it, a polished description names other parts, which the
   description check (P5.5) reports as hints on the offered text. Choices for P5.6/P5.7: keep *Polish* with those
   hints, frame the input as a single part before the pass, or leave *Polish* out.
+- **Owner decision (2026-12-23):** *Polish* stays and is filtered to the part: the input is framed as a single part
+  of the chosen instrument, and the phrases of the rewrite that name other instruments (as the description check finds
+  them) are dropped before the text is offered. Listening in P5.6/P5.7 confirms that the result helps.
 
 ## ADR-053: Description check and guide content
 
@@ -1333,6 +1346,10 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   the accessor upstream or fork the repository, then the pin names that commit and the CLAP route is added (until
   then the CLAP version in REAPER works like other hosts). (2) AU in REAPER on macOS: verify the API access and
   record the features (the T8 probe has a VST3 build only so far). (3) Run T8 on the owner's machine from Phase 7 on.
+- **Owner decisions (2026-12-23):** (1) CLAP: fork clap-juce-extensions under the owner's GitHub account with the
+  `clap_host` accessor, pin the submodule to the fork and open a pull request upstream; return to upstream once it is
+  merged (publishing the fork and the pull request waits for the owner's go-ahead). (2) AU: an AU stage is added to
+  `tools/reaper/run_acceptance.sh`, and the owner runs it once on a Mac with REAPER.
 
 ## ADR-056: Engine client hardening
 
@@ -1540,6 +1557,8 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   as in the plugin: components repaint on a real message thread, and JUCE's shared GUI objects are released before the
   program ends, so no JUCE leak or singleton assertion fires, with or without a display.
 - **CI:** clang-tidy needs the generated `SidemanAssets.h`, so the lint job builds that target after configuring.
+- **Owner decision (2026-12-23):** the owner reviews the gallery of the finished components now against the prototype
+  and sends notes; after the fixes, their T7 baselines are made, and later components follow the same way.
 
 ## ADR-059: Sanitizer findings outside Sideman's code
 

@@ -785,6 +785,15 @@ Phrases that need explaining carry a one-line tooltip in the menu (`tooltip` fie
 | risers | Rising sounds that build into the next section. |
 | impacts | Big hits that mark a new section. |
 | reverse swells | Sounds played backwards that swell into a hit. |
+| hi-hat rolls | Fast rolls and stutters on the hi-hat. |
+| rim clicks | The stick laid across the snare's rim for a soft click. |
+| one drop | Kick and snare together on the third beat, the reggae way. |
+| train beat | A driving snare pattern of steady sixteenths, the country way. |
+| tumbao | The syncopated Afro-Cuban bass pattern that anticipates the beat. |
+| rasgueado | A fast flamenco strum that fans the fingers across the strings. |
+| offbeat chops | Short chords on the offbeats, the reggae way. |
+| montuno | A repeating syncopated piano pattern of salsa. |
+| ostinato | A short pattern repeated over and over. |
 
 ### 7.3 Ghost text
 
