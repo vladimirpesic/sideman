@@ -1489,6 +1489,16 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   prototype; the row is the radio group "Instrument" and each tile a radio button with the catalogue tooltip
   (`tip.describe.instrument`). Below the row's ideal width the editor scrolls it with fading edges (P7.4). Tests
   (T1): selection and its reports, the keys, the widths and heights, the hover, tooltips and names.
+- **Suggestion card** (`ui/SuggestionCard`, UX_SPEC §4, §6.6): the title in body strong over its description in
+  secondary caption text (2 px apart, each one line with an ellipsis) on a 48 px surface-2 card with a hairline, radius
+  medium and 12 px padding; in short windows 32 px with the two side by side and the title at most half the width
+  (§3.4). Hover brightens it (8 % primary text, 120 ms); the card whose description is in the editor has a 1.5 px
+  accent outline inside its edge; a different suggestion cross-fades in over 200 ms (80 ms with reduced motion), the
+  first one appears at once; while suggestions load it is a skeleton. Click, Space or Enter loads it; screen readers
+  see a list item with the catalogue tooltip (`tip.describe.suggestion`). Tests (T1): the cross-fade, loading, the
+  two layouts, the hover and tooltip.
+- **Skeletons** (`ui/Skeleton`): the shimmer of song chips and suggestion cards (surface 2 with a 10 % primary-text
+  highlight crossing it every 1.2 s, still with reduced motion) is shared.
 - **Song chip** (`ui/SongChip`, UX_SPEC §4, §6.5): an optional 14 px icon in secondary text, the value in caption
   size with the numeric weight and tabular figures, and an amber warning icon when the value needs a warning, on a
   26 px surface-2 pill with a hairline (8 px padding, 6 px gaps, at most 260 px, the value truncated), as in the

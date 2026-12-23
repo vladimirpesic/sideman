@@ -1,5 +1,7 @@
 #include "ui/SongChip.h"
 
+#include "ui/Skeleton.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -14,8 +16,7 @@ constexpr float gap = 6.0f;
 constexpr float iconPixels = 14.0f;
 constexpr float skeletonWidth = 72.0f;
 constexpr float wideSkeletonWidth = 132.0f;
-constexpr float hoverTint = 0.08f;   // hover: 8 % primary text over surface 2
-constexpr float shimmerTint = 0.10f; // the shimmer's highlight: 10 % primary text over surface 2
+constexpr float hoverTint = 0.08f; // hover: 8 % primary text over surface 2
 // The value: caption size in the numeric style's weight with tabular figures, as in the prototype.
 constexpr tokens::TextStyle valueStyle{.size = tokens::type::caption.size,
                                        .lineHeight = tokens::type::caption.lineHeight,
@@ -100,10 +101,7 @@ int SongChip::idealHeight() noexcept
 
 float SongChip::shimmerPosition() const
 {
-    if (!loading || lookOf(*this, &fallbackLook.get()).reduceMotion())
-        return -1.0f;
-    const double period = tokens::motion::shimmerPeriodMs;
-    return static_cast<float>(std::fmod(now(), period) / period);
+    return loading ? ui::shimmerPosition(now(), lookOf(*this, &fallbackLook.get()).reduceMotion()) : -1.0f;
 }
 
 float SongChip::hoverAmount() const
@@ -121,19 +119,7 @@ void SongChip::paint(juce::Graphics& g)
     const float radius = tokens::radius::small;
     if (loading)
     {
-        g.setColour(palette.surface2);
-        g.fillRoundedRectangle(pill, radius);
-        if (const float position = shimmerPosition(); position >= 0.0f)
-        {
-            // A highlight as wide as the pill sweeps from its right edge to past its left (the prototype's gradient).
-            const float centre = pill.getRight() - (position * 2.0f * pill.getWidth()) + (pill.getWidth() / 2.0f);
-            const auto highlight = palette.surface2.interpolatedWith(palette.textPrimary, shimmerTint);
-            juce::ColourGradient gradient(palette.surface2, centre - (pill.getWidth() / 2.0f), 0.0f, palette.surface2,
-                                          centre + (pill.getWidth() / 2.0f), 0.0f, false);
-            gradient.addColour(0.5, highlight);
-            g.setGradientFill(gradient);
-            g.fillRoundedRectangle(pill, radius);
-        }
+        paintSkeleton(g, pill, radius, palette, shimmerPosition());
         return;
     }
     const auto fill =

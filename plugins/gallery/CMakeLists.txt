@@ -15,7 +15,9 @@ target_sources(sideman-gallery PRIVATE
     ../sideman/ui/ProgressRing.cpp
     ../sideman/ui/SegmentedControl.cpp
     ../sideman/ui/SidemanLookAndFeel.cpp
+    ../sideman/ui/Skeleton.cpp
     ../sideman/ui/SongChip.cpp
+    ../sideman/ui/SuggestionCard.cpp
     ../sideman/ui/Theme.cpp
     ../sideman/ui/Toggle.cpp
     ../sideman/ui/ValueSlider.cpp)

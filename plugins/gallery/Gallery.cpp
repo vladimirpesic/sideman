@@ -19,6 +19,7 @@
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/SongChip.h"
 #include "ui/Strings.h"
+#include "ui/SuggestionCard.h"
 #include "ui/Toggle.h"
 #include "ui/ValueSlider.h"
 
@@ -89,6 +90,10 @@ public:
                                       ring(ProgressRing::smallDiameter, ProgressRing::State::indeterminate, 0.0)));
         addRow("Phase list", items(phases()), true);
         addRow("Instrument tiles", items(tiles()), true);
+        addRow("Suggestion cards",
+               items(suggestion("Walking bass", "warm upright bass, walking quarter notes, relaxed swing", false),
+                     suggestion("Funk slap", "punchy slap bass, syncopated sixteenths, tight with the kick", true),
+                     loadingSuggestion()));
         addRow("Song chips",
                items(songChip(juce::String::fromUTF8("♩ 96"), {}, false, false), songChip("7/8", {}, true, false),
                      songChip("A minor", tokens::icons::pinned, false, true), songChip("Soul, funk", {}, false, true),
@@ -316,6 +321,16 @@ private:
         return row;
     }
 
+    static std::unique_ptr<juce::Component> suggestion(const char* title, const char* description, bool loaded)
+    {
+        auto card = std::make_unique<SuggestionCard>();
+        card->setSuggestion(title, description);
+        card->setLoaded(loaded);
+        return card;
+    }
+
+    static std::unique_ptr<juce::Component> loadingSuggestion() { return std::make_unique<SuggestionCard>(); }
+
     static std::unique_ptr<juce::Component> chip(const char* phrase, bool on, bool menuOpen)
     {
         auto descriptionChip = std::make_unique<DescriptionChip>(phrase);
@@ -340,6 +355,8 @@ private:
             return 180;
         if (dynamic_cast<const SongChip*>(&item) != nullptr)
             return item.getWidth();
+        if (dynamic_cast<const SuggestionCard*>(&item) != nullptr)
+            return 220;
         return dynamic_cast<const BalanceDots&>(item).idealWidth();
     }
 
@@ -355,6 +372,8 @@ private:
             return tokens::layout::hitTarget;
         if (dynamic_cast<const SongChip*>(&item) != nullptr)
             return SongChip::idealHeight();
+        if (dynamic_cast<const SuggestionCard*>(&item) != nullptr)
+            return SuggestionCard::idealHeight(false);
         if (const auto* row = dynamic_cast<const InstrumentTiles*>(&item))
             return row->idealHeight();
         if (dynamic_cast<const ProgressRing*>(&item) != nullptr)

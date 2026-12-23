@@ -72,6 +72,9 @@ namespace describe
 inline constexpr const char* instrumentGroup = "Instrument"; // the tiles' radio group (§11)
 inline constexpr const char* instrumentBody =
     "The part Sideman will play. Each take contains only this instrument."; // tip.describe.instrument
+inline constexpr const char* suggestionBody =
+    "A starting point picked for your song. Click to load it into the description."; // tip.describe.suggestion
+inline constexpr const char* suggestionTip = "Suggestions favour parts your song doesn't have yet.";
 } // namespace describe
 
 // Shared controls (UX_SPEC §8).
