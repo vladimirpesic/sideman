@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notes.schema.json",
+  "title": "<take>.notes.json (plan §8.10.6): a take's played notes and their quantised notation",
+  "description": "Times in seconds are relative to the take's start. The notation counts divisions (12 per quarter note) from each measure's start; measure numbers continue the project's bar numbering from start_bar. keyscale null: no key signature.",
+  "type": "object",
+  "properties": {
+    "version": { "const": 1 },
+    "take_id": { "type": "string" },
+    "instrument": { "enum": ["bass", "guitar", "keyboard", "strings", "synth", "brass", "woodwinds"] },
+    "part_name": { "type": "string", "minLength": 1 },
+    "gm_program": { "type": "integer", "minimum": 0, "maximum": 127 },
+    "bpm": { "type": "number", "exclusiveMinimum": 0 },
+    "time_signature": { "type": "string", "pattern": "^[1-9][0-9]?/(1|2|4|8|16)$" },
+    "keyscale": { "type": ["string", "null"], "pattern": "^[A-G](#|b)? (major|minor)$" },
+    "key_source": { "enum": ["request", "estimator", "notes", "none"] },
+    "start_bar": { "type": "integer" },
+    "start_beat_offset": { "type": "number", "minimum": 0 },
+    "single_line": { "type": "boolean" },
+    "played": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "start_s": { "type": "number", "minimum": 0 },
+          "end_s": { "type": "number", "minimum": 0 },
+          "pitch": { "type": "integer", "minimum": 0, "maximum": 127 },
+          "velocity": { "type": "integer", "minimum": 1, "maximum": 127 },
+          "bend_cents": { "type": "number" }
+        },
+        "required": ["start_s", "end_s", "pitch", "velocity"],
+        "additionalProperties": false
+      }
+    },
+    "notation": {
+      "type": "object",
+      "properties": {
+        "divisions": { "const": 12 },
+        "swing": { "type": "boolean" },
+        "staves": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": { "enum": ["treble", "bass", "treble_8vb", "bass_8vb"] }
+        },
+        "measures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "number": { "type": "integer" },
+              "grid_per_beat": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+              "events": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "voice": { "type": "integer", "minimum": 1, "maximum": 8 },
+                    "staff": { "type": "integer", "minimum": 1, "maximum": 2 },
+                    "onset_div": { "type": "integer", "minimum": 0 },
+                    "duration_div": { "type": "integer", "minimum": 1 },
+                    "pitches": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 127 } },
+                    "rest": { "type": "boolean" },
+                    "tie_start": { "type": "boolean" },
+                    "tie_stop": { "type": "boolean" },
+                    "tuplet": { "enum": ["none", "start", "middle", "stop", "single"] },
+                    "measure_rest": { "type": "boolean" }
+                  },
+                  "required": ["voice", "staff", "onset_div", "duration_div", "pitches", "rest", "tie_start", "tie_stop",
+                    "tuplet", "measure_rest"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["number", "grid_per_beat", "events"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["divisions", "swing", "staves", "measures"],
+      "additionalProperties": false
+    },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "note_count": { "type": "integer", "minimum": 0 },
+        "pitch_min": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "pitch_max": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "polyphony_max": { "type": "integer", "minimum": 0 },
+        "notes_per_second": { "type": "number", "minimum": 0 }
+      },
+      "required": ["note_count", "pitch_min", "pitch_max", "polyphony_max", "notes_per_second"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["version", "take_id", "instrument", "part_name", "gm_program", "bpm", "time_signature", "keyscale",
+    "key_source", "start_bar", "start_beat_offset", "single_line", "played", "notation", "stats"],
+  "additionalProperties": false
+}

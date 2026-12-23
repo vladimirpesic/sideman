@@ -53,8 +53,8 @@
 | P8.1 | Reference data and weights | todo | |
 | P8.2 | Transcriber | todo | |
 | P8.3 | Note events and instrument profiles | todo | |
-| P8.4 | Quantiser and notation model | todo | |
-| P8.5 | Notes JSON and writers | todo | |
+| P8.4 | Quantiser and notation model | in-progress | `notation/src/Quantiser.cpp`, `Spelling.cpp`: every rule of §8.10.5 with T1 tests on composed note lists (ADR-062). Next: tuning on transcribed takes (P8.3) |
+| P8.5 | Notes JSON and writers | in-progress | `NotesJson.cpp` with `notes.schema.json`, `Midi.cpp`, `MusicXml.cpp`; `validate_musicxml.py`, `check_smf.py` with their tests; next: the nightly MuseScore smoke, the owner's MuseScore check |
 | P8.6 | audio.transcribe job | todo | |
 | P8.7 | Notes in the plugin | todo | |
 | P8.8 | Notes evaluation (owner rating) | todo | |

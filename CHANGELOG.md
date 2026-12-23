@@ -157,6 +157,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   position, and every switch crossfades over 5 ms so it never clicks. Takes are reordered by dragging a card along
   the tray (Alt+←/→ with the keyboard) or deleted by dropping it on the trash zone; dragging it out of the window
   still places the WAV in the DAW (P7.6).
+- Notation (P8.4, P8.5, in progress): `sideman-notation` quantises a take's notes into a score (straight 16ths or
+  8th-note triplets per beat, swing written straight, ties at bar lines and beats, rests, chords and a second
+  voice, octave clefs for bass and guitar, a grand staff for keys, spelling by key) and writes the notes JSON
+  (`notes.schema.json`), Standard MIDI Files (as played or quantised, with pitch bends) and MusicXML 4.0 scores;
+  `tools/ci/validate_musicxml.py` and `check_smf.py` check every file the tests write (ADR-062).
 - Settings (P7.7, in progress): a slide-over from the header with the sound engine's folder and components (status,
   Download, Repair, total on disk), the device, default quality and memory budget, *Hear the first take
   automatically*, *Embed takes in this project* (a project opens complete on another computer), theme (dark,

@@ -3,7 +3,7 @@
 
 # sideman_add_catch2_tests(<target> LABEL <label> PREFIX <prefix> SOURCES <file>... [LIBRARIES <target>...])
 function(sideman_add_catch2_tests target)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "LABEL;PREFIX" "SOURCES;LIBRARIES")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "LABEL;PREFIX;FIXTURE" "SOURCES;LIBRARIES")
     if(NOT arg_LABEL OR NOT arg_PREFIX OR NOT arg_SOURCES)
         message(FATAL_ERROR "sideman_add_catch2_tests(${target}): LABEL, PREFIX and SOURCES are required")
     endif()
@@ -24,8 +24,13 @@ function(sideman_add_catch2_tests target)
             juce::juce_recommended_config_flags)
     sideman_enable_warnings(${target})
 
+    # FIXTURE names a fixture the tests set up, for checks that read what they write (FIXTURES_REQUIRED).
+    set(properties LABELS "${arg_LABEL}")
+    if(arg_FIXTURE)
+        list(APPEND properties FIXTURES_SETUP "${arg_FIXTURE}")
+    endif()
     catch_discover_tests(${target}
         TEST_PREFIX "${arg_PREFIX}."
         DISCOVERY_MODE PRE_TEST
-        PROPERTIES LABELS "${arg_LABEL}")
+        PROPERTIES ${properties})
 endfunction()

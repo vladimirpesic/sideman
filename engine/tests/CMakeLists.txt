@@ -14,6 +14,7 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
         unit/KeyEstimatorTests.cpp
         unit/LoudnessTests.cpp
         unit/ModelTests.cpp
+        unit/NotesSchemaTests.cpp
         unit/StorageTests.cpp
         unit/SuggestionTests.cpp
         unit/SystemTests.cpp

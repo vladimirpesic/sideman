@@ -1672,3 +1672,24 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   with every update. Other platforms compile the pinned file as it is.
 - **Consequences:** when acestep.cpp checks availability instead of the library version (a change that could be
   offered upstream, with the owner's approval), the patch goes away.
+
+## ADR-062: The notation library's writers and quantiser settings
+
+- **Date:** 2026-12-23 · **Status:** proposed (the owner checks three scores in MuseScore Studio, P8.5/P8.8) · **Tasks:**
+  P8.4, P8.5
+- **Context:** plan §8.10.2 names `juce::MidiFile` and `juce::XmlElement` for the writers, and §8.10.5 leaves the
+  triplet penalty to P8.4 and asks to verify how the octave clefs of bass and guitar render.
+- **Decision:**
+  - The MIDI and MusicXML writers write their bytes and text themselves: both formats are small, the output is then
+    byte-for-byte deterministic (no locale, no clock, no JUCE audio or XML module in `sideman-notation`), and the tests
+    still re-read every MIDI file with `juce::MidiFile`. `tools/ci/validate_musicxml.py` and `check_smf.py` (standard
+    library) check every file the tests write (`<build>/test-output/notation`, ctest `notation.files`,
+    `notation.midi_files`).
+  - Triplets are chosen for a beat only when they fit its onsets better than straight 16ths by more than 0.5 divisions
+    (1/24 of a quarter note) per onset; swing is written when at least 70 % of at least four off-beat 8ths sit at the
+    triplet position. Both are first values, to be tuned on generated takes with the transcriber (P8.3).
+  - Bass and guitar use the octave clefs (`clef-octave-change` −1) with pitches written as they sound; voices are
+    numbered 1–2 on the upper staff and 5–6 on the lower; a triplet group of one written value carries a bracket that
+    starts and stops on it.
+- **Consequences:** if MuseScore Studio shows the octave clefs an octave off, the writer adds a `<transpose>` or writes
+  the octave the clef expects; the owner's check decides (P8.8).
