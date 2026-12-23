@@ -294,10 +294,10 @@ SOFTWARE.
 
 ## clap-juce-extensions
 
-- Version: cacbc07
+- Version: c1e6aa1 (free-audio 86d8ada with the clap_host accessor)
 - Licence: MIT
 - Copyright: Copyright 2019-2020, Paul Walker
-- Website: <https://github.com/free-audio/clap-juce-extensions>
+- Website: <https://github.com/vladimirpesic/clap-juce-extensions>
 - Used in: plugin (CLAP)
 
 ```text

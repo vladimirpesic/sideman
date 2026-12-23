@@ -49,8 +49,10 @@ PINS: tuple[Pin, ...] = (
         "3c930bf6825c0cfea4a813210c83b1a650c820b5"),
     Pin("external/Catch2", "", "https://github.com/catchorg/Catch2.git", "v3.16.1",
         "08092139210881f01a34e60c5f2fd6afa0ea4024"),
-    Pin("external/clap-juce-extensions", "", "https://github.com/free-audio/clap-juce-extensions.git", "cacbc07",
-        "cacbc07d54a86f35c2c4430ab37cdb57b6b746da"),
+    # The owner's fork: upstream 86d8ada plus the clap_host accessor, until the upstream pull request is merged
+    # (ADR-055).
+    Pin("external/clap-juce-extensions", "", "https://github.com/vladimirpesic/clap-juce-extensions.git", "c1e6aa1",
+        "c1e6aa15abe2f9884a902a95ee0cc8a7a6d8ec52"),
     Pin("clap-libs/clap", "external/clap-juce-extensions", "https://github.com/free-audio/clap.git", "1.2.10",
         "195b42a004144fab0b3cf95e9c067187d15365b7"),
     Pin("clap-libs/clap-helpers", "external/clap-juce-extensions", "https://github.com/free-audio/clap-helpers.git",

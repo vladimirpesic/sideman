@@ -119,6 +119,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The CLAP wrapper comes from the owner's fork of clap-juce-extensions (`c1e6aa1`: upstream `86d8ada` and an
+  accessor for the plugin's CLAP host, offered upstream), which the REAPER features of the CLAP version need.
+
 - Engines use ggml's own thread pool instead of OpenMP (measured equally fast, ADR-043): no OpenMP runtime is needed
   on users' computers.
 

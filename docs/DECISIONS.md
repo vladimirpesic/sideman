@@ -1350,6 +1350,12 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   `clap_host` accessor, pin the submodule to the fork and open a pull request upstream; return to upstream once it is
   merged (publishing the fork and the pull request waits for the owner's go-ahead). (2) AU: an AU stage is added to
   `tools/reaper/run_acceptance.sh`, and the owner runs it once on a Mac with REAPER.
+- **Fork (2026-12-23):** `vladimirpesic/clap-juce-extensions`, branch `clap-host-accessor`, commit `c1e6aa1` (upstream
+  `86d8ada` plus `clap_juce_audio_processor_capabilities::getClapHost()`: initialised from `clapHostStatic` while
+  `clap_create_plugin` constructs the processor, and set again where the wrapper attaches it). The submodule, its
+  `.gitmodules` URL, `verify_pins.py`, the notices and plan §7 name the fork; the plugin builds, clap-validator finds
+  no problems and the host-load tests pass. The pull request to `free-audio/clap-juce-extensions` is pending; once it
+  is merged, the pin returns to upstream. The CLAP route of the bridge (`clap_get_reaper_context`) comes next.
 
 ## ADR-056: Engine client hardening
 

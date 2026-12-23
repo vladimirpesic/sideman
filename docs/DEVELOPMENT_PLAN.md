@@ -481,7 +481,7 @@ Run before template evaluation, on 10 fixture songs × 4 instruments (bass, drum
 | Inter (variable) | latest release at P1.2 | SIL OFL 1.1 | `design/fonts/` | plugin UI |
 | Lucide icons (subset) | latest release at P1.2 | ISC | `design/icons/` | plugin UI |
 | Catch2 | v3.16.1 | BSL-1.0 | submodule | tests |
-| clap-juce-extensions | `cacbc07` (2026-12-14) | MIT | submodule `external/clap-juce-extensions` (recursive: CLAP SDK 1.2.10 at `195b42a` and clap-helpers at `a380c97`, both MIT) | plugin (CLAP format, F-18); `sideman-testhost` (CLAP headers) |
+| clap-juce-extensions | `c1e6aa1` (2026-12-23: the owner's fork, upstream `86d8ada` with the `clap_host` accessor, until the upstream pull request is merged; ADR-055) | MIT | submodule `external/clap-juce-extensions` (recursive: CLAP SDK 1.2.10 at `195b42a` and clap-helpers at `a380c97`, both MIT) | plugin (CLAP format, F-18); `sideman-testhost` (CLAP headers) |
 | ACE-Step 1.5 GGUF weights | HF `Serveurperso/ACE-Step-1.5-GGUF` @ pinned commit (P0.7) | MIT (repo); Qwen3-Embedding Apache-2.0 (confirm in P11.3) | downloaded at runtime | engine |
 | Basic Pitch (`spotify/basic-pitch`) | v0.4.0 (latest release; ICASSP 2022 model, unchanged since 2022); exact commit recorded in P8.1 | Apache-2.0 (code and weights) | algorithm ported to C++ in `engine/src/transcribe/`; weights exported from `saved_models/icassp_2022/nmp.onnx` to `engine/transcribe/basic_pitch.weights` and embedded | engine (`sideman-notation`) |
 | Basic Pitch reference packages | `basic-pitch[onnx]==0.4.0`, `onnx`, `onnxruntime`, `numpy` pinned in `tools/transcribe/requirements.lock` (Python 3.11) | Apache-2.0 / MIT / BSD | installed only by the `transcribe-reference.yml` workflow | reference vectors (P8.1) |

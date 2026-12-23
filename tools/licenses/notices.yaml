@@ -63,10 +63,10 @@ components:
     licence_file: external/acestep.cpp/vendor/yyjson/yyjson.h
     licence_lines: 2-20
   - name: clap-juce-extensions
-    version: cacbc07
+    version: c1e6aa1 (free-audio 86d8ada with the clap_host accessor)
     licence: MIT
     copyright: Copyright 2019-2020, Paul Walker
-    website: https://github.com/free-audio/clap-juce-extensions
+    website: https://github.com/vladimirpesic/clap-juce-extensions
     used_in: plugin (CLAP)
     licence_file: external/clap-juce-extensions/LICENSE.md
   - name: CLAP SDK
