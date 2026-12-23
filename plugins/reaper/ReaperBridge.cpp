@@ -31,6 +31,19 @@ constexpr int trackParent = 1;
 constexpr int drumChannel = 9; // MIDI channel 10
 constexpr int framesPerRead = 4096;
 
+// REAPER's extension API for CLAP plugins: the host extension "cockos.reaper_extension" is a reaper_plugin_info_t
+// (reaper-sdk reaper_plugin.h, ec0c1dc), of which the bridge uses GetFunc; the plugin's track, take and project come
+// from clap_get_reaper_context(host, sel), itself a function of that API.
+struct ReaperPluginInfo
+{
+    int callerVersion;
+    void* mainWindow;
+    int (*Register)(const char* name, void* info);
+    void* (*GetFunc)(const char* name);
+};
+
+using ClapContextFunction = void* (*)(const void* clapHost, int sel);
+
 // A function of REAPER's API from the address getReaperApi returned, which gives functions as void* (like dlsym).
 template <typename Function>
 Function functionAt(void* address)
@@ -43,7 +56,11 @@ Function functionAt(void* address)
 
 struct ReaperBridge::Api
 {
+    // The way in: the VST3 version's host interface, or the CLAP version's extension, context function and host.
     reaper_vst3::IReaperHostApplication* host = nullptr;
+    const ReaperPluginInfo* clapInfo = nullptr;
+    ClapContextFunction clapContext = nullptr;
+    const void* clapHost = nullptr;
 
     // Project and tracks.
     int (*CountTracks)(ReaProject*) = nullptr;
@@ -85,13 +102,31 @@ struct ReaperBridge::Api
 
     ReaperFeatures features;
 
+    [[nodiscard]] bool attached() const noexcept { return host != nullptr || clapContext != nullptr; }
+
+    // A function by name: getReaperApi in VST3, GetFunc in CLAP.
+    [[nodiscard]] void* function(const char* name) const
+    {
+        if (host != nullptr)
+            return host->getReaperApi(name);
+        return clapInfo != nullptr && clapInfo->GetFunc != nullptr ? clapInfo->GetFunc(name) : nullptr;
+    }
+
+    // The plugin's track (1), take (2) or project (3): getReaperParent in VST3, clap_get_reaper_context in CLAP.
+    [[nodiscard]] void* parent(int sel) const
+    {
+        if (host != nullptr)
+            return host->getReaperParent(static_cast<Steinberg::uint32>(sel));
+        return clapContext != nullptr ? clapContext(clapHost, sel) : nullptr;
+    }
+
     template <typename Function>
     void resolve(Function& function, const char* name)
     {
-        function = functionAt<Function>(host->getReaperApi(name));
+        function = functionAt<Function>(this->function(name));
     }
 
-    void resolveRaw(void*& address, const char* name) const { address = host->getReaperApi(name); }
+    void resolveRaw(void*& address, const char* name) const { address = function(name); }
 
     void resolveAll()
     {
@@ -145,9 +180,9 @@ struct ReaperBridge::Api
         features.transport = OnPlayButtonEx != nullptr && SetEditCurPos2 != nullptr;
     }
 
-    [[nodiscard]] ReaProject* project() const { return static_cast<ReaProject*>(host->getReaperParent(projectParent)); }
+    [[nodiscard]] ReaProject* project() const { return static_cast<ReaProject*>(parent(projectParent)); }
 
-    [[nodiscard]] MediaTrack* ownTrack() const { return static_cast<MediaTrack*>(host->getReaperParent(trackParent)); }
+    [[nodiscard]] MediaTrack* ownTrack() const { return static_cast<MediaTrack*>(parent(trackParent)); }
 };
 
 ReaperBridge::ReaperBridge(std::function<bool()> messageThread)
@@ -164,7 +199,7 @@ ReaperBridge::~ReaperBridge()
 
 void ReaperBridge::attachVst3Host(void* hostApplication)
 {
-    if (hostApplication == nullptr || api->host != nullptr)
+    if (hostApplication == nullptr || api->attached())
         return;
     auto* unknown = static_cast<Steinberg::FUnknown*>(hostApplication);
     void* object = nullptr;
@@ -175,9 +210,25 @@ void ReaperBridge::attachVst3Host(void* hostApplication)
     api->resolveAll();
 }
 
+void ReaperBridge::attachClapHost(const void* reaperExtension, const void* clapHost)
+{
+    if (reaperExtension == nullptr || clapHost == nullptr || api->attached())
+        return;
+    const auto* info = static_cast<const ReaperPluginInfo*>(reaperExtension);
+    if (info->GetFunc == nullptr)
+        return;
+    auto context = functionAt<ClapContextFunction>(info->GetFunc("clap_get_reaper_context"));
+    if (context == nullptr)
+        return;
+    api->clapInfo = info;
+    api->clapContext = context;
+    api->clapHost = clapHost;
+    api->resolveAll();
+}
+
 bool ReaperBridge::attached() const noexcept
 {
-    return api->host != nullptr;
+    return api->attached();
 }
 
 ReaperFeatures ReaperBridge::features() const noexcept
@@ -187,7 +238,7 @@ ReaperFeatures ReaperBridge::features() const noexcept
 
 Result<void> ReaperBridge::usable(bool feature) const
 {
-    if (api->host == nullptr)
+    if (!api->attached())
         return makeError("not_in_reaper", "The plugin is not running in REAPER.");
     if (!onMessageThread())
         return makeError("not_message_thread", "REAPER's API is used from the message thread only.");

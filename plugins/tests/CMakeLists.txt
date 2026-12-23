@@ -99,8 +99,8 @@ if(SIDEMAN_BUILD_PLUGINS)
     endif()
 endif()
 
-# T8 (plan §10.2, task P6.2): the ReaperBridge probe, a test-only VST3 that tools/reaper/acceptance.py loads in REAPER.
-# Never installed or shipped.
+# T8 (plan §10.2, task P6.2): the ReaperBridge probe, a test-only VST3 and CLAP that tools/reaper/acceptance.py loads in
+# REAPER. Never installed or shipped.
 if(SIDEMAN_BUILD_PLUGINS)
     juce_add_plugin(SidemanReaperProbe
         PRODUCT_NAME "Sideman Reaper Probe"
@@ -118,6 +118,10 @@ if(SIDEMAN_BUILD_PLUGINS)
         NEEDS_WEB_BROWSER FALSE
         COPY_PLUGIN_AFTER_BUILD FALSE)
     target_sources(SidemanReaperProbe PRIVATE reaperprobe/ReaperProbe.cpp)
+    # The CLAP version checks the bridge's CLAP route (ADR-055).
+    clap_juce_extensions_plugin(TARGET SidemanReaperProbe
+        CLAP_ID "${SIDEMAN_BUNDLE_ID}.reaperprobe"
+        CLAP_FEATURES audio-effect stereo)
     target_compile_definitions(SidemanReaperProbe PUBLIC JUCE_JACK=0 JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISABLE_JUCE_VERSION_PRINTING=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
     target_link_libraries(SidemanReaperProbe

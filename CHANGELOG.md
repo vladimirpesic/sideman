@@ -104,6 +104,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - REAPER integration (P6.2): in REAPER the VST3 plugin reads the project's tracks, time selection and tempo map,
   mixes tracks down, takes the MIDI notes of the grabbed tracks for the key estimator and makes its edits undoable in
   one step; `tools/reaper/run_acceptance.sh` checks it inside REAPER.
+- The CLAP version of Sideman reaches REAPER's features too: grabbing tracks, notes, the tempo map and undoable
+  edits work in REAPER for both the VST3 and the CLAP version (P6.2).
 - Reliable jobs (P6.3): each plugin instance follows its jobs in the background, also while its window is closed;
   when the sound engine stops during a job, the job says so, the engine starts again, and the job can be retried.
 - Takes and project state (P6.4): Sideman remembers each take with its description, seed, quality and tempo, keeps

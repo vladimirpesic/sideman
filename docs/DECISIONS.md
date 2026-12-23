@@ -1355,7 +1355,16 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   `clap_create_plugin` constructs the processor, and set again where the wrapper attaches it). The submodule, its
   `.gitmodules` URL, `verify_pins.py`, the notices and plan §7 name the fork; the plugin builds, clap-validator finds
   no problems and the host-load tests pass. The pull request is `free-audio/clap-juce-extensions#208`; once it is
-  merged, the pin returns to upstream. The CLAP route of the bridge (`clap_get_reaper_context`) comes next.
+  merged, the pin returns to upstream.
+- **CLAP route (2026-12-23):** `ReaperBridge::attachClapHost(extension, host)` takes REAPER's host extension
+  `cockos.reaper_extension` (`reaper_plugin_info_t`, of which `GetFunc` is used; its layout from reaper-sdk
+  `reaper_plugin.h` at `ec0c1dc`) and the plugin's `clap_host`; functions come from `GetFunc`, and the plugin's track
+  and project from `clap_get_reaper_context(host, 1 | 3)`, itself found through `GetFunc`. The bridge reaches both
+  routes through the same two lookups (a function by name, a parent by number). The processor (and the probe)
+  attach in their constructor when they run as CLAP, where `getClapHost()` is already set. The probe is built as
+  VST3 and CLAP, and T8 runs the bridge stage once per format (REAPER sees only that format's folder,
+  `clap_path_linux-x86_64` for CLAP, and the probe is added as `VST3:` or `CLAP:`): both pass every check on
+  REAPER 7.86 (Linux), and the probe confirms the format it runs as.
 
 ## ADR-056: Engine client hardening
 

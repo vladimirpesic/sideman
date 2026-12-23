@@ -67,9 +67,9 @@ struct ReaperFeatures
 };
 
 // REAPER's extension API for the plugin (task P6.2, plan Appendix B): found through IReaperHostApplication in the VST3
-// version, each function by name; a missing function turns off only what needs it. Every call must come from the
-// message thread (`onMessageThread` tells); errors "not_in_reaper", "not_message_thread", "reaper_function_missing",
-// "reaper_failed".
+// version and the host extension "cockos.reaper_extension" in the CLAP version, each function by name; a missing
+// function turns off only what needs it. Every call must come from the message thread (`onMessageThread` tells); errors
+// "not_in_reaper", "not_message_thread", "reaper_function_missing", "reaper_failed".
 class ReaperBridge
 {
 public:
@@ -84,6 +84,10 @@ public:
     // VST3: the host's application object (a Steinberg::FUnknown*) from VST3ClientExtensions::setIHostApplication.
     // Outside REAPER the bridge stays detached.
     void attachVst3Host(void* hostApplication);
+    // CLAP: the host extension "cockos.reaper_extension" (REAPER's reaper_plugin_info_t, from the host's
+    // get_extension) and the plugin's clap_host, which REAPER's clap_get_reaper_context needs to name the plugin's
+    // track and project. Outside REAPER (no extension) the bridge stays detached.
+    void attachClapHost(const void* reaperExtension, const void* clapHost);
     [[nodiscard]] bool attached() const noexcept;
     [[nodiscard]] ReaperFeatures features() const noexcept;
 

@@ -19,7 +19,8 @@ namespace sideman
 //
 // One processor serves VST3, AU and CLAP (F-18). The CLAP base classes are inert in VST3 and AU: clap_properties tells
 // the CLAP instance apart (is_clap), and clap_juce_audio_processor_capabilities reaches CLAP host extensions through
-// getExtension() (REAPER's API, P6.2); its defaults describe Sideman's ports (input 0 is the main input).
+// getExtension() and getClapHost() (REAPER's API, P6.2); its defaults describe Sideman's ports (input 0 is the main
+// input).
 class SidemanProcessor final
     : public juce::AudioProcessor
     , public clap_juce_extensions::clap_properties

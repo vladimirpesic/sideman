@@ -49,6 +49,10 @@ SidemanProcessor::SidemanProcessor()
     , sidemanCore(SidemanCore::bundledEngineExecutable(), StorageLocations::resolve(processEnvironment()))
 {
     sessionState.projectId = TakeStore::newId(); // a new project until a saved state names its own
+    // CLAP in REAPER: REAPER's API through its host extension and the plugin's own host (ADR-055); the VST3 version
+    // attaches in setIHostApplication. Constructed on the main thread, where CLAP allows get_extension.
+    if (is_clap)
+        reaperBridge.attachClapHost(getExtension("cockos.reaper_extension"), getClapHost());
 }
 
 SessionState SidemanProcessor::session() const

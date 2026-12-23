@@ -1,10 +1,12 @@
-// The ReaperBridge probe for the T8 REAPER acceptance test (task P6.2, plan §10.2): a test-only VST3, never shipped.
+// The ReaperBridge probe for the T8 REAPER acceptance test (task P6.2, plan §10.2): a test-only VST3 and CLAP, never
+// shipped.
 // Once REAPER has placed it on a track it runs every bridge function on the message thread, writes what they returned
 // to the file named by SIDEMAN_REAPER_PROBE_REPORT, and leaves the checking to tools/reaper/acceptance.py.
 
 #include "common/Json.h"
 #include "reaper/ReaperBridge.h"
 
+#include <clap-juce-extensions/clap-juce-extensions.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <cmath>
@@ -63,11 +65,11 @@ void writeAudio(json::Node root, const GrabbedAudio& audio)
 }
 
 // Everything the bridge reports, as JSON.
-std::string probe(const ReaperBridge& bridge)
+std::string probe(const ReaperBridge& bridge, const char* format)
 {
     const json::Writer writer;
     auto root = writer.root();
-    root.set("attached", bridge.attached());
+    root.set("format", format).set("attached", bridge.attached());
     writeFeatures(root.setObject("features"), bridge.features());
     const auto tracks = bridge.tracks();
     if (!tracks.ok())
@@ -133,6 +135,8 @@ std::string probe(const ReaperBridge& bridge)
 
 class ReaperProbe final
     : public juce::AudioProcessor
+    , public clap_juce_extensions::clap_properties
+    , public clap_juce_extensions::clap_juce_audio_processor_capabilities
     , private juce::Timer
 {
 public:
@@ -141,6 +145,9 @@ public:
                              .withInput("Input", juce::AudioChannelSet::stereo(), true)
                              .withOutput("Output", juce::AudioChannelSet::stereo(), true))
     {
+        // The CLAP version reaches REAPER through its host extension and its own host, as Sideman does.
+        if (is_clap)
+            bridge.attachClapHost(getExtension("cockos.reaper_extension"), getClapHost());
         startTimer(pollMilliseconds);
     }
 
@@ -211,7 +218,8 @@ private:
         if (!tracks.ok() || std::ranges::none_of(tracks.value(), &ReaperTrack::own))
             return;
         stopTimer();
-        static_cast<void>(juce::File(juce::String(target)).replaceWithText(juce::String(probe(bridge))));
+        static_cast<void>(
+            juce::File(juce::String(target)).replaceWithText(juce::String(probe(bridge, is_clap ? "clap" : "vst3"))));
     }
 
     ReaperBridge bridge{[] { return juce::MessageManager::existsAndIsCurrentThread(); }};

@@ -3,13 +3,17 @@
 
 Stage "bridge" (task P6.2): REAPER builds a project from the fixture songs (a tempo change into 3/4, audio tracks, a
 MIDI item with a drum note and a muted note, a muted track, a time selection), loads the ReaperBridge probe
-(plugins/tests/reaperprobe, a test-only VST3) on its own track, and the probe reports what every bridge function
-returned; REAPER's own answers for the same project are written beside it and the two are compared.
+(plugins/tests/reaperprobe, a test-only VST3 and CLAP) on its own track, and the probe reports what every bridge
+function returned; REAPER's own answers for the same project are written beside it and the two are compared. The stage
+runs once per format: the VST3 reaches REAPER through IReaperHostApplication, the CLAP through REAPER's host
+extension (ADR-055); REAPER sees only that format's folder, and the probe is added with the format's prefix.
 
-Usage: acceptance.py [--reaper PATH] [--probe PATH] [--keep]
-  --reaper  REAPER executable (default: SIDEMAN_REAPER_BIN)
-  --probe   the probe's .vst3 bundle (default: the dev-linux build)
-  --keep    keep the temporary project folder and print its path
+Usage: acceptance.py [--reaper PATH] [--probe PATH] [--clap-probe PATH] [--formats vst3 clap] [--keep]
+  --reaper      REAPER executable (default: SIDEMAN_REAPER_BIN)
+  --probe       the probe's .vst3 bundle (default: the dev-linux build)
+  --clap-probe  the probe's .clap (default: the dev-linux build; Linux only for now)
+  --formats     the formats to check (default: vst3, and clap on Linux)
+  --keep        keep the temporary project folders and print their paths
 REAPER runs with a temporary resource folder (the user's configuration is not touched) and quits by itself.
 Exit status: 0 when every check passed, 1 when one failed, 2 on usage errors.
 Standard library only (plan F-14).
@@ -21,14 +25,18 @@ import argparse
 import json
 import os
 import pathlib
+import platform
 import shutil
 import subprocess
 import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-DEFAULT_PROBE = (ROOT / "build" / "dev-linux" / "plugins" / "tests" / "SidemanReaperProbe_artefacts" / "Debug" / "VST3"
-                 / "Sideman Reaper Probe.vst3")
+ARTEFACTS = ROOT / "build" / "dev-linux" / "plugins" / "tests" / "SidemanReaperProbe_artefacts" / "Debug"
+DEFAULT_PROBE = ARTEFACTS / "VST3" / "Sideman Reaper Probe.vst3"
+DEFAULT_CLAP_PROBE = ARTEFACTS / "CLAP" / "Sideman Reaper Probe.clap"
+# REAPER's setting for its CLAP folders on this platform (its reaper.ini key).
+CLAP_PATH_KEYS = {("Linux", "x86_64"): "clap_path_linux-x86_64", ("Linux", "aarch64"): "clap_path_linux-aarch64"}
 
 LUA = r'''
 local media = "@FOLDER@/media"
@@ -73,7 +81,7 @@ insert(6, 1, 9, 36, false)   -- a drum note (channel 10): left out
 insert(10, 1, 0, 64, true)   -- a muted note: left out
 reaper.MIDI_Sort(take)
 
-local fx = reaper.TrackFX_AddByName(sideman, "Sideman Reaper Probe", false, -1)
+local fx = reaper.TrackFX_AddByName(sideman, "@FX@", false, -1)
 reaper.GetSet_LoopTimeRange2(0, true, false, 2.0, 12.0, false)
 reaper.Main_SaveProject(0, false)
 
@@ -135,11 +143,13 @@ class Checks:
             self.failed += 1
 
 
-def compare(report: dict, expected: dict, checks: Checks) -> None:
+def compare(report: dict, expected: dict, checks: Checks, plugin_format: str) -> None:
     checks.check("the probe is loaded", expected["fx_index"] >= 0, f"TrackFX_AddByName gave {expected['fx_index']}")
     checks.check("the probe reported", expected["reported"])
     if not expected["reported"]:
         return
+    checks.check(f"the probe runs as {plugin_format.upper()}", report.get("format") == plugin_format,
+                 str(report.get("format")))
     checks.check("REAPER's API is found", report.get("attached") is True)
     features = report.get("features", {})
     for name in ("project", "grab", "notes", "tempo_map", "undo", "place", "place_notes", "transport"):
@@ -179,57 +189,78 @@ def compare(report: dict, expected: dict, checks: Checks) -> None:
                  str(report.get("off_thread")))
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--reaper", default=os.environ.get("SIDEMAN_REAPER_BIN"))
-    parser.add_argument("--probe", default=str(DEFAULT_PROBE))
-    parser.add_argument("--keep", action="store_true")
-    args = parser.parse_args()
-    if not args.reaper or not pathlib.Path(args.reaper).is_file():
-        print("acceptance: give --reaper or set SIDEMAN_REAPER_BIN", file=sys.stderr)
-        return 2
-    probe = pathlib.Path(args.probe)
-    if not probe.is_dir():
-        print(f"acceptance: the probe {probe} is not built (target SidemanReaperProbe_VST3)", file=sys.stderr)
-        return 2
-    folder = pathlib.Path(tempfile.mkdtemp(prefix="sideman-t8-"))
+def run_stage(reaper: str, plugin: pathlib.Path, plugin_format: str, keep: bool) -> int:
+    """The bridge stage with the probe in one format; the number of failed checks."""
+    folder = pathlib.Path(tempfile.mkdtemp(prefix=f"sideman-t8-{plugin_format}-"))
     try:
         plugins = folder / "plugins"
         plugins.mkdir()
-        shutil.copytree(probe, plugins / probe.name)
-        (folder / "reaper.ini").write_text(f"[REAPER]\nvstpath={plugins.as_posix()}\n", encoding="utf-8")
+        if plugin.is_dir():
+            shutil.copytree(plugin, plugins / plugin.name)
+        else:
+            shutil.copy2(plugin, plugins / plugin.name)
+        key = "vstpath" if plugin_format == "vst3" else CLAP_PATH_KEYS[(platform.system(), platform.machine())]
+        (folder / "reaper.ini").write_text(f"[REAPER]\n{key}={plugins.as_posix()}\n", encoding="utf-8")
         # REAPER opens an empty project that already has its file: saving then never asks for a name.
         (folder / "t8.rpp").write_text('<REAPER_PROJECT 0.1 "7.0" 0\n>\n', encoding="utf-8")
         script = folder / "bridge.lua"
-        script.write_text(LUA.replace("@FOLDER@", folder.as_posix()), encoding="utf-8")
+        fx_name = f"{plugin_format.upper()}:Sideman Reaper Probe"
+        script.write_text(LUA.replace("@FOLDER@", folder.as_posix()).replace("@FX@", fx_name), encoding="utf-8")
         # The fixture stems are copied, so REAPER's peak files stay in the temporary folder.
         (folder / "media").mkdir()
         for stem in ("drums", "bass", "guitar"):
             shutil.copy2(ROOT / "fixtures" / "songs" / "blues_01" / "stems" / f"{stem}.wav", folder / "media" / f"{stem}.wav")
         environment = dict(os.environ, SIDEMAN_REAPER_PROBE_REPORT=str(folder / "report.json"))
         try:
-            subprocess.run([args.reaper, "-cfgfile", str(folder / "reaper.ini"), "-nosplash", "-newinst",
+            subprocess.run([reaper, "-cfgfile", str(folder / "reaper.ini"), "-nosplash", "-newinst",
                             str(folder / "t8.rpp"), str(script)], env=environment, capture_output=True, text=True,
                            timeout=240, check=False)
         except subprocess.TimeoutExpired:
-            print("FAIL REAPER did not finish the script within 240 s")
+            print(f"FAIL REAPER did not finish the {plugin_format} script within 240 s")
             return 1
         expected_file = folder / "expected.json"
         if not expected_file.exists():
-            print("FAIL REAPER did not run the script")
+            print(f"FAIL REAPER did not run the {plugin_format} script")
             return 1
         expected = json.loads(expected_file.read_text(encoding="utf-8"))
         report_file = folder / "report.json"
         report = json.loads(report_file.read_text(encoding="utf-8")) if report_file.exists() else {}
         checks = Checks()
-        compare(report, expected, checks)
-        print(f"acceptance: bridge stage, {checks.failed} failed")
-        return 1 if checks.failed else 0
+        compare(report, expected, checks, plugin_format)
+        print(f"acceptance: bridge stage ({plugin_format}), {checks.failed} failed")
+        return checks.failed
     finally:
-        if args.keep:
+        if keep:
             print(f"acceptance: kept {folder}")
         else:
             shutil.rmtree(folder, ignore_errors=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--reaper", default=os.environ.get("SIDEMAN_REAPER_BIN"))
+    parser.add_argument("--probe", default=str(DEFAULT_PROBE))
+    parser.add_argument("--clap-probe", default=str(DEFAULT_CLAP_PROBE))
+    parser.add_argument("--formats", nargs="+", choices=["vst3", "clap"])
+    parser.add_argument("--keep", action="store_true")
+    args = parser.parse_args()
+    if not args.reaper or not pathlib.Path(args.reaper).is_file():
+        print("acceptance: give --reaper or set SIDEMAN_REAPER_BIN", file=sys.stderr)
+        return 2
+    clap_here = (platform.system(), platform.machine()) in CLAP_PATH_KEYS
+    formats = args.formats or (["vst3", "clap"] if clap_here else ["vst3"])
+    if "clap" in formats and not clap_here:
+        print("acceptance: the CLAP stage knows REAPER's CLAP folder setting on Linux only", file=sys.stderr)
+        return 2
+    probes = {"vst3": pathlib.Path(args.probe), "clap": pathlib.Path(args.clap_probe)}
+    targets = {"vst3": "SidemanReaperProbe_VST3", "clap": "SidemanReaperProbe_CLAP"}
+    for plugin_format in formats:
+        if not probes[plugin_format].exists():
+            print(f"acceptance: the probe {probes[plugin_format]} is not built (target {targets[plugin_format]})",
+                  file=sys.stderr)
+            return 2
+    failed = sum(run_stage(args.reaper, probes[plugin_format], plugin_format, args.keep) for plugin_format in formats)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
