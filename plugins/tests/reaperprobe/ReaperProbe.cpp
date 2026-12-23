@@ -154,6 +154,12 @@ std::string probe(const ReaperBridge& bridge, const char* format)
         place.set("ok", placed.ok()).set("path", placed.ok() ? placed.value() : placed.error().code);
         wav.deleteFile();
     }
+    // Place notes on new track: two notes from 4 s to 6 s on a track below the probe's (the script lists it).
+    const auto placedNotes =
+        bridge.placeNotesOnNewTrack("Bass notes (Sideman)", 4.0, 6.0,
+                                    {{.pitch = 40, .startSeconds = 4.0, .endSeconds = 4.5, .velocity = 90},
+                                     {.pitch = 43, .startSeconds = 5.0, .endSeconds = 5.75, .velocity = 100}});
+    root.setObject("place_notes").set("ok", placedNotes.ok());
     const auto renamed =
         bridge.undoable("Sideman probe: rename", [&] { static_cast<void>(bridge.setTrackName(own, "Sideman probe")); });
     root.set("undo", renamed.ok());

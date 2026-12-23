@@ -1787,5 +1787,5 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     functions at their project times, so the item follows REAPER's tempo map.
   - The notes settings are user preferences (`preferences.json`), like the other Takes settings.
 - **Consequences:** a version-1 project saved again is version 2, and older Sideman versions refuse it
-  (`state_too_new`) instead of dropping its notes. Remaining for P8.7: the T7 renders of the chip states and the T8
-  REAPER check of *Place notes*.
+  (`state_too_new`) instead of dropping its notes. *Place notes* passes the T8 REAPER check for VST3 and CLAP;
+  the T7 renders of the chip states remain.

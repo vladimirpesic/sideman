@@ -36,6 +36,7 @@ ARTEFACTS = ROOT / "build" / "dev-linux" / "plugins" / "tests" / "SidemanReaperP
 DEFAULT_PROBE = ARTEFACTS / "VST3" / "Sideman Reaper Probe.vst3"
 DEFAULT_CLAP_PROBE = ARTEFACTS / "CLAP" / "Sideman Reaper Probe.clap"
 # REAPER's setting for its CLAP folders on this platform (its reaper.ini key).
+NOTES_TRACK = "Bass notes (Sideman)"
 CLAP_PATH_KEYS = {("Linux", "x86_64"): "clap_path_linux-x86_64", ("Linux", "aarch64"): "clap_path_linux-aarch64"}
 
 LUA = r'''
@@ -125,6 +126,26 @@ local function finish(reported)
       quote(reaper.GetMediaSourceFileName(source, "")))
   end
   f:write(' "placed": [' .. table.concat(placed, ", ") .. '],\n')
+  local notes_track = "null"
+  for i = 0, reaper.CountTracks(0) - 1 do
+    local track = reaper.GetTrack(0, i)
+    local _, name = reaper.GetSetMediaTrackInfo_String(track, "P_NAME", "", false)
+    if name == "Bass notes (Sideman)" and reaper.CountTrackMediaItems(track) == 1 then
+      local item = reaper.GetTrackMediaItem(track, 0)
+      local t = reaper.GetActiveTake(item)
+      local list = {}
+      local _, count = reaper.MIDI_CountEvts(t)
+      for n = 0, count - 1 do
+        local _, _, _, sp, ep, _, pitch, velocity = reaper.MIDI_GetNote(t, n)
+        list[#list + 1] = string.format('{"pitch": %d, "start_s": %s, "end_s": %s, "velocity": %d}', pitch,
+          number(reaper.MIDI_GetProjTimeFromPPQPos(t, sp)), number(reaper.MIDI_GetProjTimeFromPPQPos(t, ep)), velocity)
+      end
+      notes_track = string.format('{"number": %d, "position": %s, "length": %s, "notes": [%s]}', i + 1,
+        number(reaper.GetMediaItemInfo_Value(item, "D_POSITION")), number(reaper.GetMediaItemInfo_Value(item, "D_LENGTH")),
+        table.concat(list, ", "))
+    end
+  end
+  f:write(' "notes_track": ' .. notes_track .. ',\n')
   f:write(' "last_undo": ' .. quote(reaper.Undo_CanUndo2(0) or "") .. '\n}\n')
   f:close()
   reaper.Main_SaveProject(0, false) -- the project has a file, so this saves without asking, and quitting asks nothing
@@ -163,8 +184,8 @@ def compare(report: dict, expected: dict, checks: Checks, plugin_format: str) ->
     features = report.get("features", {})
     for name in ("project", "grab", "notes", "tempo_map", "undo", "place", "place_notes", "transport"):
         checks.check(f"feature {name}", features.get(name) is True)
-    # The probe renamed its own track afterwards; REAPER's list is taken after that.
-    before = [dict(t) for t in expected["tracks"]]
+    # The probe renamed its own track afterwards and added the notes track; REAPER's list is taken after that.
+    before = [dict(t) for t in expected["tracks"] if t["name"] != NOTES_TRACK]
     for track in before:
         if track["own"]:
             track["name"] = "Sideman"
@@ -197,6 +218,17 @@ def compare(report: dict, expected: dict, checks: Checks, plugin_format: str) ->
                  and abs(placed[0]["length"] - 1.0) < 1e-9 and placed[0]["file"] == place.get("path")
                  and pathlib.Path(placed[0]["file"]).parent == pathlib.Path(expected["media_path"]),
                  json.dumps({"place": place, "placed": placed}))
+    own_number = next((t["number"] for t in expected["tracks"] if t["own"]), 0)
+    notes_track = expected.get("notes_track") or {}
+    placed_notes = notes_track.get("notes", [])
+    wanted_notes = [(40, 4.0, 4.5, 90), (43, 5.0, 5.75, 100)]
+    checks.check("Place notes on new track adds a MIDI item with the notes on a track just below Sideman's",
+                 report.get("place_notes", {}).get("ok") is True and notes_track.get("number") == own_number + 1
+                 and abs(notes_track.get("position", -1) - 4.0) < 1e-9 and abs(notes_track.get("length", -1) - 2.0) < 1e-9
+                 and len(placed_notes) == len(wanted_notes)
+                 and all(n["pitch"] == p and abs(n["start_s"] - s) < 1e-6 and abs(n["end_s"] - e) < 1e-6
+                         and n["velocity"] == v for n, (p, s, e, v) in zip(placed_notes, wanted_notes)),
+                 json.dumps({"place_notes": report.get("place_notes"), "notes_track": notes_track}))
     own = [t for t in expected["tracks"] if t["own"]]
     checks.check("edits in one named undo block",
                  report.get("undo") is True and bool(own) and own[0]["name"] == "Sideman probe"

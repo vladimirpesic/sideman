@@ -13,6 +13,7 @@
 #include "ui/CheckLine.h"
 #include "ui/DescriptionChip.h"
 #include "ui/InstrumentTiles.h"
+#include "ui/NotesChip.h"
 #include "ui/PhaseList.h"
 #include "ui/ProgressRing.h"
 #include "ui/SegmentedControl.h"
@@ -89,6 +90,9 @@ public:
                                       ring(ProgressRing::largeDiameter, ProgressRing::State::cancelled, 0.6),
                                       ring(ProgressRing::smallDiameter, ProgressRing::State::determinate, 0.7),
                                       ring(ProgressRing::smallDiameter, ProgressRing::State::indeterminate, 0.0)));
+        addRow("Notes chip", items(notesChip(NotesChip::State::writing), notesChip(NotesChip::State::ready),
+                                   notesChip(NotesChip::State::showing), notesChip(NotesChip::State::failed),
+                                   notesChip(NotesChip::State::notWritten)));
         addRow("Phase list", items(phases()), true);
         addRow("Instrument tiles", items(tiles()), true);
         addRow("Suggestion cards",
@@ -256,6 +260,14 @@ private:
         return progress;
     }
 
+    static std::unique_ptr<juce::Component> notesChip(NotesChip::State state)
+    {
+        auto chip = std::make_unique<NotesChip>();
+        chip->setState(state);
+        chip->setSize(NotesChip::chipWidth, NotesChip::chipHeight);
+        return chip;
+    }
+
     static std::unique_ptr<juce::Component> phases()
     {
         namespace phase = sideman::strings::phase;
@@ -350,7 +362,7 @@ private:
             return control->idealWidth();
         if (const auto* control = dynamic_cast<const Toggle*>(&item))
             return control->idealWidth();
-        if (dynamic_cast<const ProgressRing*>(&item) != nullptr)
+        if (dynamic_cast<const ProgressRing*>(&item) != nullptr || dynamic_cast<const NotesChip*>(&item) != nullptr)
             return item.getWidth();
         if (dynamic_cast<const ValueSlider*>(&item) != nullptr)
             return 180;
@@ -377,7 +389,7 @@ private:
             return SuggestionCard::idealHeight(false);
         if (const auto* row = dynamic_cast<const InstrumentTiles*>(&item))
             return row->idealHeight();
-        if (dynamic_cast<const ProgressRing*>(&item) != nullptr)
+        if (dynamic_cast<const ProgressRing*>(&item) != nullptr || dynamic_cast<const NotesChip*>(&item) != nullptr)
             return item.getHeight();
         if (dynamic_cast<const CheckLine*>(&item) != nullptr)
             return CheckLine::lineHeight;

@@ -73,8 +73,8 @@ jobs:
             | xargs /usr/lib/llvm-21/bin/clang-format --dry-run --Werror
       - name: Configure (compile commands for clang-tidy)
         run: cmake --preset asan
-      - name: Generated sources for clang-tidy (the plugin's embedded assets header)
-        run: cmake --build --preset asan --target SidemanAssets
+      - name: Generated sources for clang-tidy (the embedded assets and transcriber weights headers)
+        run: cmake --build --preset asan --target SidemanAssets sideman-transcriber-weights
       - name: clang-tidy
         run: |
           git ls-files '*.cpp' | grep -E '^(engine|notation|plugins)/' \

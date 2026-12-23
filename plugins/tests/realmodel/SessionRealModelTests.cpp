@@ -1,8 +1,8 @@
 // T3 test of the plugin's session (tasks P7.2–P7.8, plan §10.2): the plugin's own Session, SidemanCore and TakePlayer
 // with the real engine and the real model files, as a user goes through the window with the editor closed: a song file
-// is analysed, a description becomes a take, the take plays with the song at the host's position, it is exported, and
-// a project saved with it opens again with the song and the take. The models come from SIDEMAN_TEST_MODELS_DIR or
-// Sideman's models folder and must hold the sets the engine chooses for this computer.
+// is analysed, a description becomes a take, the take plays with the song at the host's position, its notes are
+// written out, it is exported, and a project saved with it opens again with the song and the take. The models come from
+// SIDEMAN_TEST_MODELS_DIR or Sideman's models folder and must hold the sets the engine chooses for this computer.
 
 #include "Session.h"
 #include "SidemanCore.h"
@@ -154,6 +154,18 @@ TEST_CASE("A song file becomes an analysed song, a description becomes a take th
         instance.player.render(stopped, 2, false, 5.0, 1.0f);
         CHECK(stopped.getMagnitude(0, blockFrames) == 0.0f);
         CHECK(playedPeak(instance.player, 30.0) == 0.0f); // after the take
+
+        // Notes (plan §10.2 T3): written out automatically, inside the bass's range at a playable rate.
+        REQUIRE(runUntil([&] { return session.notesState(take.id) != sideman::Session::NotesState::writing; }, 2min));
+        REQUIRE(session.notesState(take.id) == sideman::Session::NotesState::ready);
+        const auto notes = session.notes(take.id);
+        REQUIRE(notes.ok());
+        CHECK(notes.value().stats.noteCount > 0);
+        CHECK(notes.value().stats.pitchMin >= 23);
+        CHECK(notes.value().stats.pitchMax <= 72);
+        CHECK(notes.value().stats.notesPerSecond >= 0.2);
+        CHECK(notes.value().stats.notesPerSecond <= 16.0);
+        CHECK(session.exportMidi(take.id).ok());
 
         // Export audio…: a copy in the exports folder.
         const auto exported = session.exportTake(take.id);

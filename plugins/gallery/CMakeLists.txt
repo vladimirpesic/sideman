@@ -12,6 +12,7 @@ target_sources(sideman-gallery PRIVATE
     ../sideman/ui/DescriptionChip.cpp
     ../sideman/ui/InstrumentTiles.cpp
     ../sideman/ui/Motion.cpp
+    ../sideman/ui/NotesChip.cpp
     ../sideman/ui/PhaseList.cpp
     ../sideman/ui/ProgressRing.cpp
     ../sideman/ui/SegmentedControl.cpp
