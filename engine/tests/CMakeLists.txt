@@ -8,6 +8,7 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
         unit/AudioTests.cpp
         unit/EngineUnitTests.cpp
         unit/GenerationRequestTests.cpp
+        unit/GuidanceTests.cpp
         unit/JobSystemTests.cpp
         unit/KeyEstimatorTests.cpp
         unit/LoudnessTests.cpp

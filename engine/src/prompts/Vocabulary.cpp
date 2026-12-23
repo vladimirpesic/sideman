@@ -340,7 +340,7 @@ std::vector<bool> Vocabulary::findRelations(const std::vector<Word>& words, Read
 }
 
 void Vocabulary::apply(const Phrase& phrase, const PhraseMatch& match, std::string_view instrument, Reading& reading,
-                       Owners& owners) const
+                       Found& found)
 {
     switch (phrase.kind)
     {
@@ -351,17 +351,15 @@ void Vocabulary::apply(const Phrase& phrase, const PhraseMatch& match, std::stri
                                  .dimension = phrase.dimension,
                                  .span = match.span,
                                  .instrumentSpecific = !phrase.instruments.empty()});
-        owners.emplace_back(match.span, &phrase.instruments);
+        found.owners.emplace_back(match.span, &phrase.instruments);
         return;
     case Phrase::Kind::instrument:
         if (!match.inRelation)
             reading.instruments.push_back({.instrument = phrase.value, .span = match.span});
         return;
     case Phrase::Kind::genre:
-        owners.emplace_back(match.span, &noInstruments);
-        addUnique(reading.genres, phrase.value);
-        for (const auto& family : genreFamilies.at(phrase.value))
-            addUnique(reading.families, family);
+        found.owners.emplace_back(match.span, &noInstruments);
+        found.genres.emplace_back(match.span, &phrase.value);
         return;
     case Phrase::Kind::mood:
         addUnique(reading.moods, phrase.value);
@@ -382,24 +380,35 @@ Reading Vocabulary::read(std::string_view text, std::string_view instrument) con
     Reading reading;
     const auto words = wordsOf(text);
     const auto taken = findRelations(words, reading);
-    Owners owners;
+    Found found;
     for (std::size_t i = 0; i < words.size(); ++i)
     {
-        const auto found = byFirstWord.find(words[i].text);
-        if (found == byFirstWord.end())
+        const auto starting = byFirstWord.find(words[i].text);
+        if (starting == byFirstWord.end())
             continue;
-        for (const auto& phrase : found->second)
+        for (const auto& phrase : starting->second)
         {
             if (!phrase.matchesAt(words, i))
                 continue;
             const PhraseMatch match{
                 .span = {.begin = words[i].span.begin, .end = words[i + phrase.words.size() - 1].span.end},
                 .inRelation = taken[i]};
-            apply(phrase, match, instrument, reading, owners);
+            apply(phrase, match, instrument, reading, found);
         }
     }
     keepOutermostTerms(reading);
-    dropMentionsInside(reading, owners);
+    dropMentionsInside(reading, found.owners);
+    // A genre inside a longer term ("acoustic" in "acoustic kit") is that term's word.
+    for (const auto& [span, genre] : found.genres)
+    {
+        const auto length = span.end - span.begin;
+        if (std::ranges::any_of(reading.terms, [&](const TermMatch& term)
+                                { return contains(term.span, span) && term.span.end - term.span.begin > length; }))
+            continue;
+        addUnique(reading.genres, *genre);
+        for (const auto& family : genreFamilies.at(*genre))
+            addUnique(reading.families, family);
+    }
     for (const auto& term : reading.terms)
         reading.covered[static_cast<std::size_t>(term.dimension)] = true;
     // A genre is a style; a relation phrase says how the part is played with another (plan §6.8).

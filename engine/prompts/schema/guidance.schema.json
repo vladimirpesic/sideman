@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "guidance.schema.json",
+  "title": "engine/prompts/guidance.json: the description check and the guide (plan §6.8–§6.9, task P5.5)",
+  "description": "hints are the check's messages (copy ids of UX_SPEC §7.4) with their rule, level and fix buttons; {match}, {other}, {Other}, {instrument}, {a}, {b}, {bpm} and {example} are filled in by the engine. detection holds what the rules look for: G1 patterns (ECMAScript), the slow and fast words of G5 with their tempo limits, the limits of G6 and G7, the words that describe a change over time (which exempt opposites from G4) and the negations of G8. Opposite pairs and vocal words come from vocabulary.json. part_names name each instrument's part in messages. guide is the content of the \"How to describe a part\" guide (UX_SPEC §7.5).",
+  "type": "object",
+  "$defs": {
+    "instrument": { "enum": ["drums", "bass", "guitar", "keyboard", "strings", "synth", "brass", "woodwinds", "percussion", "fx"] },
+    "words": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "fix": {
+      "type": "object",
+      "properties": {
+        "kind": { "enum": ["remove", "replace", "switch_instrument", "remove_other", "add"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "replacement": { "type": "string", "minLength": 1 }
+      },
+      "required": ["kind", "text"],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "format": { "const": 1 },
+    "hints": {
+      "type": "array",
+      "minItems": 10,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^hint\\.g[1-8][A-Za-z]*$" },
+          "rule": { "enum": ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"] },
+          "severity": { "enum": ["warning", "tip"] },
+          "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "fixes": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/fix" } }
+        },
+        "required": ["id", "rule", "severity", "message", "fixes"],
+        "additionalProperties": false
+      }
+    },
+    "detection": {
+      "type": "object",
+      "properties": {
+        "g1_patterns": { "$ref": "#/$defs/words" },
+        "slow_words": { "$ref": "#/$defs/words" },
+        "slow_from_bpm": { "type": "number", "minimum": 30, "maximum": 300 },
+        "fast_words": { "$ref": "#/$defs/words" },
+        "fast_until_bpm": { "type": "number", "minimum": 30, "maximum": 300 },
+        "min_dimensions": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "max_phrases": { "type": "integer", "minimum": 1 },
+        "max_words": { "type": "integer", "minimum": 1 },
+        "change_words": { "$ref": "#/$defs/words" },
+        "negations_enabled": { "type": "boolean" },
+        "negations": { "$ref": "#/$defs/words" }
+      },
+      "required": ["g1_patterns", "slow_words", "slow_from_bpm", "fast_words", "fast_until_bpm", "min_dimensions",
+                   "max_phrases", "max_words", "change_words", "negations_enabled", "negations"],
+      "additionalProperties": false
+    },
+    "part_names": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "properties": { "instrument": { "$ref": "#/$defs/instrument" }, "name": { "type": "string", "minLength": 1 } },
+        "required": ["instrument", "name"],
+        "additionalProperties": false
+      }
+    },
+    "guide": {
+      "type": "object",
+      "properties": {
+        "works_well": { "$ref": "#/$defs/words" },
+        "avoid": { "$ref": "#/$defs/words" },
+        "examples": {
+          "type": "array",
+          "minItems": 10,
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "instrument": { "$ref": "#/$defs/instrument" },
+              "pairs": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "vague": { "type": "string", "minLength": 1 },
+                    "specific": { "type": "string", "minLength": 1 }
+                  },
+                  "required": ["vague", "specific"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["instrument", "pairs"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["works_well", "avoid", "examples"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["format", "hints", "detection", "part_names", "guide"],
+  "additionalProperties": false
+}

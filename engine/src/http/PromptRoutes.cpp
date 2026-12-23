@@ -3,6 +3,7 @@
 #include "common/Json.h"
 #include "http/HttpServer.h"
 #include "http/Schemas.h"
+#include "prompts/Guidance.h"
 #include "prompts/Suggestions.h"
 #include "prompts/Templates.h"
 #include "prompts/Vocabulary.h"
@@ -138,5 +139,46 @@ void addPromptRoutes(httplib::Server& server, const CacheStore& cache)
                     response.set_content(suggestionsJson(suggest(library.value(), vocabulary.value(), suggestRequest)),
                                          jsonType);
                 });
+
+    server.Post("/v1/prompts/check",
+                [](const httplib::Request& request, httplib::Response& response)
+                {
+                    const auto body = validBody(request, response, "prompts-check.json");
+                    if (!body)
+                        return;
+                    const auto& vocabulary = Vocabulary::embedded();
+                    const auto& guidance = Guidance::embedded();
+                    if (!vocabulary.ok() || !guidance.ok())
+                    {
+                        replyError(response, 500, vocabulary.ok() ? guidance.error() : vocabulary.error());
+                        return;
+                    }
+                    const auto root = body->root();
+                    const CheckRequest checked{.instrument = root["instrument"].asString().value_or(""),
+                                               .caption = root["caption"].asString().value_or(""),
+                                               .hostBpm = root["host_bpm"].asNumber()};
+                    response.set_content(checkJson(guidance.value().check(vocabulary.value(), checked)), jsonType);
+                });
+
+    server.Get("/v1/prompts/guide",
+               [](const httplib::Request& request, httplib::Response& response)
+               {
+                   const auto instrument = request.get_param_value("instrument");
+                   const auto& vocabulary = Vocabulary::embedded();
+                   const auto& guidance = Guidance::embedded();
+                   if (!vocabulary.ok() || !guidance.ok())
+                   {
+                       replyError(response, 500, vocabulary.ok() ? guidance.error() : vocabulary.error());
+                       return;
+                   }
+                   if (vocabulary.value().chips(instrument) == nullptr)
+                   {
+                       replyError(response, 400,
+                                  makeError("invalid_request", "Name one of the ten instruments: ?instrument=bass."),
+                                  {{"path", "instrument"}, {"problem", "is not an instrument"}});
+                       return;
+                   }
+                   response.set_content(guidance.value().guideJson(vocabulary.value(), instrument), jsonType);
+               });
 }
 } // namespace sideman::engine

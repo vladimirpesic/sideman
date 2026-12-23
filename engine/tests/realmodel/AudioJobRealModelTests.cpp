@@ -227,11 +227,12 @@ TEST_CASE("The engine polishes a description into the model's phrasing", "[realm
     // The format pass writes text only (no audio codes, ADR-052), so it takes seconds, not minutes.
     std::set<std::string> phases;
     const auto started = std::chrono::steady_clock::now();
-    const auto polished =
-        finish(engine,
-               submit(engine,
-                      R"({"type":"prompt.polish","params":{"caption":"funky bass, slap, tight","instrument":"bass"}})"),
-               phases);
+    const auto polished = finish(
+        engine,
+        submit(
+            engine,
+            R"({"type":"prompt.polish","params":{"caption":"funky bass, slap, tight","instrument":"bass","host_bpm":104}})"),
+        phases);
     const auto elapsed = std::chrono::steady_clock::now() - started;
     expectResult(polished, "prompt-polish-result.json");
     const auto caption = polished.root()["result"]["caption"].asString().value_or("");
@@ -240,4 +241,10 @@ TEST_CASE("The engine polishes a description into the model's phrasing", "[realm
     CHECK(caption != "funky bass, slap, tight");
     CHECK(phases.contains("polishing"));
     CHECK(elapsed < std::chrono::seconds(60));
+    // Re-checked before it is offered (plan §6.3): the check of prompts-check-result.json, with the coverage of the
+    // rewritten text.
+    const auto schema = sideman::engine::embeddedSchema("prompts-check-result.json");
+    REQUIRE(schema.ok());
+    INFO("check: " << polished.root()["result"]["check"].toJson());
+    CHECK_FALSE(schema.value()->validate(polished.root()["result"]["check"]).has_value());
 }

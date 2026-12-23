@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "prompts-check.json",
+  "title": "POST /v1/prompts/check request body (plan §6.4, §6.9, task P5.5)",
+  "description": "The description as typed, the instrument it is for, the host's tempo (rule G5) and time signature.",
+  "type": "object",
+  "properties": {
+    "instrument": { "enum": ["drums", "bass", "guitar", "keyboard", "strings", "synth", "brass", "woodwinds", "percussion", "fx"] },
+    "caption": { "type": "string", "maxLength": 4000 },
+    "host_bpm": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+    "time_signature": { "type": "string", "pattern": "^[1-9][0-9]?/(1|2|4|8|16|32)$" }
+  },
+  "required": ["instrument", "caption", "host_bpm", "time_signature"],
+  "additionalProperties": false
+}

@@ -174,6 +174,10 @@ TEST_CASE("Instrument words inside a part's own terms are not mentions of other 
     // For another part the same words are mentions: a synth bass in a guitar description (rule G3).
     const auto guitar = vocabulary().read("synth bass, driving", "guitar");
     CHECK(contains(instrumentsOf(guitar), "bass"));
+    // A genre's word inside a longer term is that term's: an acoustic kit is no acoustic genre.
+    CHECK(vocabulary().read("punchy acoustic kit", "drums").genres.empty());
+    CHECK(vocabulary().read("steel-string acoustic, fingerpicked, acoustic folk", "guitar").genres
+          == std::vector<std::string>{"acoustic", "folk"});
     // A riff or a groove belongs to no instrument in particular.
     CHECK(instrumentsOf(vocabulary().read("smoky tenor saxophone, bluesy riff, groovy", "woodwinds"))
           == std::vector<std::string>{"woodwinds"});

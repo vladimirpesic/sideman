@@ -119,3 +119,39 @@ TEST_CASE("Suggestions refuse invalid requests and analyses that are gone", "[en
     REQUIRE(unauthorised);
     CHECK(unauthorised->status == 401);
 }
+
+TEST_CASE("Descriptions are checked and the guide is served", "[engine][prompts]")
+{
+    const ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto connection = makeLauncher(storage.locations()).connect(neverStop);
+    REQUIRE(connection.ok());
+    const Engine engine{.port = connection.value().discovery.port, .token = connection.value().discovery.token};
+
+    const auto started = std::chrono::steady_clock::now();
+    const auto check = jobRequest(engine.port, engine.token, "POST", "/v1/prompts/check",
+                                  R"({"instrument":"bass","caption":"warm bass with drums, 120 bpm",)"
+                                  R"("host_bpm":120,"time_signature":"4/4"})");
+    const auto elapsed = std::chrono::steady_clock::now() - started;
+    REQUIRE(check);
+    REQUIRE(check->status == 200);
+    expectSchemaValid(check, "prompts-check-result.json");
+    const auto result = parseBody(check);
+    CHECK(result.root()["coverage"]["sound"].asBool() == true);
+    REQUIRE(result.root()["hints"].size() >= 2);
+    CHECK(result.root()["hints"].at(0)["rule"].asString() == "G1");
+    CHECK(result.root()["hints"].at(1)["rule"].asString() == "G3");
+    CHECK(elapsed < std::chrono::milliseconds(200)); // budget 20 ms (plan §10.4) plus HTTP
+    expectJobError(
+        jobRequest(engine.port, engine.token, "POST", "/v1/prompts/check", R"({"instrument":"bass","caption":"warm"})"),
+        400, "invalid_request");
+
+    const auto guide = jobRequest(engine.port, engine.token, "GET", "/v1/prompts/guide?instrument=keyboard");
+    REQUIRE(guide);
+    REQUIRE(guide->status == 200);
+    expectSchemaValid(guide, "prompts-guide-result.json");
+    CHECK(parseBody(guide).root()["label"].asString() == "Keys");
+    expectJobError(jobRequest(engine.port, engine.token, "GET", "/v1/prompts/guide?instrument=vocals"), 400,
+                   "invalid_request");
+    expectJobError(jobRequest(engine.port, engine.token, "GET", "/v1/prompts/guide"), 400, "invalid_request");
+}

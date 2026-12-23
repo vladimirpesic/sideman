@@ -94,6 +94,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `POST /v1/prompts/suggest` ranks the templates for the chosen instrument by the song's style, mood and energy, the
   parts it already has and the host tempo, and fills the genre and feel chips from the song.
 - Polish (P5.4): the `prompt.polish` job rewrites a description in the sound engine's own phrasing, as text only.
+- Description check and guide (P5.5): `POST /v1/prompts/check` lights the four balance dots and gives hints with
+  one-click fixes when a description names the tempo, key or time signature, vocals, other instruments, opposite
+  words, a feel that fights the tempo, too little or too much, or a negation; `GET /v1/prompts/guide` serves the
+  "How to describe a part" guide and the chip menus; polished descriptions are checked before they are offered.
 
 ### Changed
 

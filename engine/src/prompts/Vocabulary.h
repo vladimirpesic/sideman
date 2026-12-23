@@ -153,10 +153,17 @@ private:
     // The spans of terms and genres with the instruments they belong to (genres: none).
     using Owners = std::vector<std::pair<TextSpan, const std::vector<std::string>*>>;
 
+    // What a reading found besides its terms, kept until the outermost terms are known.
+    struct Found
+    {
+        Owners owners;
+        std::vector<std::pair<TextSpan, const std::string*>> genres;
+    };
+
     void add(const std::string& text, Phrase phrase);
     std::vector<bool> findRelations(const std::vector<Word>& words, Reading& reading) const;
-    void apply(const Phrase& phrase, const PhraseMatch& match, std::string_view instrument, Reading& reading,
-               Owners& owners) const;
+    static void apply(const Phrase& phrase, const PhraseMatch& match, std::string_view instrument, Reading& reading,
+                      Found& found);
 
     static const std::vector<std::string> noInstruments;
 

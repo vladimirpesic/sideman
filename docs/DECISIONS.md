@@ -1230,3 +1230,41 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences / for the owner:** as the model writes it, a polished description names other parts, which the
   description check (P5.5) reports as hints on the offered text. Choices for P5.6/P5.7: keep *Polish* with those
   hints, frame the input as a single part before the pass, or leave *Polish* out.
+
+## ADR-053: Description check and guide content
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Task:** P5.5
+- **Context:** Plan §6.8–§6.9 and §6.4: rules G1–G8 in `engine/prompts/guidance.json`, data-driven and
+  deterministic, relation phrases first and exempt from G2–G3; `POST /v1/prompts/check` (≤ 20 ms) and
+  `GET /v1/prompts/guide`; the *Polish* result re-checked; a labelled corpus of at least 200 descriptions; no hint on
+  any shipped template. The copy is UX_SPEC §7.4–§7.5.
+- **Decision:**
+  - **guidance.json** (schema `guidance.schema.json`) holds the hints (copy id of UX_SPEC §7.4, rule, level,
+    message, fix buttons), what the rules look for (G1 patterns as ECMAScript expressions, the slow and fast words of
+    G5 with 140 and 80 BPM, the limits of G6 and G7, the words that describe a change over time, the negations of
+    G8), each instrument's part name for messages ("a keys part", "one drum part"), and the guide (works well,
+    avoid, two vague → specific examples per instrument). Opposite pairs and vocal words stay in vocabulary.json, so
+    each list exists once.
+  - **Rules** (`engine/src/prompts/Guidance`): G1 reports each match once (overlapping patterns give the longest);
+    G2 vocal words outside relation phrases; G3 each other instrument named outside relation phrases, the part's own
+    terms and genre names, or, when the description never names its own instrument or one of its sound words, one
+    hint that it reads like the other instrument's part with *Switch to …*; G4 an opposite pair found as terms
+    (with their synonyms) or words, unless the text describes a change ("starts", "gets", "then", … or a shape
+    phrase); G5 a slow word at 140 BPM or more, a fast word at 80 BPM or less; G6 fewer than two dimensions, its fix
+    opening the first uncovered dimension's menu; G7 more than 12 phrases or 40 words; G8 a negation with the word
+    after it (on until P5.6 decides). An empty description has no hints (the ghost text shows).
+  - **Responses:** coverage of the four dimensions and all hints, warnings first, then by rule and position (the
+    plugin shows two). Spans count characters (Unicode code points), as the editor does. Each hint carries its copy
+    id and `fixes`, a list of up to two buttons, where the plan names one `fix`: UX_SPEC §7.4 gives G4 *Keep “a”* and
+    *Keep “b”*. The guide returns the ghost text, the four dimensions with three examples and their menus with
+    tooltips, works well, avoid and the two examples.
+  - **Polish** results carry the check of the rewritten text; `prompt.polish` takes an optional `host_bpm` for G5.
+  - The reader no longer counts a genre word inside a longer term ("acoustic" in "acoustic kit" or
+    "steel-string acoustic" is no folk tag).
+- **Tests (T1, T2):** the corpus `engine/tests/data/prompts/check_corpus.json` (236 descriptions: 30 clean ones for
+  all instruments, each with one known violation added, relation-phrase exemptions, opposites with and without a
+  change, tempo words at both sides of the limits, thin, long and other-instrument descriptions, combinations), whose
+  labels come from how each description was built; no hint on any caption a template can give (every alternative and
+  chip state, at the template's tempo), on the guide's examples and on the ghost texts; the schemas; under 20 ms per
+  check; the routes through the engine.
+- **Consequences:** P5.6 decides whether G8 stays; P7.4 shows the hints and menus from these responses.

@@ -14,6 +14,7 @@
 #include "jobs/GenerationRequest.h"
 #include "jobs/Scheduler.h"
 #include "models/ModelManager.h"
+#include "prompts/Guidance.h"
 #include "prompts/Suggestions.h"
 #include "prompts/Vocabulary.h"
 #include "storage/CacheStore.h"
@@ -772,8 +773,19 @@ Result<std::string> runPolish(AudioServices& services, const json::Value& params
     const auto caption = tidyPolishedCaption(polished.value());
     if (caption.empty())
         return makeError("polish_failed", "The description could not be rewritten. Try again or edit it yourself.");
+    // Re-checked before it is offered (plan §6.3).
+    const auto& vocabulary = Vocabulary::embedded();
+    const auto& guidance = Guidance::embedded();
+    if (!vocabulary.ok())
+        return vocabulary.error();
+    if (!guidance.ok())
+        return guidance.error();
+    const auto checked =
+        guidance.value().check(vocabulary.value(), {.instrument = params["instrument"].asString().value_or(""),
+                                                    .caption = caption,
+                                                    .hostBpm = params["host_bpm"].asNumber()});
     const json::Writer writer;
-    writer.root().set("caption", caption);
+    writer.root().set("caption", caption).set("check", json::Document::parse(checkJson(checked)).value().root());
     return writer.toString();
 }
 

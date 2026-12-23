@@ -17,6 +17,7 @@
 #include "models/Manifest.h"
 #include "models/ModelDownloads.h"
 #include "models/ModelManager.h"
+#include "prompts/Guidance.h"
 #include "prompts/Templates.h"
 #include "prompts/Vocabulary.h"
 #include "storage/CacheStore.h"
@@ -154,6 +155,8 @@ void loadPromptLibrary(Log& log)
         log.error(vocabulary.error().message);
     if (const auto& library = TemplateLibrary::embedded(); !library.ok())
         log.error(library.error().message);
+    if (const auto& guidance = Guidance::embedded(); !guidance.ok())
+        log.error(guidance.error().message);
 }
 
 void removeOwnDiscoveryFile(const juce::File& file, const std::string& token)

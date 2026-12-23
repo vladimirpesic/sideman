@@ -32,7 +32,7 @@
 | P5.2 | Template library | done | ADR-050. 282 templates (`engine/prompts/templates.json` + `template.schema.json`), 11–12 families per instrument, roles, chips with alternatives; engine checks (`invalid_templates`); T1: schema, slots fillable, chip alternatives valid, no duplicate captions |
 | P5.3 | Ranking and filling | done | ADR-051. Tags from the caption in `audio.analyze` and kept with the analysis; `POST /v1/prompts/suggest` (schemas, deterministic, prompt library read at start); scoring by family, mood and energy, complementarity, tempo; genre and feel chips filled from the song. T1 ranking expectations (funk song with drums and keys: bass locked to the kick first), ≤ 50 ms; T2 route |
 | P5.4 | Polish | done | ADR-052. `prompt.polish` job (format pass, no audio codes, caption unlocked for this pass only); T3 passes (rewrites "funky bass…" in seconds). The rewrite describes a whole song (other parts named): owner decides with P5.6/P5.7 whether *Polish* ships |
-| P5.5 | Description check and guide content | todo | |
+| P5.5 | Description check and guide content | done | ADR-053. `guidance.json` + schema; rules G1–G8 with relation exemptions; `POST /v1/prompts/check`, `GET /v1/prompts/guide`; *Polish* result re-checked. T1: corpus of 236 labelled descriptions, zero hints on every template caption, guide examples and ghost texts, under 20 ms; T2 routes |
 | P5.6 | Generation settings study | todo | |
 | P5.7 | Evaluation round 1 | todo | |
 | P6.1 | HostContext | todo | |

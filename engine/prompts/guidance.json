@@ -1,0 +1,362 @@
+{
+ "format": 1,
+ "hints": [
+  {
+   "id": "hint.g1",
+   "rule": "G1",
+   "severity": "warning",
+   "message": "Sideman takes the tempo and time signature from your project and the key from your song, so you can leave out “{match}”.",
+   "fixes": [
+    {
+     "kind": "remove",
+     "text": "Remove"
+    }
+   ]
+  },
+  {
+   "id": "hint.g2",
+   "rule": "G2",
+   "severity": "warning",
+   "message": "Sideman plays instrumental parts, so “{match}” won't help.",
+   "fixes": [
+    {
+     "kind": "remove",
+     "text": "Remove"
+    }
+   ]
+  },
+  {
+   "id": "hint.g3",
+   "rule": "G3",
+   "severity": "warning",
+   "message": "This mentions {other}. Sideman plays one {instrument} part; to play along with it, try “locked to the {other}”.",
+   "fixes": [
+    {
+     "kind": "replace",
+     "text": "Replace",
+     "replacement": "locked to the {other}"
+    }
+   ]
+  },
+  {
+   "id": "hint.g3Switch",
+   "rule": "G3",
+   "severity": "warning",
+   "message": "This reads like a {other} part. Switch to {Other}?",
+   "fixes": [
+    {
+     "kind": "switch_instrument",
+     "text": "Switch to {Other}"
+    }
+   ]
+  },
+  {
+   "id": "hint.g4",
+   "rule": "G4",
+   "severity": "warning",
+   "message": "“{a}” and “{b}” pull in opposite directions. Keep one, or describe a change: “starts {a}, gets {b}”.",
+   "fixes": [
+    {
+     "kind": "remove_other",
+     "text": "Keep “{a}”"
+    },
+    {
+     "kind": "remove_other",
+     "text": "Keep “{b}”"
+    }
+   ]
+  },
+  {
+   "id": "hint.g5Slow",
+   "rule": "G5",
+   "severity": "tip",
+   "message": "Your project runs at {bpm} BPM. For a relaxed feel, try “half-time feel” instead of “{match}”.",
+   "fixes": [
+    {
+     "kind": "replace",
+     "text": "Replace",
+     "replacement": "half-time feel"
+    }
+   ]
+  },
+  {
+   "id": "hint.g5Fast",
+   "rule": "G5",
+   "severity": "tip",
+   "message": "Your project runs at {bpm} BPM. For more drive, try “double-time feel” instead of “{match}”.",
+   "fixes": [
+    {
+     "kind": "replace",
+     "text": "Replace",
+     "replacement": "double-time feel"
+    }
+   ]
+  },
+  {
+   "id": "hint.g6",
+   "rule": "G6",
+   "severity": "tip",
+   "message": "Add how it should sound or be played, e.g. “{example}”.",
+   "fixes": [
+    {
+     "kind": "add",
+     "text": "Add…"
+    }
+   ]
+  },
+  {
+   "id": "hint.g7",
+   "rule": "G7",
+   "severity": "tip",
+   "message": "Long descriptions can pull the part in different directions. Keep the 4 to 8 ideas that matter most.",
+   "fixes": []
+  },
+  {
+   "id": "hint.g8",
+   "rule": "G8",
+   "severity": "tip",
+   "message": "Describe what you want instead, e.g. “dry” rather than “no reverb”.",
+   "fixes": []
+  }
+ ],
+ "detection": {
+  "g1_patterns": [
+   "\\b\\d{2,3}\\s*(?:bpm|BPM|Bpm|beats per minute)\\b",
+   "\\b(?:bpm|BPM|tempo|Tempo|beats per minute)\\b",
+   "\\b(?:(?:[Ii]n )?(?:the )?(?:[Kk]ey of )?)?[A-G](?:#|b|♯|♭| sharp| flat)?[ -]?(?:[Mm]ajor|[Mm]inor|maj|min)\\b",
+   "\\b(?:[Ii]n )?(?:the )?[Kk]ey of [A-G](?:#|b|♯|♭)?\\b",
+   "\\b\\d{1,2}/(?:2|4|8|16)\\b",
+   "\\b(?:time signature|[Ww]altz time|odd meter|odd metre)\\b"
+  ],
+  "slow_words": [
+   "slow",
+   "slowly",
+   "slow-paced",
+   "sluggish",
+   "downtempo"
+  ],
+  "slow_from_bpm": 140,
+  "fast_words": [
+   "fast",
+   "quick",
+   "rapid",
+   "speedy",
+   "up-tempo",
+   "uptempo"
+  ],
+  "fast_until_bpm": 80,
+  "min_dimensions": 2,
+  "max_phrases": 12,
+  "max_words": 40,
+  "change_words": [
+   "starts",
+   "start",
+   "starting",
+   "gets",
+   "becomes",
+   "then",
+   "later",
+   "builds",
+   "grows",
+   "until",
+   "turns"
+  ],
+  "negations_enabled": true,
+  "negations": [
+   "no",
+   "not",
+   "without",
+   "never",
+   "don't",
+   "avoid"
+  ]
+ },
+ "part_names": [
+  {
+   "instrument": "drums",
+   "name": "drum"
+  },
+  {
+   "instrument": "bass",
+   "name": "bass"
+  },
+  {
+   "instrument": "guitar",
+   "name": "guitar"
+  },
+  {
+   "instrument": "keyboard",
+   "name": "keys"
+  },
+  {
+   "instrument": "strings",
+   "name": "string"
+  },
+  {
+   "instrument": "synth",
+   "name": "synth"
+  },
+  {
+   "instrument": "brass",
+   "name": "brass"
+  },
+  {
+   "instrument": "woodwinds",
+   "name": "woodwind"
+  },
+  {
+   "instrument": "percussion",
+   "name": "percussion"
+  },
+  {
+   "instrument": "fx",
+   "name": "sound-effects"
+  }
+ ],
+ "guide": {
+  "works_well": [
+   "Be specific: “warm fingerstyle electric bass” says more than “nice bass”.",
+   "Combine all four: sound, playing, feel and style.",
+   "Use texture words like warm, crisp, airy or punchy to shape the tone.",
+   "To change over time, say so: “starts sparse, gets busier”."
+  ],
+  "avoid": [
+   "Tempo, key or time signature in the text: Sideman takes them from your project and your song.",
+   "Vocal or lyric words: Sideman plays instrumental parts.",
+   "Several other instruments: each take contains one instrument.",
+   "Opposite words together, like “dark” and “bright”."
+  ],
+  "examples": [
+   {
+    "instrument": "drums",
+    "pairs": [
+     {
+      "vague": "nice drums",
+      "specific": "tight acoustic kit, ghost notes on the snare, laid-back pocket, 70s soul, live recording"
+     },
+     {
+      "vague": "energetic drums",
+      "specific": "punchy acoustic kit, four-on-the-floor with hi-hat 16ths, driving, modern pop"
+     }
+    ]
+   },
+   {
+    "instrument": "bass",
+    "pairs": [
+     {
+      "vague": "nice bass",
+      "specific": "warm fingerstyle electric bass, locked to the kick, laid-back, 70s soul"
+     },
+     {
+      "vague": "funky bass",
+      "specific": "growly electric bass, slap with octave jumps, syncopated, modern R&B"
+     }
+    ]
+   },
+   {
+    "instrument": "guitar",
+    "pairs": [
+     {
+      "vague": "nice guitar",
+      "specific": "clean electric guitar, muted funk chops, tight, disco"
+     },
+     {
+      "vague": "rock guitar",
+      "specific": "crunchy electric guitar, power chord riff, driving, 90s grunge"
+     }
+    ]
+   },
+   {
+    "instrument": "keyboard",
+    "pairs": [
+     {
+      "vague": "nice keys",
+      "specific": "warm electric piano, gentle comping, laid-back, neo-soul"
+     },
+     {
+      "vague": "happy piano",
+      "specific": "bright upright piano, bouncy block chords, gospel"
+     }
+    ]
+   },
+   {
+    "instrument": "strings",
+    "pairs": [
+     {
+      "vague": "nice strings",
+      "specific": "lush string section, long legato swells, slow-building, cinematic"
+     },
+     {
+      "vague": "dramatic strings",
+      "specific": "intimate string quartet, tense tremolo, slow-building, chamber"
+     }
+    ]
+   },
+   {
+    "instrument": "synth",
+    "pairs": [
+     {
+      "vague": "nice synth",
+      "specific": "warm analog pad, slow filter sweeps, evolving, 80s synthwave"
+     },
+     {
+      "vague": "electronic synth",
+      "specific": "glassy pluck, sequenced 16ths, pulsing, house"
+     }
+    ]
+   },
+   {
+    "instrument": "brass",
+    "pairs": [
+     {
+      "vague": "nice brass",
+      "specific": "bright horn section, short punchy stabs, tight, 70s funk"
+     },
+     {
+      "vague": "big horns",
+      "specific": "mellow horn section, long swells in unison, triumphant, big band"
+     }
+    ]
+   },
+   {
+    "instrument": "woodwinds",
+    "pairs": [
+     {
+      "vague": "nice woodwinds",
+      "specific": "smoky tenor saxophone, soulful melodic lines, relaxed, late-night jazz"
+     },
+     {
+      "vague": "flute melody",
+      "specific": "breathy flute, playful answering phrases, relaxed, bossa nova"
+     }
+    ]
+   },
+   {
+    "instrument": "percussion",
+    "pairs": [
+     {
+      "vague": "nice percussion",
+      "specific": "congas and shaker, interlocking pattern, groovy, afro-latin"
+     },
+     {
+      "vague": "party percussion",
+      "specific": "tambourine on 2 and 4 with a steady shaker, driving, disco"
+     }
+    ]
+   },
+   {
+    "instrument": "fx",
+    "pairs": [
+     {
+      "vague": "nice effects",
+      "specific": "airy ambient textures, reverse swells into sections, dreamy, cinematic"
+     },
+     {
+      "vague": "build-up effects",
+      "specific": "noise sweeps and risers that build into sections, tense, EDM"
+     }
+    ]
+   }
+  ]
+ }
+}
