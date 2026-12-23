@@ -41,16 +41,31 @@ struct GenerationRequest
     std::optional<std::string> analysisId;
     double targetLufs = -18.0; // plan §8.5
 
+    // The settings the generation settings study varies (plan §6.11, task P5.6). Only an engine started with --study
+    // accepts them; the plugin never sends them.
+    struct Study
+    {
+        std::optional<double> guidanceScale;         // the performer's guidance (default 1.0)
+        std::optional<double> lmTemperature;         // the arranger's sampling temperature (default 0.85)
+        std::optional<std::string> lmNegativePrompt; // what the arranger avoids
+        bool useCotCaption = false;                  // the arranger rewrites the description (no-song mode)
+        bool instrumentalSuffix = true;              // ", instrumental" appended when absent
+        std::optional<int> dominanceSteps;           // measure each take's instrument dominance with an extract pass
+    };
+
+    std::optional<Study> study;
+
     // From validated params; `randomSeed` is used when the params name no seed. `maxSongSeconds` is the tier's limit
-    // (60 s on computers with little memory, plan §8.7). Errors "invalid_params" (with the reason) and
-    // "song_too_long".
-    static Result<GenerationRequest> fromParams(const json::Value& params, std::uint32_t randomSeed,
-                                                int maxSongSeconds);
+    // (60 s on computers with little memory, plan §8.7); `studyAllowed` is true in an engine started with --study.
+    // Errors "invalid_params" (with the reason) and "song_too_long".
+    static Result<GenerationRequest> fromParams(const json::Value& params, std::uint32_t randomSeed, int maxSongSeconds,
+                                                bool studyAllowed = false);
 };
 
 // §6.7 rules, exposed for their tests.
-std::string normaliseCaption(std::string_view caption); // trimmed, spaces collapsed, repeated phrases removed,
-                                                        // ", instrumental" appended when absent
+// Trimmed, spaces collapsed, repeated phrases removed, ", instrumental" appended when absent (unless the study turns
+// the suffix off).
+std::string normaliseCaption(std::string_view caption, bool appendInstrumental = true);
 // A polished description as the editor takes it (plan §6.3 layer 3): one line, spaces collapsed, no closing full stop,
 // at most 400 characters, cut after the last whole phrase (or word) that fits.
 std::string tidyPolishedCaption(std::string_view text);

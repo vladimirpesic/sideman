@@ -26,11 +26,13 @@ std::string helpText()
 {
     const std::string name = sideman::product::engineName;
     return versionText() + "\n" + sideman::product::copyright + "\n\n" + "Usage: " + name
-           + " [--idle-timeout <seconds>] | --probe | --estimate-key <wav> [options] | --version | --help\n\n"
+           + " [--idle-timeout <seconds>] [--study] | --probe | --estimate-key <wav> [options] | --version | --help\n\n"
              "Runs the Sideman sound engine. Plugin instances start it on demand and find it through the discovery\n"
              "file in the per-user application data folder.\n\n"
              "  --idle-timeout <seconds>  stop after this many seconds without requests or jobs\n"
              "                            (default: the engine's settings, 600 unless changed)\n"
+             "  --study                   accept the study settings of audio.generate (generation settings study,\n"
+             "                            tools/prompts/evaluate.py); never used by the plugin\n"
              "  --probe                   print what the engine finds on this computer as JSON and exit\n"
              "  --estimate-key <wav>      print the song's key as JSON and exit; options: --notes <json> (MIDI "
              "notes),\n"
@@ -59,6 +61,10 @@ std::optional<sideman::engine::EngineOptions> parseOptions(const juce::ArgumentL
                 return std::nullopt;
             }
             options.idleTimeout = std::chrono::seconds(seconds);
+        }
+        else if (argument == "--study")
+        {
+            options.study = true;
         }
         else
         {

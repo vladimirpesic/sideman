@@ -255,12 +255,16 @@ TEST_CASE("Without a song the arranger writes the part and the performer picks o
                                         .temperature = 0.85,
                                         .cfgScale = 2.0,
                                         .topP = 0.9,
-                                        .seeds = {5}};
+                                        .seeds = {5},
+                                        .negativePrompt = "",
+                                        .useCotCaption = false};
     RecordingSteering arranging;
-    const auto codes = adapter.arrange(files("ace-dit-turbo-Q4_K_M"), arrangement, arranging);
-    REQUIRE(codes.ok());
-    REQUIRE(codes.value().size() == 1);
-    CHECK_FALSE(codes.value()[0].empty());
+    const auto arranged = adapter.arrange(files("ace-dit-turbo-Q4_K_M"), arrangement, arranging);
+    REQUIRE(arranged.ok());
+    const auto& codes = arranged.value().codes;
+    REQUIRE(codes.size() == 1);
+    CHECK_FALSE(codes[0].empty());
+    CHECK(arranged.value().captions == std::vector<std::string>{arrangement.caption}); // not rewritten
     CHECK(arranging.passedThrough(AcePhase::writing));
 
     const AcePerformRequest sketch{.task = "text2music",
@@ -274,7 +278,7 @@ TEST_CASE("Without a song the arranger writes the part and the performer picks o
                                    .guidanceScale = 1.0,
                                    .shift = 3.0,
                                    .seeds = {5},
-                                   .audioCodes = codes.value(),
+                                   .audioCodes = codes,
                                    .songLatents = {},
                                    .songLatentFrames = 0,
                                    .songStereo = {}};

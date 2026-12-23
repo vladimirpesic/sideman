@@ -29,6 +29,8 @@ struct AudioServices
     Log* log = nullptr;
     // The computer as probed now, or nothing while the compute backends are still loading.
     std::function<std::optional<HardwareSnapshot>()> hardware;
+    // audio.generate accepts its study settings (sideman-engine --study, plan §6.11).
+    bool studyMode = false;
 };
 
 // Registers audio.analyze (light worker; the listen phase of plan §6.4), audio.generate (heavy worker; plan §6.7, §8.5;

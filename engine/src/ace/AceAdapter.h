@@ -114,6 +114,15 @@ struct AceArrangeRequest
     double cfgScale = 2.0;
     double topP = 0.9;
     std::vector<std::int64_t> seeds;
+    std::string negativePrompt; // what the arranger avoids (empty: nothing; the settings study, plan §6.11)
+    bool useCotCaption = false; // the arranger rewrites the caption (only the settings study turns it on)
+};
+
+// What the arranger wrote: audio codes per seed, and the caption it used for each (its rewrite when useCotCaption).
+struct AceArrangement
+{
+    std::vector<std::string> codes;
+    std::vector<std::string> captions;
 };
 
 // Runs acestep.cpp in the engine's process (plan §8.1, task P3.2), mirroring tools/ace-server.cpp: it owns the model
@@ -149,9 +158,8 @@ public:
     Result<std::string> polish(const AceModelFiles& files, const std::string& caption,
                                std::optional<double> songSeconds, std::int64_t seed, AceSteering& steering);
 
-    // Audio codes per seed for a song without a song.
-    Result<std::vector<std::string>> arrange(const AceModelFiles& files, const AceArrangeRequest& request,
-                                             AceSteering& steering);
+    // Audio codes per seed (and the caption the arranger used) for a song without a song.
+    Result<AceArrangement> arrange(const AceModelFiles& files, const AceArrangeRequest& request, AceSteering& steering);
 
     // Runs the performer and the decoder: one take per seed.
     Result<AcePerformance> perform(const AceModelFiles& files, const AcePerformRequest& request, AceSteering& steering);

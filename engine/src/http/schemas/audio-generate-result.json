@@ -39,6 +39,21 @@
     "timings": {
       "type": "object",
       "additionalProperties": { "type": "number", "minimum": 0 }
+    },
+    "study": {
+      "description": "Present when the request carried study settings (engine started with --study): the settings used, the descriptions the arranger rewrote (use_cot_caption without a song, one per take) and each take's instrument dominance (the energy of the part picked out of the take over the take's energy, 0–1, with dominance_steps; null otherwise).",
+      "type": "object",
+      "properties": {
+        "guidance_scale": { "type": "number", "minimum": 1 },
+        "lm_temperature": { "type": ["number", "null"] },
+        "lm_negative_prompt": { "type": ["string", "null"] },
+        "use_cot_caption": { "type": "boolean" },
+        "instrumental_suffix": { "type": "boolean" },
+        "arranger_captions": { "type": "array", "items": { "type": "string" } },
+        "dominance": { "type": "array", "items": { "type": ["number", "null"], "minimum": 0, "maximum": 1 } }
+      },
+      "required": ["guidance_scale", "lm_temperature", "lm_negative_prompt", "use_cot_caption", "instrumental_suffix", "arranger_captions", "dominance"],
+      "additionalProperties": false
     }
   },
   "required": ["mode", "track", "caption_used", "bpm", "time_signature", "metre_approximated", "keyscale", "steps", "takes", "timings"],

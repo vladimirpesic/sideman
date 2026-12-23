@@ -359,8 +359,8 @@ Result<std::string> AceAdapter::polish(const AceModelFiles& files, const std::st
     return out.caption;
 }
 
-Result<std::vector<std::string>> AceAdapter::arrange(const AceModelFiles& files, const AceArrangeRequest& request,
-                                                     AceSteering& steering)
+Result<AceArrangement> AceAdapter::arrange(const AceModelFiles& files, const AceArrangeRequest& request,
+                                           AceSteering& steering)
 {
     if (request.seeds.empty() || request.seeds.size() > maxTakes)
         return makeError("invalid_request", "One to three takes can be arranged at a time.");
@@ -383,6 +383,8 @@ Result<std::vector<std::string>> AceAdapter::arrange(const AceModelFiles& files,
         one.lm_temperature = static_cast<float>(request.temperature);
         one.lm_cfg_scale = static_cast<float>(request.cfgScale);
         one.lm_top_p = static_cast<float>(request.topP);
+        one.lm_negative_prompt = request.negativePrompt;
+        one.use_cot_caption = request.useCotCaption;
         one.lm_seed = seed;
         one.seed = seed;
         requests.push_back(std::move(one));
@@ -397,14 +399,15 @@ Result<std::vector<std::string>> AceAdapter::arrange(const AceModelFiles& files,
                         checkStep, &counter, LM_MODE_GENERATE)
         != 0)
         return failure(steering, "Arranging the part");
-    std::vector<std::string> codes;
+    AceArrangement arrangement;
     for (const auto& entry : out)
     {
         if (entry.audio_codes.empty())
             return makeError("model_failed", "The arranger wrote no music for the part.");
-        codes.push_back(entry.audio_codes);
+        arrangement.codes.push_back(entry.audio_codes);
+        arrangement.captions.push_back(entry.caption.empty() ? request.caption : entry.caption);
     }
-    return codes;
+    return arrangement;
 }
 
 Result<AcePerformance> AceAdapter::perform(const AceModelFiles& files, const AcePerformRequest& request,

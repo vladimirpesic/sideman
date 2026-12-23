@@ -38,6 +38,7 @@ constexpr auto backendPoll = std::chrono::milliseconds(100);
 constexpr int sketchSteps = 8;      // the sketch performer's own setting (plan Appendix A: turbo, 8 steps)
 constexpr double sketchShift = 3.0; // acestep.cpp's turbo default
 constexpr double defaultGuidance = 1.0;
+constexpr double defaultTemperature = 0.85; // acestep.cpp's arranger default, until the settings study (P5.6)
 constexpr int latentChannels = 64;
 constexpr std::int64_t listeningSeed = 42; // listening is reproducible: the same song gives the same caption
 constexpr double decoderChunk = 1024.0;    // latent frames the decoder takes in one pass (about 41 s)
@@ -452,7 +453,8 @@ AcePerformRequest performRequest(const GenerationRequest& request)
     perform.timeSignature = request.timeSignature;
     perform.durationSeconds = request.durationSeconds;
     perform.steps = request.steps;
-    perform.guidanceScale = defaultGuidance;
+    perform.guidanceScale =
+        request.study && request.study->guidanceScale ? *request.study->guidanceScale : defaultGuidance;
     perform.shift = request.shift;
     perform.seeds = request.seeds;
     return perform;
@@ -505,7 +507,8 @@ Result<std::vector<AudioBuffer>> generateOverSong(const AudioServices& services,
 }
 
 Result<std::vector<AudioBuffer>> generateWithoutSong(const AudioServices& services, const GenerationRequest& request,
-                                                     const TierChoice& choice, JobContext& context, Timings& timings)
+                                                     const TierChoice& choice, JobContext& context, Timings& timings,
+                                                     std::vector<std::string>& arrangerCaptions)
 {
     auto sketchFiles =
         modelFiles(services, {.arranger = choice.arranger, .performer = choice.sketchPerformer}, context);
@@ -515,21 +518,26 @@ Result<std::vector<AudioBuffer>> generateWithoutSong(const AudioServices& servic
     if (!baseFiles.ok())
         return baseFiles.error();
 
-    // The arranger writes the music (default sampling until the settings study, P5.6).
+    // The arranger writes the music (default sampling until the settings study, P5.6, which varies it).
+    const auto* study = request.study ? &*request.study : nullptr;
     const AceArrangeRequest arrangement{.caption = request.caption,
                                         .bpm = request.bpm,
                                         .keyscale = request.keyscale.value_or(""),
                                         .timeSignature = request.timeSignature,
                                         .durationSeconds = request.durationSeconds,
-                                        .temperature = 0.85,
+                                        .temperature = study != nullptr && study->lmTemperature ? *study->lmTemperature
+                                                                                                : defaultTemperature,
                                         .cfgScale = 2.0,
                                         .topP = 0.9,
-                                        .seeds = request.seeds};
+                                        .seeds = request.seeds,
+                                        .negativePrompt = study != nullptr ? study->lmNegativePrompt.value_or("") : "",
+                                        .useCotCaption = study != nullptr && study->useCotCaption};
     JobSteering arranging(context);
     auto started = std::chrono::steady_clock::now();
-    const auto codes = services.ace->arrange(sketchFiles.value(), arrangement, arranging);
-    if (!codes.ok())
-        return codes.error();
+    const auto arranged = services.ace->arrange(sketchFiles.value(), arrangement, arranging);
+    if (!arranged.ok())
+        return arranged.error();
+    arrangerCaptions = arranged.value().captions;
     timings.add("writing", secondsSince(started));
 
     // The sketch performer plays it; then the base performer picks out the part.
@@ -538,7 +546,7 @@ Result<std::vector<AudioBuffer>> generateWithoutSong(const AudioServices& servic
     sketch.track.clear();
     sketch.steps = sketchSteps;
     sketch.shift = sketchShift;
-    sketch.audioCodes = codes.value();
+    sketch.audioCodes = arranged.value().codes;
     JobSteering sketching(context);
     const auto sketched = services.ace->perform(sketchFiles.value(), sketch, sketching);
     if (!sketched.ok())
@@ -564,6 +572,50 @@ Result<std::vector<AudioBuffer>> generateWithoutSong(const AudioServices& servic
         takes.push_back(picked.value().takes.at(0));
     }
     return takes;
+}
+
+// The share of a take's energy that the part, picked out of the take by the base performer, carries (plan §6.6: the
+// requested instrument is dominant): for the settings study (plan §6.11), with the study's extract steps.
+Result<std::vector<std::optional<double>>> measureDominance(const AudioServices& services,
+                                                            const GenerationRequest& request, const TierChoice& choice,
+                                                            const std::vector<AudioBuffer>& takes, int steps,
+                                                            JobContext& context, Timings& timings)
+{
+    auto files = modelFiles(services, {.arranger = "", .performer = choice.performer}, context);
+    if (!files.ok())
+        return files.error();
+    std::vector<std::optional<double>> dominance;
+    for (std::size_t take = 0; take < takes.size(); ++take)
+    {
+        auto extract = performRequest(request);
+        extract.task = "extract";
+        extract.steps = steps;
+        extract.guidanceScale = defaultGuidance;
+        extract.seeds = {request.seeds[take]};
+        extract.songStereo = takes[take].interleavedStereo();
+        JobSteering measuring(context, std::string("measuring"));
+        const auto picked = services.ace->perform(files.value(), extract, measuring);
+        if (!picked.ok())
+            return picked.error();
+        timings.add("measuring",
+                    picked.value().readingSeconds + (picked.value().secondsPerStep * steps)
+                        + (picked.value().secondsPerTile * static_cast<double>(picked.value().tilesPerTake)));
+        const auto whole = takes[take].interleavedStereo();
+        const auto part = picked.value().takes.at(0).interleavedStereo();
+        const auto length = std::min(whole.size(), part.size());
+        double wholeEnergy = 0.0;
+        double partEnergy = 0.0;
+        for (std::size_t i = 0; i < length; ++i)
+        {
+            const auto w = static_cast<double>(whole[i]);
+            const auto p = static_cast<double>(part[i]);
+            wholeEnergy += w * w;
+            partEnergy += p * p;
+        }
+        dominance.push_back(wholeEnergy > 0.0 ? std::optional(std::clamp(partEnergy / wholeEnergy, 0.0, 1.0))
+                                              : std::nullopt);
+    }
+    return dominance;
 }
 
 void setOptional(json::Node& node, std::string_view name, const std::optional<double>& value)
@@ -611,18 +663,30 @@ Result<std::string> runGenerate(AudioServices& services, const json::Value& para
     if (!choice.ok())
         return choice.error();
     std::random_device random;
-    const auto request = GenerationRequest::fromParams(params, random(), choice.value().maxSongSeconds);
+    const auto request =
+        GenerationRequest::fromParams(params, random(), choice.value().maxSongSeconds, services.studyMode);
     if (!request.ok())
         return request.error();
     if (const auto configured = configureAdapter(services, choice.value()); !configured.ok())
         return configured.error();
 
     Timings timings;
-    auto takes = request.value().mode == GenerationRequest::Mode::lego
-                     ? generateOverSong(services, request.value(), choice.value(), context, timings)
-                     : generateWithoutSong(services, request.value(), choice.value(), context, timings);
+    std::vector<std::string> arrangerCaptions;
+    auto takes =
+        request.value().mode == GenerationRequest::Mode::lego
+            ? generateOverSong(services, request.value(), choice.value(), context, timings)
+            : generateWithoutSong(services, request.value(), choice.value(), context, timings, arrangerCaptions);
     if (!takes.ok())
         return takes.error();
+    std::vector<std::optional<double>> dominance(takes.value().size());
+    if (request.value().study && request.value().study->dominanceSteps)
+    {
+        auto measured = measureDominance(services, request.value(), choice.value(), takes.value(),
+                                         *request.value().study->dominanceSteps, context, timings);
+        if (!measured.ok())
+            return measured.error();
+        dominance = std::move(measured).value();
+    }
     const auto reports = lockToSong(services, request.value(), takes.value(), context, timings);
     if (!reports.ok())
         return reports.error();
@@ -665,6 +729,28 @@ Result<std::string> runGenerate(AudioServices& services, const json::Value& para
     for (const auto& [phase, seconds] : timings.phases)
         phaseTimes.set(phase, seconds);
     phaseTimes.set("total", secondsSince(started));
+    if (const auto& study = generated.study)
+    {
+        auto echo = root.setObject("study");
+        echo.set("guidance_scale", study->guidanceScale.value_or(defaultGuidance));
+        setOptional(echo, "lm_temperature", study->lmTemperature);
+        if (study->lmNegativePrompt)
+            echo.set("lm_negative_prompt", *study->lmNegativePrompt);
+        else
+            echo.setNull("lm_negative_prompt");
+        echo.set("use_cot_caption", study->useCotCaption).set("instrumental_suffix", study->instrumentalSuffix);
+        auto captions = echo.setArray("arranger_captions");
+        for (const auto& caption : arrangerCaptions)
+            captions.append(caption);
+        auto shares = echo.setArray("dominance");
+        for (const auto& share : dominance)
+        {
+            if (share)
+                shares.appendNumber(*share);
+            else
+                shares.appendNull();
+        }
+    }
     return writer.toString();
 }
 
@@ -810,7 +896,16 @@ Result<void> registerAudioJobs(Scheduler& scheduler, AudioServices& services)
     auto generate = jobType(
         "audio.generate", Worker::heavy, "audio-generate.json",
         [&services](json::Value params, JobContext& context) { return runGenerate(services, params, context); },
-        [&services](const json::Value& params) { return checkPath(services, params, "song_path"); });
+        [&services](const json::Value& params) -> Result<void>
+        {
+            // The settings study's settings are refused when submitted unless the engine runs with --study.
+            if (params["study"].exists() && !services.studyMode)
+            {
+                return makeError("invalid_params",
+                                 "Study settings are accepted only by an engine started with --study.");
+            }
+            return checkPath(services, params, "song_path");
+        });
     if (!generate.ok())
         return generate.error();
     if (const auto added = scheduler.registerType(std::move(generate).value()); !added.ok())

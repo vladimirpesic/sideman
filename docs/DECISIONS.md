@@ -1588,3 +1588,30 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     every check stays on for all other code.
 - **Consequences:** a JUCE update that fixes its FLAC callback types removes the CMake exclusion; never add entries for
   Sideman's own code.
+
+## ADR-060: Generation settings study
+
+- **Date:** 2026-12-23 · **Status:** in progress (the runner and the measurements follow) · **Task:** P5.6
+- **Context:** Plan §6.11 measures, through the real engine, the settings that §6.7 leaves open (`guidance_scale`,
+  `lm_temperature`, `use_cot_caption`, the ", instrumental" suffix, `lm_negative_prompt`, the key policies, phrasing
+  and length, the metre mapping) and which user options ship; the plan notes that the study-only request settings come
+  with the study run. The owner decided (2026-12-23) that it runs on the owner's machine over two nights and that the
+  owner rates a sampled 120 takes in a blind A/B page while the measurements cover all takes.
+- **Engine support:**
+  - `sideman-engine --study` accepts a `study` object in `audio.generate` (schema `audio-generate.json`):
+    `guidance_scale` (1–15, the performer's guidance; default 1), `lm_temperature` and `lm_negative_prompt` (the
+    arranger, without a song), `use_cot_caption` (the arranger may rewrite the description, without a song),
+    `instrumental_suffix` (false leaves out the appended ", instrumental") and `dominance_steps` (8–64). An engine
+    started without `--study` (as the plugin always starts it) refuses the object when the job is submitted (400
+    `invalid_params`), so none of these settings can reach users' generations.
+  - With `dominance_steps`, each take is passed through the base performer's `extract` task for its instrument, and
+    its dominance is the energy of the picked-out part over the take's energy (plan §6.6), clamped to 0–1, reported
+    with the phase `measuring`.
+  - The result carries a `study` object (schema `audio-generate-result.json`): the settings used, the captions the
+    arranger used for each take (its rewrite when `use_cot_caption`), and each take's dominance (null without
+    `dominance_steps`).
+  - The arranger request gained `negativePrompt` and `useCotCaption`, and `AceAdapter::arrange` returns the captions
+    beside the audio codes.
+- **Tests:** T1 (the study object accepted only with study mode, its values and the schema's bounds, the suffix left
+  out), T2 (the plugin's engine refuses it when submitted), T3 (an engine started with `--study` applies guidance 3
+  and no suffix to a drum part over a song and measures its dominance in 0–1).

@@ -111,6 +111,13 @@ std::string healthJson(std::int64_t pid, std::chrono::steady_clock::time_point s
 }
 
 // Job types register here as their tasks implement them (the audio jobs arrive with P3.3).
+// An engine started for the settings study says so in its log (plan §6.11).
+void announceStudyMode(Log& log, bool study)
+{
+    if (study)
+        log.info("Study settings of audio.generate are accepted (--study).");
+}
+
 Result<void> registerJobTypes(Scheduler& scheduler, ModelManager& models, AudioServices& audio)
 {
     const auto download = modelDownloadJobType(models);
@@ -266,7 +273,9 @@ int runEngine(const EngineOptions& options)
                         .timings = &timings,
                         .settings = &settings,
                         .log = &log,
-                        .hardware = probe};
+                        .hardware = probe,
+                        .studyMode = options.study};
+    announceStudyMode(log, options.study);
     loadPromptLibrary(log);
     Scheduler scheduler;
     if (const auto registered = registerJobTypes(scheduler, models, audio); !registered.ok())

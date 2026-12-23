@@ -1,5 +1,6 @@
 // T2 tests of the audio jobs (task P3.3, plan §8.6, §10.2): the real engine checks paths and params when a job is
-// submitted, analyses a song without the model files (no listening), and refuses to generate without them.
+// submitted (and refuses the settings study's settings), analyses a song without the model files (no listening), and
+// refuses to generate without them.
 
 #include "audio/WavFile.h"
 #include "common/Json.h"
@@ -102,6 +103,8 @@ TEST_CASE("Audio jobs refuse paths outside the allowed folders and invalid param
     expectJobError(post(generateParams(quoted(song.getSiblingFile("missing.wav")))), 400, "file_not_found");
     expectJobError(post(generateParams(quoted(song), R"(,"takes":4)")), 400, "invalid_params");
     expectJobError(post(generateParams(quoted(song), R"(,"track":"vocals")")), 400, "invalid_params");
+    // The settings study's settings, only for an engine started with --study (plan §6.11).
+    expectJobError(post(generateParams(quoted(song), R"(,"study":{"guidance_scale":3})")), 400, "invalid_params");
     expectJobError(post(R"({"type":"prompt.polish","params":{"caption":"warm bass","instrument":"vocals"}})"), 400,
                    "invalid_params");
     expectJobError(post(R"({"type":"prompt.polish","params":{"caption":"","instrument":"bass"}})"), 400,

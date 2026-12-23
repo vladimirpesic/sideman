@@ -296,6 +296,18 @@ Node& Node::append(std::int64_t number)
     return *this;
 }
 
+Node& Node::appendNumber(double number)
+{
+    yyjson_mut_arr_append(value, std::isfinite(number) ? yyjson_mut_real(doc, number) : yyjson_mut_null(doc));
+    return *this;
+}
+
+Node& Node::appendNull()
+{
+    yyjson_mut_arr_append(value, yyjson_mut_null(doc));
+    return *this;
+}
+
 Node Node::appendObject()
 {
     auto* object = yyjson_mut_obj(doc);

@@ -43,6 +43,46 @@ std::optional<int> positiveNumber(std::string_view digits)
         return std::nullopt;
     return value;
 }
+
+// The study settings (plan §6.11), already checked against the schema's ranges.
+Result<GenerationRequest::Study> studyFromParams(const json::Value& study)
+{
+    GenerationRequest::Study settings;
+    settings.guidanceScale = study["guidance_scale"].asNumber();
+    settings.lmTemperature = study["lm_temperature"].asNumber();
+    if (const auto negative = study["lm_negative_prompt"].asString())
+    {
+        if (negative->size() > maxCaptionLength)
+            return invalidParams("The negative prompt is longer than 400 characters.");
+        settings.lmNegativePrompt = *negative;
+    }
+    settings.useCotCaption = study["use_cot_caption"].asBool().value_or(false);
+    settings.instrumentalSuffix = study["instrumental_suffix"].asBool().value_or(true);
+    if (const auto steps = study["dominance_steps"].asInt64())
+    {
+        if (*steps < 8 || *steps > 64)
+            return invalidParams("Dominance steps must be 8 to 64.");
+        settings.dominanceSteps = static_cast<int>(*steps);
+    }
+    if (settings.guidanceScale && (*settings.guidanceScale < 1.0 || *settings.guidanceScale > 15.0))
+        return invalidParams("The guidance scale must be 1 to 15.");
+    if (settings.lmTemperature && (*settings.lmTemperature <= 0.0 || *settings.lmTemperature > 2.0))
+        return invalidParams("The arranger's temperature must be above 0 and at most 2.");
+    return settings;
+}
+
+// The request's study settings, if it has any and the engine accepts them (sideman-engine --study).
+Result<std::optional<GenerationRequest::Study>> studyOf(const json::Value& params, bool allowed)
+{
+    if (!params["study"].exists())
+        return std::optional<GenerationRequest::Study>{};
+    if (!allowed)
+        return invalidParams("Study settings are accepted only by an engine started with --study.");
+    auto study = studyFromParams(params["study"]);
+    if (!study.ok())
+        return study.error();
+    return std::optional(std::move(study).value());
+}
 } // namespace
 
 std::string tidyPolishedCaption(std::string_view text)
@@ -74,7 +114,7 @@ std::string tidyPolishedCaption(std::string_view text)
     return tidy;
 }
 
-std::string normaliseCaption(std::string_view caption)
+std::string normaliseCaption(std::string_view caption, bool appendInstrumental)
 {
     // Collapse every run of white space to one space.
     std::string collapsed;
@@ -111,7 +151,7 @@ std::string normaliseCaption(std::string_view caption)
         start = comma + 1;
     }
     // The model's no-vocal condition; appended when absent (plan §6.7, verified in P5.6).
-    if (!seen.contains("instrumental"))
+    if (appendInstrumental && !seen.contains("instrumental"))
         phrases.emplace_back("instrumental");
     std::string joined;
     for (const auto& phrase : phrases)
@@ -173,7 +213,7 @@ int stepsForQuality(std::string_view quality)
 }
 
 Result<GenerationRequest> GenerationRequest::fromParams(const json::Value& params, std::uint32_t randomSeed,
-                                                        int maxSongSeconds)
+                                                        int maxSongSeconds, bool studyAllowed)
 {
     GenerationRequest request;
     const auto mode = params["mode"].asString().value_or("");
@@ -186,7 +226,11 @@ Result<GenerationRequest> GenerationRequest::fromParams(const json::Value& param
     const auto caption = params["caption"].asString().value_or("");
     if (caption.size() > maxCaptionLength)
         return invalidParams("The description is longer than 400 characters.");
-    request.caption = normaliseCaption(caption);
+    auto study = studyOf(params, studyAllowed);
+    if (!study.ok())
+        return study.error();
+    request.study = std::move(study).value();
+    request.caption = normaliseCaption(caption, !request.study || request.study->instrumentalSuffix);
 
     request.bpm = mapBpm(params["bpm"].asNumber().value_or(0.0));
     if (request.bpm < minBpm || request.bpm > maxBpm)

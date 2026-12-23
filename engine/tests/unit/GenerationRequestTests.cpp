@@ -1,4 +1,4 @@
-// T1 tests of request assembly (task P3.3): every mapping row of plan §6.7.
+// T1 tests of request assembly (task P3.3): every mapping row of plan §6.7, and the settings study's settings (P5.6).
 
 #include "common/Json.h"
 #include "http/Schemas.h"
@@ -212,4 +212,54 @@ TEST_CASE("The schema refuses what assembly could not map", "[generate]")
     CHECK(schema.value()->validate(parse(params(std::string(lego) + R"(,"steps":7)")).root()).has_value());
     CHECK(schema.value()->validate(parse(params(std::string(lego) + R"(,"steps":65)")).root()).has_value());
     CHECK(schema.value()->validate(parse(params(std::string(lego) + R"(,"target":1)")).root()).has_value());
+}
+
+TEST_CASE("Study settings are accepted only by an engine started for the settings study", "[generate]")
+{
+    const auto studied = std::string(lego)
+                         + R"(,"study":{"guidance_scale":5,"lm_temperature":0.7,"lm_negative_prompt":"vocals",)"
+                           R"("use_cot_caption":true,"instrumental_suffix":false,"dominance_steps":8})";
+    const auto document = parse(params(studied));
+    const auto schema = embeddedSchema("audio-generate.json");
+    REQUIRE(schema.ok());
+    REQUIRE_FALSE(schema.value()->validate(document.root()).has_value());
+
+    // The plugin's engine refuses them.
+    const auto refused = GenerationRequest::fromParams(document.root(), 777, 240);
+    REQUIRE_FALSE(refused.ok());
+    CHECK(refused.error().code == "invalid_params");
+
+    const auto accepted = GenerationRequest::fromParams(document.root(), 777, 240, true);
+    REQUIRE(accepted.ok());
+    REQUIRE(accepted.value().study.has_value());
+    const auto study = accepted.value().study.value_or(GenerationRequest::Study{});
+    CHECK(study.guidanceScale == 5.0);
+    CHECK(study.lmTemperature == 0.7);
+    CHECK(study.lmNegativePrompt == "vocals");
+    CHECK(study.useCotCaption);
+    CHECK_FALSE(study.instrumentalSuffix);
+    CHECK(study.dominanceSteps == 8);
+    CHECK(accepted.value().caption == "fingerstyle electric bass, funk"); // no ", instrumental" when the study says so
+
+    // Without study settings nothing changes.
+    const auto plain = assemble(lego);
+    REQUIRE(plain.ok());
+    CHECK_FALSE(plain.value().study.has_value());
+    CHECK(normaliseCaption("warm bass", false) == "warm bass");
+}
+
+TEST_CASE("The schema bounds the study settings", "[generate]")
+{
+    const auto schema = embeddedSchema("audio-generate.json");
+    REQUIRE(schema.ok());
+    const std::vector<std::string> refusals{
+        R"({"guidance_scale":0.5})", R"({"guidance_scale":16})", R"({"lm_temperature":0})",
+        R"({"lm_temperature":2.5})", R"({"dominance_steps":7})", R"({"use_cot_caption":"yes"})",
+        R"({"unknown":1})",
+    };
+    for (const auto& study : refusals)
+    {
+        INFO(study);
+        CHECK(schema.value()->validate(parse(params(std::string(lego) + R"(,"study":)" + study)).root()).has_value());
+    }
 }

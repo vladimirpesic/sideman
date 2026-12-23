@@ -119,4 +119,4 @@ set_tests_properties(engine.cli.version PROPERTIES
 add_test(NAME engine.cli.help COMMAND sideman-engine --help)
 set_tests_properties(engine.cli.help PROPERTIES
     LABELS integration
-    PASS_REGULAR_EXPRESSION "Usage: ${SIDEMAN_ENGINE_NAME} \\[--idle-timeout <seconds>\\] \\| --probe \\| --estimate-key <wav> \\[options\\] \\| --version \\| --help")
+    PASS_REGULAR_EXPRESSION "Usage: ${SIDEMAN_ENGINE_NAME} \\[--idle-timeout <seconds>\\] \\[--study\\] \\| --probe \\| --estimate-key <wav> \\[options\\] \\| --version \\| --help")

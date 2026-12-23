@@ -114,6 +114,9 @@ public:
 
     Node& append(std::string_view text);
     Node& append(std::int64_t number);
+    // Non-finite numbers are written as null, as by set().
+    Node& appendNumber(double number);
+    Node& appendNull();
     Node appendObject();
 
 private:

@@ -1,7 +1,8 @@
 // T3 test of the audio jobs (task P3.3, plan §10.2): the real engine with the real model files analyses a fixture
 // song and plays a bass part over it, reusing the analysis, and a drum part over the song without its drums, through
-// its HTTP API. The models come from SIDEMAN_TEST_MODELS_DIR or Sideman's models folder and must hold the sets the
-// engine chooses for this computer.
+// its HTTP API; an engine started for the settings study (P5.6) applies the study's settings and measures dominance.
+// The models come from SIDEMAN_TEST_MODELS_DIR or Sideman's models folder and must hold the sets the engine chooses for
+// this computer.
 
 #include "audio/Onsets.h"
 #include "audio/PostProcess.h"
@@ -245,4 +246,53 @@ TEST_CASE("The engine polishes a description into the model's phrasing", "[realm
     REQUIRE(schema.ok());
     INFO("check: " << polished.root()["result"]["check"].toJson());
     CHECK_FALSE(schema.value()->validate(polished.root()["result"]["check"]).has_value());
+}
+
+TEST_CASE("An engine started for the settings study applies its settings and measures dominance", "[realmodel][jobs]")
+{
+    const auto models = developerModels(); // before the storage folders point at the test's temporary folder
+    ScopedTestStorage storage;
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
+    REQUIRE(locations.ok());
+    const EngineGuard guard{locations.value()};
+    // tools/prompts/evaluate.py starts the engine this way (plan §6.11); the plugin never does.
+    juce::ChildProcess process;
+    REQUIRE(process.start(juce::StringArray{engineExecutable().getFullPathName(), "--study"}, 0));
+    sideman::Result<sideman::EngineConnection> connection = sideman::makeError("engine_not_running", "");
+    REQUIRE(waitFor(
+        [&]
+        {
+            connection = makeLauncher(locations.value()).discover();
+            return connection.ok();
+        },
+        std::chrono::seconds(20)));
+    const Engine engine{.port = connection.value().discovery.port, .token = connection.value().discovery.token};
+
+    const auto song = locations.value().cache.getChildFile("inputs/6c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f/song.wav");
+    REQUIRE(song.getParentDirectory().createDirectory());
+    REQUIRE(sideman::engine::writeWavFloat(song, songWithoutDrums()).ok());
+    const auto songPath = "\"" + song.getFullPathName().replace("\\", "\\\\").toStdString() + "\"";
+
+    std::set<std::string> phases;
+    const auto generation = finish(
+        engine,
+        submit(engine, R"({"type":"audio.generate","params":{"mode":"lego","track":"drums",)"
+                       R"("caption":"tight acoustic kit, shuffle, blues","song_path":)"
+                           + songPath
+                           + R"(,"duration_s":10,"bpm":144,"time_signature":"4/4","keyscale":"A major",)"
+                             R"("quality":"draft","steps":8,"seed":11,"takes":1,)"
+                             R"("study":{"guidance_scale":3,"instrumental_suffix":false,"dominance_steps":8}}})"),
+        phases);
+    expectResult(generation, "audio-generate-result.json");
+    const auto result = generation.root()["result"];
+    CHECK(result["caption_used"].asString() == "tight acoustic kit, shuffle, blues"); // no ", instrumental"
+    CHECK(result["study"]["guidance_scale"].asNumber() == 3.0);
+    CHECK(result["study"]["instrumental_suffix"].asBool() == false);
+    REQUIRE(result["study"]["dominance"].size() == 1);
+    const auto dominance = result["study"]["dominance"].at(0).asNumber();
+    REQUIRE(dominance.has_value());
+    CHECK(dominance.value_or(0.0) > 0.0);
+    CHECK(dominance.value_or(2.0) <= 1.0);
+    CHECK(phases.contains("measuring"));
 }
