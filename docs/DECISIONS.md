@@ -1647,3 +1647,20 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   seeds, songs without the part, deadline and records), T2 (the plugin's engine refuses the study object when
   submitted), T3 (an engine started with `--study` applies guidance 3 and no suffix to a drum part over a song and
   measures its dominance in 0–1).
+
+## ADR-061: acestep.cpp's float reader on Apple
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Task:** P3.2 (found by CI on macos-26)
+- **Context:** acestep.cpp `dea01b4` reads floats in `src/pipeline-synth-ops.cpp` with `std::from_chars` when libc++
+  is version 20 or later, and with its own locale-independent parser otherwise. Xcode 26 ships libc++ 20, whose
+  floating-point `from_chars` lives in the system library and is marked available from macOS 26; Sideman's deployment
+  target is macOS 11 (`CMAKE_OSX_DEPLOYMENT_TARGET`), so the file does not compile (and the call would not exist on
+  older systems). The file entered the macOS build with the engine's model code (P3.2).
+- **Decision:** on Apple, `acestep-core` compiles a copy of the file made at configure time from the pinned one
+  (`sideman_acestep_portable_float_parser`, `cmake/Dependencies.cmake`) in which the guard reads
+  `#if defined(_LIBCPP_VERSION)`, so acestep.cpp's own parser is used with every libc++. The submodule stays
+  untouched; configuring fails when a new pin no longer contains the guard or the source, so the patch is reviewed
+  with every update. Other platforms compile the pinned file as it is.
+- **Consequences:** when acestep.cpp checks availability instead of the library version (a change that could be
+  offered upstream, with the owner's approval), the patch goes away.
+

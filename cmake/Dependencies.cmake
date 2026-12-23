@@ -28,6 +28,34 @@ if(SIDEMAN_BUILD_PLUGINS)
 endif()
 
 # --- acestep.cpp and ggml (F-04, plan §9.4) ------------------------------------------------------------------------------
+
+# acestep-core compiles a copy of src/pipeline-synth-ops.cpp whose float reader uses acestep.cpp's own parser with every
+# libc++ (ADR-061).
+function(sideman_acestep_portable_float_parser)
+    set(original "${SIDEMAN_ACESTEP_DIR}/src/pipeline-synth-ops.cpp")
+    set(copy "${SIDEMAN_ACESTEP_BINARY_DIR}/sideman/pipeline-synth-ops.cpp")
+    set(guard "#if defined(_LIBCPP_VERSION) && _LIBCPP_VERSION < 200000")
+    file(READ "${original}" text)
+    string(FIND "${text}" "${guard}" at)
+    if(at EQUAL -1)
+        message(FATAL_ERROR "acestep.cpp's float reader in ${original} changed; review ADR-061 for the new pin.")
+    endif()
+    string(REPLACE "${guard}" "#if defined(_LIBCPP_VERSION)" text "${text}")
+    set(existing "")
+    if(EXISTS "${copy}")
+        file(READ "${copy}" existing)
+    endif()
+    if(NOT existing STREQUAL text)
+        file(WRITE "${copy}" "${text}")
+    endif()
+    get_target_property(sources acestep-core SOURCES)
+    list(TRANSFORM sources REPLACE "^src/pipeline-synth-ops\\.cpp$" "${copy}")
+    if(NOT "${copy}" IN_LIST sources)
+        message(FATAL_ERROR "acestep-core no longer lists src/pipeline-synth-ops.cpp; review ADR-061 for the new pin.")
+    endif()
+    set_property(TARGET acestep-core PROPERTY SOURCES ${sources})
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${original}")
+endfunction()
 set(SIDEMAN_ACESTEP_DIR "${SIDEMAN_EXTERNAL_DIR}/acestep.cpp")
 set(SIDEMAN_ACESTEP_BINARY_DIR "${PROJECT_BINARY_DIR}/external/acestep.cpp")
 
@@ -66,6 +94,14 @@ if(SIDEMAN_BUILD_ENGINE OR SIDEMAN_BUILD_ACESTEP_TOOLS)
             "${SIDEMAN_ACESTEP_DIR}"
             "${SIDEMAN_ACESTEP_BINARY_DIR}")
     endforeach()
+
+    # acestep.cpp reads floats with std::from_chars on libc++ 20 and later (src/pipeline-synth-ops.cpp), which Apple's
+    # libc++ provides only from macOS 26, while Sideman supports macOS 11 (ADR-061). On Apple, acestep-core compiles a
+    # copy of that file, made at configure time from the pinned one, that keeps acestep.cpp's own locale-independent
+    # parser for every libc++. Configuring fails when a new pin no longer has the guard this relies on.
+    if(APPLE)
+        sideman_acestep_portable_float_parser()
+    endif()
 
     # Developer tools (plan §9.2): ace-understand records song captions (P1.3, fixtures); ace-synth times generation
     # (P3.1 measurements).

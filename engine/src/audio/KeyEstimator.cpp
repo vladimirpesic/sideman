@@ -110,8 +110,8 @@ public:
 
     void add(float value)
     {
-        auto* const end = window.begin() + static_cast<std::ptrdiff_t>(size);
-        auto* const at = std::upper_bound(window.begin(), end, value);
+        auto* const end = window.data() + size;
+        auto* const at = std::upper_bound(window.data(), end, value);
         std::copy_backward(at, end, end + 1);
         *at = value;
         ++size;
@@ -119,8 +119,8 @@ public:
 
     void remove(float value)
     {
-        auto* const end = window.begin() + static_cast<std::ptrdiff_t>(size);
-        auto* const at = std::lower_bound(window.begin(), end, value);
+        auto* const end = window.data() + size;
+        auto* const at = std::lower_bound(window.data(), end, value);
         std::copy(at + 1, end, at);
         --size;
     }

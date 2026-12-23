@@ -205,9 +205,9 @@ TEST_CASE("Standard error goes to the log while it is captured, without descript
     {
         const StandardErrorCapture capture(log);
         REQUIRE(capture.active());
-        std::fputs("[DiT] Step 1/8 t=1.000\r\n", stderr);
-        std::fputs("[Understand-Result] caption: a secret description\n", stderr);
-        std::fputs("partial line without an end", stderr);
+        CHECK(std::fputs("[DiT] Step 1/8 t=1.000\r\n", stderr) >= 0);
+        CHECK(std::fputs("[Understand-Result] caption: a secret description\n", stderr) >= 0);
+        CHECK(std::fputs("partial line without an end", stderr) >= 0);
     }
     const auto written = logs.getChildFile("engine.log").loadFileAsString();
     CHECK(written.contains("compute: [DiT] Step 1/8 t=1.000\n"));

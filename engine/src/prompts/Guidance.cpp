@@ -368,18 +368,23 @@ void Guidance::checkTempoWords(Pass& pass) const
 void Guidance::checkBalance(Pass& pass) const
 {
     const auto& text = pass.request->caption;
-    const auto* const uncovered =
-        std::ranges::find_if(checkedDimensions, [&](Dimension dimension)
-                             { return !pass.reading.covered[static_cast<std::size_t>(dimension)]; });
+    // The first dimension the description does not cover (a loop: array iterators are pointers in some standard
+    // libraries only).
+    std::optional<Dimension> uncovered;
+    for (const auto dimension : checkedDimensions)
+    {
+        if (!uncovered && !pass.reading.covered[static_cast<std::size_t>(dimension)])
+            uncovered = dimension;
+    }
     const auto covered = static_cast<std::size_t>(
         std::ranges::count_if(checkedDimensions, [&](Dimension dimension)
                               { return pass.reading.covered[static_cast<std::size_t>(dimension)]; }));
-    if (covered < minDimensions && uncovered != checkedDimensions.end())
+    if (covered < minDimensions && uncovered.has_value())
     {
         const auto* chips = pass.vocabulary->chips(pass.request->instrument);
         auto made = hint(pass, "hint.g6", 0, text.size(), {{"example", chips != nullptr ? chips->example : ""}});
         for (auto& fix : made.fixes)
-            fix.dimension = std::string(toString(*uncovered));
+            fix.dimension = std::string(toString(uncovered.value_or(Dimension::sound)));
         pass.hints.push_back(std::move(made));
     }
     if (phraseCount(text) > maxPhrases || pass.words.size() > maxWords)

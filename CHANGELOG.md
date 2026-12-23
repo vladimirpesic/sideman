@@ -122,6 +122,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The sound engine builds for macOS 11 and later with Xcode 26 (ADR-061), the plugin's code builds with MSVC and
+  GCC 13 again, and REAPER's tempo map is read without inserting at the front of a list.
+
 - The CLAP wrapper comes from the owner's fork of clap-juce-extensions (`c1e6aa1`: upstream `86d8ada` and an
   accessor for the plugin's CLAP host, offered upstream), which the REAPER features of the CLAP version need.
 

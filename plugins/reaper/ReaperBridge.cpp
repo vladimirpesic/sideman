@@ -338,8 +338,20 @@ Result<TempoMap> ReaperBridge::tempoMap() const
     if (const auto ready = usable(api->features.tempoMap); !ready.ok())
         return ready.error();
     auto* project = api->project();
-    std::vector<TempoMarker> markers;
     const int count = api->CountTempoTimeSigMarkers(project);
+    // Before the first marker (or without any) the project's own tempo and time signature play: they lead the list and
+    // give way to a marker at the very start (built front to back, without inserting at the front).
+    int startNumerator = 4;
+    int startDenominator = 4;
+    double startBpm = 120.0;
+    api->TimeMap_GetTimeSigAtTime(project, 0.0, &startNumerator, &startDenominator, &startBpm);
+    std::vector<TempoMarker> markers;
+    markers.reserve(static_cast<std::size_t>(std::max(count, 0)) + 1);
+    markers.push_back(
+        TempoMarker{.seconds = 0.0,
+                    .bpm = startBpm,
+                    .signature = TimeSignature{.numerator = startNumerator, .denominator = startDenominator},
+                    .gradual = false});
     for (int i = 0; i < count; ++i)
     {
         double seconds = 0.0;
@@ -357,19 +369,8 @@ Result<TempoMap> ReaperBridge::tempoMap() const
             marker.signature = TimeSignature{.numerator = numerator, .denominator = denominator};
         markers.push_back(marker);
     }
-    // Before the first marker (or without any) the project's own tempo and time signature play.
-    if (markers.empty() || markers.front().seconds > 1e-9)
-    {
-        int numerator = 4;
-        int denominator = 4;
-        double bpm = 120.0;
-        api->TimeMap_GetTimeSigAtTime(project, 0.0, &numerator, &denominator, &bpm);
-        markers.insert(markers.begin(),
-                       TempoMarker{.seconds = 0.0,
-                                   .bpm = bpm,
-                                   .signature = TimeSignature{.numerator = numerator, .denominator = denominator},
-                                   .gradual = false});
-    }
+    if (markers.size() > 1 && markers[1].seconds <= 1e-9)
+        markers.erase(markers.begin());
     return TempoMap::fromMarkers(std::move(markers));
 }
 

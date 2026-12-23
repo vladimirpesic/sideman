@@ -178,19 +178,23 @@ Result<JobStatus> jobStatusFromJson(std::string_view text)
          {"failed", JobStatus::State::failed},
          {"cancelled", JobStatus::State::cancelled}}};
     const auto stateName = root["state"].asString().value_or("");
-    const auto* const state =
-        std::ranges::find(states, std::string_view(stateName), &std::pair<std::string_view, JobStatus::State>::first);
+    std::optional<JobStatus::State> state;
+    for (const auto& [name, value] : states)
+    {
+        if (name == stateName)
+            state = value;
+    }
     const auto jobId = root["job_id"].asString();
     const auto version = root["version"].asInt64();
     if (!jobId.has_value() || jobId->empty())
         return invalidResponse("job_id");
-    if (state == states.end())
+    if (!state.has_value())
         return invalidResponse("state");
     if (!version.has_value())
         return invalidResponse("version");
     JobStatus status{.jobId = *jobId,
                      .type = root["type"].asString().value_or(""),
-                     .state = state->second,
+                     .state = state.value_or(JobStatus::State::queued),
                      .version = *version,
                      .phase = root["progress"]["phase"].asString(),
                      .step = root["progress"]["step"].asInt64().value_or(0),
