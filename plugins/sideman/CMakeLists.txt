@@ -42,7 +42,9 @@ target_sources(Sideman PRIVATE
     SidemanEditor.cpp
     SidemanProcessor.cpp
     TakeEmbedding.cpp
+    ui/BalanceDots.cpp
     ui/Motion.cpp
+    ui/SidemanLookAndFeel.cpp
     ui/Theme.cpp)
 if(APPLE)
     target_sources(Sideman PRIVATE ui/Motion_mac.mm)

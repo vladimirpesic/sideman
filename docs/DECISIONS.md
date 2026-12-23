@@ -1419,4 +1419,13 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   (`Typeface::cloneWithVariableSettings`), with tracking and tabular figures; `icon` draws an embedded icon in a tint
   (the icons draw in `currentColor`). Tests: the palettes, the theme choice, Inter with each style's axes (bold text
   measures wider), every icon of the tokens embedded and drawn in its tint.
+- **Look:** `SidemanLookAndFeel` carries the palette, the typography and *Reduce motion & effects*; the editor sets it
+  and every Sideman component reads it through `lookOf` (each component keeps a shared fallback, so no look or
+  typeface outlives the UI).
+- **Balance dots** (`ui/BalanceDots`, UX_SPEC §4, §7.1): four labelled dots, empty (outline) or lit (accent fill in
+  200 ms on the transition clock, at once with reduced motion; emptying is immediate); an empty dot with its label is
+  one target that asks for its dimension's menu; the tooltip is the catalogue text with "Covered: … Could add: …" when
+  some but not all are lit; the accessible description and the announcement (at most every 2 s) say what is covered.
+  Tests (T1, without a display): the fill on a stepped clock and with reduced motion, the tooltip and accessible text,
+  the targets, and the accent drawn at a lit dot's centre.
 - **CI:** clang-tidy needs the generated `SidemanAssets.h`, so the lint job builds that target after configuring.

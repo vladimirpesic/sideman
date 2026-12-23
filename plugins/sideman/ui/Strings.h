@@ -43,4 +43,19 @@ inline constexpr const char* storageUnavailable =
 inline constexpr const char* unreachable =
     "The sound engine stopped responding: it may have closed unexpectedly. Restart the engine to continue.";
 } // namespace engine
+
+// Description guidance (UX_SPEC §7.1, §8.4, §9).
+namespace guide
+{
+inline constexpr const char* sound = "Sound";                      // ui.guide.sound
+inline constexpr const char* playing = "Playing";                  // ui.guide.playing
+inline constexpr const char* feel = "Feel";                        // ui.guide.feel
+inline constexpr const char* style = "Style";                      // ui.guide.style
+inline constexpr const char* balanceTitle = "Description balance"; // tip.describe.balance
+inline constexpr const char* balanceBody =
+    "Lit dots show what your description covers: Sound, Playing, Feel, Style. Click an empty dot for ideas.";
+inline constexpr const char* balanceTip = "Three or four lit dots usually give the most predictable takes.";
+inline constexpr const char* balanceState = "Covered: {covered}. Could add: {missing}."; // tip.describe.balanceState
+inline constexpr const char* coverageAnnouncement = "Description covers {covered}.";     // a11y.coverage
+} // namespace guide
 } // namespace sideman::strings

@@ -133,11 +133,18 @@ if(SIDEMAN_BUILD_PLUGINS)
         LABEL unit
         PREFIX ui
         SOURCES
+            unit/BalanceDotsTests.cpp
             unit/ThemeTests.cpp
+            ../sideman/ui/BalanceDots.cpp
+            ../sideman/ui/Motion.cpp
+            ../sideman/ui/SidemanLookAndFeel.cpp
             ../sideman/ui/Theme.cpp
         LIBRARIES
             SidemanAssets
             juce::juce_gui_basics)
     target_include_directories(sideman-ui-tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
     target_include_directories(sideman-ui-tests SYSTEM PRIVATE "${SIDEMAN_JUCE_MODULES_DIR}")
+    if(APPLE)
+        target_sources(sideman-ui-tests PRIVATE ../sideman/ui/Motion_mac.mm)
+    endif()
 endif()
