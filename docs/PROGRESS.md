@@ -65,7 +65,7 @@
 | P9.5 | Pre-release | todo | |
 | P10.1 | Performance | todo | |
 | P10.2 | Robustness | todo | |
-| P10.3 | Fuzzing | in-progress | `fuzz/`: state codec, notes codec (with MIDI and MusicXML writing), WAV reader, request bodies against every schema, weights reader; clean for a minute each locally; `nightly.yml` runs them ten minutes each with T3a (ADR-066). Next: the first nightly runs |
+| P10.3 | Fuzzing | in-progress | `fuzz/`: state codec, notes codec (with MIDI and MusicXML writing), WAV reader, request bodies against every schema, weights reader; `nightly.yml` runs them ten minutes each with T3a (ADR-066). The first nightly run (51445256364): T3a passed; the notes fuzzer found an overflow from an out-of-range bar offset, fixed (the notes reader enforces every range) with its input kept as a seed; all five then clean for three minutes locally. Next: a clean nightly |
 | P10.4 | Accessibility | todo | |
 | P10.5 | Usability study | todo | |
 | P10.6 | DAW matrix | todo | |

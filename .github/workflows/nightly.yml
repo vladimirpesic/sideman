@@ -76,10 +76,10 @@ jobs:
           sideman-fuzz-request sideman-fuzz-weights
       - name: Fuzz each input for ten minutes
         run: |
-          set -e
-          # The weights fuzzer also starts from the real weights file.
+          # The weights fuzzer also starts from the real weights file. Every target runs even when one fails.
           cp engine/transcribe/basic_pitch.weights fuzz/corpus/weights/
           mkdir -p "$RUNNER_TEMP/crashes"
+          failed=""
           for target in state notes wav request weights; do
             binary="build/fuzz/fuzz/sideman-fuzz-${target}_artefacts/RelWithDebInfo/sideman-fuzz-${target}"
             corpus="$RUNNER_TEMP/corpus-${target}"
@@ -87,10 +87,16 @@ jobs:
             extra=""
             if [ "$target" = weights ]; then extra="-max_len=300000"; fi
             echo "::group::sideman-fuzz-${target}"
-            "$binary" -max_total_time=600 -timeout=30 -rss_limit_mb=4096 $extra \
-              -artifact_prefix="$RUNNER_TEMP/crashes/${target}-" "$corpus" "fuzz/corpus/${target}"
+            if ! "$binary" -max_total_time=600 -timeout=30 -rss_limit_mb=4096 $extra \
+              -artifact_prefix="$RUNNER_TEMP/crashes/${target}-" "$corpus" "fuzz/corpus/${target}"; then
+              failed="$failed $target"
+            fi
             echo "::endgroup::"
           done
+          if [ -n "$failed" ]; then
+            echo "::error::fuzz targets failed:$failed"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

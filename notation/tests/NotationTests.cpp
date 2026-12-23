@@ -394,6 +394,32 @@ TEST_CASE("The notes JSON round-trips and refuses what is not notes", "[notation
     CHECK(notesFromJson(toJson(keyless)).value().header.key == std::nullopt);
 }
 
+TEST_CASE("A notes document with values out of range is refused", "[notation]")
+{
+    // Found by the notes fuzzer (T10): a huge bar offset overflowed the MIDI writer's arithmetic.
+    const auto valid = toJson(notesOf(header(), std::vector{note(0.0, 1.0, 45)}));
+    REQUIRE(notesFromJson(valid).ok());
+    const auto replaced = [&valid](const std::string& from, const std::string& to)
+    {
+        auto text = valid;
+        const auto at = text.find(from);
+        REQUIRE(at != std::string::npos);
+        return text.replace(at, from.size(), to);
+    };
+    for (const auto& [from, to] : std::vector<std::pair<std::string, std::string>>{
+             {R"("start_beat_offset":0.0)", R"("start_beat_offset":2.2e101)"},
+             {R"("start_bar":1)", R"("start_bar":9223372036854775807)"},
+             {R"("bpm":120.0)", R"("bpm":1e9)"},
+             {R"("time_signature":"4/4")", R"("time_signature":"4/5")"},
+             {R"("pitch":45)", R"("pitch":-1)"},
+             {R"("divisions":12)", R"("divisions":13)"},
+             {R"("gm_program":33)", R"("gm_program":128)"}})
+    {
+        INFO(to);
+        CHECK(notesFromJson(replaced(from, to)).error().code == "notes_invalid");
+    }
+}
+
 TEST_CASE("The MIDI file has a conductor and a part, re-read by JUCE", "[notation]")
 {
     auto take = header();

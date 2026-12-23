@@ -239,5 +239,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A damaged notes file can no longer upset the MIDI and score writers: the notes reader refuses values outside the
+  ranges a notes file can hold (found by fuzzing).
 - Starting the sound engine right after it stopped no longer waits 20 s and fails: the plugin starts it again once
   the stopping engine has let go of its lock.
