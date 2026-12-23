@@ -54,10 +54,24 @@ public:
     void resized() override;
 
 private:
+    // The status chip: a button that opens the engine popover (UX_SPEC §6.1.5).
+    class Chip final : public juce::Button
+    {
+    public:
+        explicit Chip(HeaderBar& header);
+        void paintButton(juce::Graphics& g, bool highlighted, bool down) override;
+        [[nodiscard]] int idealWidth() const;
+
+    private:
+        HeaderBar& owner;
+    };
+
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+    void showEnginePopover();
 
     SidemanCore& core;
     ModelSetup& setup;
+    Chip chip;
     ui::SidemanButton restart;
     ui::SidemanButton settings;
     std::function<void()> settingsPressed;
@@ -133,6 +147,8 @@ public:
 
     // Reads the engine's settings again (when the panel opens).
     void refresh();
+    // Puts keyboard focus on the close button, so that Esc closes the panel.
+    void focusClose();
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -154,6 +170,7 @@ private:
 // Listen: the ways in, or the song card (UX_SPEC §3.2, §6.1–§6.5).
 class ListenRegion final
     : public juce::Component
+    , public juce::SettableTooltipClient
     , public juce::FileDragAndDropTarget
     , private juce::ChangeListener
     , private juce::Timer
@@ -180,6 +197,8 @@ private:
     void showError(const Error& error, const juce::String& fileName, bool fromListening = false);
     // After a drop: where does the audio start (UX_SPEC §6.4)?
     void askStart(const juce::File& file);
+    // The key chip's chooser: Let Sideman decide, or one of the 24 major and minor keys (UX_SPEC §7.6).
+    void chooseKey();
     void useFile(const juce::File& file, double startSeconds);
     // Listen while playing: the pulsing dot and the live waveform move while it waits or listens.
     void timerCallback() override;
@@ -366,6 +385,8 @@ private:
     void deleteTake(const std::string& id, int number);
     void copyDescription(const std::string& id);
     void refineTake(const std::string& id);
+    void fitTake(const std::string& id);
+    void updateFitting();
     void placeTake(const std::string& id, int number);
     void showDetails(const std::string& id, int number, juce::Component& card);
     void showInFolder(const std::string& id);
@@ -379,6 +400,9 @@ private:
     ui::SegmentedControl monitor;
     ui::ValueSlider level;
     ui::SidemanButton place;
+    ui::SidemanButton fitAll;
+    ui::SidemanButton muted; // Takes muted: the Take playback parameter is off
+    std::unique_ptr<juce::ParameterAttachment> playback;
     std::unique_ptr<ui::Banner> banner;
     std::vector<std::unique_ptr<Card>> cards;
     std::unique_ptr<juce::FileChooser> chooser;

@@ -141,6 +141,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   there; dragging a file over the window says whether it can be used. *More options* keeps a performance (Keep
   #seed) or makes a new one each time; *Refine this take* loads a take's description and quality and keeps its
   performance (P7.2, P7.5, P7.6).
+- Fit to new tempo: a take made at another tempo than the project's shows "Tempo changed"; the badge, its menu
+  item or *Fit all to {bpm} BPM* stretch it to the project tempo while the old version keeps playing, and it
+  stays on its beat. A "Takes muted" badge shows while take playback is off. The key chip opens a chooser of
+  the 24 major and minor keys or *Let Sideman decide*, and keys are written with ♯ and ♭. The engine chip opens
+  the engine popover with its status, device, error, *Restart engine* and *Sound engine settings* (P7.6, P7.3,
+  P7.1).
+- Every interactive control carries its tooltip from the catalogue (P7.9, in progress); a test walks the window in
+  its states and fails on any control without one.
 - Settings (P7.7, in progress): a slide-over from the header with the sound engine's folder and components (status,
   Download, Repair, total on disk), the device, default quality and memory budget, *Hear the first take
   automatically*, *Embed takes in this project* (a project opens complete on another computer), theme (dark,

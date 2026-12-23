@@ -2,6 +2,7 @@
 
 #include "ui/Format.h"
 #include "ui/Strings.h"
+#include "ui/TooltipText.h"
 
 #include <cmath>
 #include <vector>
@@ -237,6 +238,11 @@ GenerateRegion::GenerateRegion(Session& songSession, SidemanCore& sidemanCore, M
     , options(ui::SidemanButton::Kind::text, utf8(strings::editor::moreOptions), ui::tokens::icons::moreOptions)
 {
     options.setTooltip(utf8(strings::editor::moreOptions) + "\n" + utf8(strings::editor::moreOptionsBody));
+    quality.setTooltip(ui::tooltipText(strings::tips::quality));
+    takes.setTooltip(ui::tooltipText(strings::tips::takes));
+    length.setTooltip(ui::tooltipText(strings::tips::length));
+    generate.setTooltip(ui::tooltipText(strings::tips::generate));
+    cancel.setTooltip(ui::tooltipText(strings::tips::cancelGenerate));
     options.onClick = [this]
     {
         showOptions();

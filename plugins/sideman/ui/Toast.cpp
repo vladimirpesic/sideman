@@ -46,6 +46,7 @@ void Toast::show(const juce::String& message, const juce::String& actionLabel, s
     setTitle(message);
     onAction = std::move(action);
     actionButton.setButtonText(actionLabel);
+    actionButton.setTooltip(actionLabel); // Undo, Show in folder: the action says what it does
     actionButton.setVisible(actionLabel.isNotEmpty());
     remainingMs = durationMs;
     lastTickMs = now();

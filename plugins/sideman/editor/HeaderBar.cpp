@@ -3,6 +3,7 @@
 #include "ui/Format.h"
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/Strings.h"
+#include "ui/TooltipText.h"
 
 #include <sideman/Product.h>
 
@@ -14,6 +15,10 @@ juce::String utf8(const char* text)
 {
     return juce::String::fromUTF8(text);
 }
+
+constexpr int chipPadding = 30;
+constexpr float chipHeight = 26.0f;
+constexpr int nameWidth = 160;
 
 // The status chip's copy and dot colour (UX_SPEC §5.1): the engine's files first, once the engine has said.
 std::pair<juce::String, juce::Colour> statusOf(const SidemanCore::EngineStatus& status, const ModelSetup& setup,
@@ -65,19 +70,158 @@ std::pair<juce::String, juce::Colour> statusOf(const SidemanCore::EngineStatus& 
 }
 } // namespace
 
+namespace
+{
+// The engine popover (UX_SPEC §6.1.5): the status, where it runs, the error when it stopped, Restart engine and the
+// way to the sound engine's settings.
+class EnginePopover final : public juce::Component
+{
+public:
+    EnginePopover(juce::String statusText, juce::String deviceText, juce::String errorText,
+                  std::function<void()> onRestart, std::function<void()> onSettings)
+        : status(std::move(statusText))
+        , device(std::move(deviceText))
+        , error(std::move(errorText))
+        , restart(ui::SidemanButton::Kind::secondary, utf8(strings::engine::restart), ui::tokens::icons::restart)
+        , settings(ui::SidemanButton::Kind::text, utf8(strings::engine::openSettings))
+    {
+        restart.setTooltip(ui::tooltipText(strings::tips::restart));
+        restart.onClick = [this, onRestart = std::move(onRestart)]
+        {
+            onRestart();
+            close();
+        };
+        settings.onClick = [this, onSettings = std::move(onSettings)]
+        {
+            onSettings();
+            close();
+        };
+        addAndMakeVisible(restart);
+        addAndMakeVisible(settings);
+        setSize(popoverWidth, error.isEmpty() ? popoverHeight : popoverHeight + errorHeight);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& look = ui::lookOf(*this, &fallbackLook.get());
+        auto area = getLocalBounds().reduced(padding);
+        g.setColour(look.palette().textPrimary);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::bodyStrong)));
+        g.drawText(utf8(strings::engine::statusTitle), area.removeFromTop(lineHeight),
+                   juce::Justification::centredLeft);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
+        g.drawText(status, area.removeFromTop(lineHeight), juce::Justification::centredLeft);
+        g.setColour(look.palette().textSecondary);
+        if (device.isNotEmpty())
+            g.drawText(device, area.removeFromTop(lineHeight), juce::Justification::centredLeft);
+        if (error.isNotEmpty())
+        {
+            g.setColour(look.palette().danger);
+            g.drawFittedText(error, area.removeFromTop(errorHeight), juce::Justification::topLeft, 3);
+        }
+    }
+
+    void resized() override
+    {
+        auto row = getLocalBounds().reduced(padding).removeFromBottom(restart.idealHeight());
+        restart.setBounds(row.removeFromLeft(restart.idealWidth()));
+        settings.setBounds(row.removeFromRight(settings.idealWidth()));
+    }
+
+private:
+    static constexpr int popoverWidth = 340;
+    static constexpr int popoverHeight = 126;
+    static constexpr int errorHeight = 54;
+    static constexpr int padding = 14;
+    static constexpr int lineHeight = 20;
+
+    void close()
+    {
+        if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+            box->dismiss();
+    }
+
+    juce::String status;
+    juce::String device;
+    juce::String error;
+    ui::SidemanButton restart;
+    ui::SidemanButton settings;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
+
+// The copy of an engine that could not start or stopped answering (UX_SPEC §9.4).
+juce::String engineError(const std::string& code)
+{
+    if (code.empty())
+        return {};
+    if (code == "engine_missing")
+        return utf8(strings::engine::missing);
+    if (code == "engine_start_timeout")
+        return utf8(strings::engine::startTimeout);
+    if (code == "storage_unavailable")
+        return utf8(strings::engine::storageUnavailable);
+    if (code == "engine_unreachable")
+        return utf8(strings::engine::unreachable);
+    return utf8(strings::engine::launchFailed);
+}
+} // namespace
+
+HeaderBar::Chip::Chip(HeaderBar& header)
+    : juce::Button(utf8(strings::engine::statusTitle))
+    , owner(header)
+{
+    setTooltip(ui::tooltipText(strings::tips::engine));
+    setTitle(utf8(strings::engine::statusTitle));
+}
+
+int HeaderBar::Chip::idealWidth() const
+{
+    const auto& look = ui::lookOf(*this, &owner.fallbackLook.get());
+    const juce::Font font(look.typography().font(ui::tokens::type::caption));
+    const auto label = statusOf(owner.core.engineStatus(), owner.setup, look.palette()).first;
+    return static_cast<int>(juce::GlyphArrangement::getStringWidth(font, label)) + chipPadding;
+}
+
+void HeaderBar::Chip::paintButton(juce::Graphics& g, bool highlighted, bool /*down*/)
+{
+    const auto& look = ui::lookOf(*this, &owner.fallbackLook.get());
+    const auto& palette = look.palette();
+    const auto [label, colour] = statusOf(owner.core.engineStatus(), owner.setup, palette);
+    auto box = getLocalBounds().toFloat().withSizeKeepingCentre(static_cast<float>(getWidth()), chipHeight);
+    g.setColour(highlighted ? palette.surface2.brighter(0.08f) : palette.surface2);
+    g.fillRoundedRectangle(box, ui::tokens::radius::small);
+    if (hasKeyboardFocus(false))
+    {
+        g.setColour(palette.accent);
+        g.drawRoundedRectangle(box.reduced(1.0f), ui::tokens::radius::small, 2.0f);
+    }
+    g.setColour(colour);
+    g.fillEllipse(juce::Rectangle<float>(8.0f, 8.0f).withCentre({box.getX() + 12.0f, box.getCentreY()}));
+    g.setColour(palette.textPrimary);
+    g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
+    g.drawText(label, box.withTrimmedLeft(22.0f), juce::Justification::centredLeft);
+}
+
 HeaderBar::HeaderBar(SidemanCore& sidemanCore, ModelSetup& modelSetup)
     : core(sidemanCore)
     , setup(modelSetup)
+    , chip(*this)
     , restart(ui::SidemanButton::Kind::text, utf8(strings::engine::restart))
     , settings(ui::SidemanButton::Kind::icon, utf8(strings::settings::open), ui::tokens::icons::settings)
 {
+    settings.setTooltip(ui::tooltipText(strings::tips::settings));
     settings.onClick = [this]
     {
         if (settingsPressed)
             settingsPressed();
     };
+    chip.onClick = [this]
+    {
+        showEnginePopover();
+    };
+    addAndMakeVisible(chip);
     addAndMakeVisible(settings);
-    restart.setTooltip(utf8(strings::engine::restart) + "\n" + utf8(strings::engine::restartDescription));
+    restart.setTooltip(ui::tooltipText(strings::tips::restart));
     restart.onClick = [this]
     {
         core.restartEngine();
@@ -97,41 +241,56 @@ HeaderBar::~HeaderBar()
 void HeaderBar::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
 {
     restart.setVisible(core.engineStatus().state == SidemanCore::EngineState::failed);
+    resized();
     repaint();
+}
+
+void HeaderBar::showEnginePopover()
+{
+    const auto status = core.engineStatus();
+    const auto& look = ui::lookOf(*this, &fallbackLook.get());
+    juce::String device;
+    if (const auto& report = setup.report(); report && status.state == SidemanCore::EngineState::ready)
+    {
+        device = utf8(report->onGraphicsCard ? strings::engine::runsOnGpu : strings::engine::runsOnCpu)
+                     .replace("{name}", report->onGraphicsCard ? juce::String(report->deviceName)
+                                                               : juce::SystemStats::getCpuModel().trim());
+    }
+    auto popover = std::make_unique<EnginePopover>(
+        statusOf(status, setup, look.palette()).first, device,
+        status.state == SidemanCore::EngineState::failed ? engineError(status.errorCode) : juce::String(),
+        [this] { core.restartEngine(); },
+        [this]
+        {
+            if (settingsPressed)
+                settingsPressed();
+        });
+    juce::CallOutBox::launchAsynchronously(std::move(popover), chip.getScreenBounds(), nullptr);
 }
 
 void HeaderBar::paint(juce::Graphics& g)
 {
     const auto& look = ui::lookOf(*this, &fallbackLook.get());
-    const auto& palette = look.palette();
     auto area = getLocalBounds().reduced(static_cast<int>(ui::tokens::spacing::l), 0);
-    g.setColour(palette.textPrimary);
+    g.setColour(look.palette().textPrimary);
     g.setFont(juce::Font(look.typography().font(ui::tokens::type::title)));
-    g.drawText(juce::String(product::name), area.removeFromLeft(160), juce::Justification::centredLeft);
-
-    const auto [text, colour] = statusOf(core.engineStatus(), setup, palette);
-    const juce::Font font(look.typography().font(ui::tokens::type::caption));
-    area.removeFromRight(settings.getWidth() + static_cast<int>(ui::tokens::spacing::s));
-    if (restart.isVisible())
-        area.removeFromRight(restart.getWidth() + static_cast<int>(ui::tokens::spacing::s));
-    const auto width = static_cast<int>(juce::GlyphArrangement::getStringWidth(font, text)) + 30;
-    auto chip = area.removeFromRight(width).withSizeKeepingCentre(width, 26).toFloat();
-    g.setColour(palette.surface2);
-    g.fillRoundedRectangle(chip, ui::tokens::radius::small);
-    g.setColour(colour);
-    g.fillEllipse(juce::Rectangle<float>(8.0f, 8.0f).withCentre({chip.getX() + 12.0f, chip.getCentreY()}));
-    g.setColour(palette.textPrimary);
-    g.setFont(font);
-    g.drawText(text, chip.withTrimmedLeft(22.0f), juce::Justification::centredLeft);
+    g.drawText(juce::String(product::name), area.removeFromLeft(nameWidth), juce::Justification::centredLeft);
 }
 
 void HeaderBar::resized()
 {
-    const int right = getWidth() - static_cast<int>(ui::tokens::spacing::l);
+    const int gap = static_cast<int>(ui::tokens::spacing::s);
+    int right = getWidth() - static_cast<int>(ui::tokens::spacing::l);
     settings.setBounds(right - settings.idealWidth(), (getHeight() - settings.idealHeight()) / 2, settings.idealWidth(),
                        settings.idealHeight());
-    const auto width = restart.idealWidth();
-    restart.setBounds(settings.getX() - static_cast<int>(ui::tokens::spacing::s) - width, (getHeight() - 28) / 2, width,
-                      restart.idealHeight());
+    right = settings.getX() - gap;
+    if (restart.isVisible())
+    {
+        restart.setBounds(right - restart.idealWidth(), (getHeight() - restart.idealHeight()) / 2, restart.idealWidth(),
+                          restart.idealHeight());
+        right = restart.getX() - gap;
+    }
+    const int width = chip.idealWidth();
+    chip.setBounds(right - width, 0, width, getHeight());
 }
 } // namespace sideman

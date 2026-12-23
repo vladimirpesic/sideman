@@ -15,6 +15,7 @@
 
 #include <array>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -229,6 +230,14 @@ public:
     Result<void> playFromTake(const std::string& id);
     // The take's file name for drags and exports: "Sideman {Instrument} {bpm}bpm {key} take{n}" (UX_SPEC §6.10).
     [[nodiscard]] std::string exportName(const std::string& id) const;
+    // Fit to new tempo (UX_SPEC §6.11): the project's tempo at a take's start differs from the tempo it was made at by
+    // more than 0.5 %. The take keeps playing at its old tempo until the fitted one is ready.
+    [[nodiscard]] std::optional<double> projectTempoAt(double seconds) const;
+    [[nodiscard]] bool tempoChanged(const std::string& id) const;
+    [[nodiscard]] bool fitting(const std::string& id) const;
+    void fitTake(const std::string& id);
+    // A fit that failed: the take's id, once.
+    std::optional<std::string> takeFitFailure();
     // Whether the take's audio is still there (a project opened on another computer may miss it).
     [[nodiscard]] bool takeAudioPresent(const std::string& id) const;
     // Where exports go (<app data>/exports, plan §8.9).
@@ -253,6 +262,8 @@ private:
     void onGenerationJob(const TrackedJob& job);
     void loadActiveTake();
     void finishListening();
+    void onFitJob(const std::string& takeId, const TrackedJob& job);
+    [[nodiscard]] std::string tempoState() const;
     // Keeps the embedded audio in step with the takes while embedding is on.
     void refreshEmbedded();
     void persist();
@@ -282,6 +293,9 @@ private:
     int count = 2;
     bool settingsChosen = false; // quality and takes come from the project or the user, not the defaults
     std::optional<std::int64_t> keptSeed;
+    std::map<std::string, std::string> fits; // take id → the fit's tracker job
+    std::optional<std::string> fitFailure;
+    std::string lastTempoState;
     double lengthSeconds = defaultPartSeconds;
     Generation running;
     std::string projectId;

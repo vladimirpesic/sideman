@@ -2,6 +2,7 @@
 
 #include "ui/Format.h"
 #include "ui/Strings.h"
+#include "ui/TooltipText.h"
 
 #include <cmath>
 
@@ -76,6 +77,10 @@ WelcomeCard::WelcomeCard(ModelSetup& modelSetup)
     for (auto* button : {&download, &notNow, &included})
         addAndMakeVisible(button);
     addChildComponent(openFolder);
+    notNow.setTooltip(ui::tooltipText(strings::tips::welcomeNotNow));
+    download.setTooltip(ui::tooltipText(strings::tips::welcomeDownload));
+    openFolder.setTooltip(utf8(strings::common::openFolder) + "\n" + utf8(strings::settings::showFolderBody));
+    included.setTooltip(ui::tooltipText(strings::tips::welcomeIncluded));
     setup.changes().addChangeListener(this);
     update();
 }
@@ -99,7 +104,7 @@ void WelcomeCard::update()
     enoughSpace = report.freeBytes >= report.missingBytes();
     download.setButtonText(utf8(strings::welcome::download).replace("{size}", ui::sizeText(report.missingBytes())));
     download.setEnabled(enoughSpace);
-    download.setTooltip(enoughSpace ? juce::String()
+    download.setTooltip(enoughSpace ? ui::tooltipText(strings::tips::welcomeDownload)
                                     : utf8(strings::welcome::notEnoughSpace)
                                           .replace("{free}", ui::sizeText(report.freeBytes))
                                           .replace("{needed}", ui::sizeText(report.missingBytes())));

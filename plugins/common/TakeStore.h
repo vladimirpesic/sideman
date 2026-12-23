@@ -50,6 +50,9 @@ public:
     // Adds a take whose file exists, hashing it; a take without an id gets one. Error "take_missing".
     Result<TakeInfo> add(TakeInfo take);
     void remove(const std::string& id);
+    // Replaces a take's record in place (a fitted take: new file, tempo, length and start), hashing its file; errors
+    // "take_not_found", "take_missing".
+    Result<void> update(TakeInfo take);
     // Puts a removed take back at `index` (Undo), as it was.
     void insert(TakeInfo take, std::size_t index);
     void restore(std::vector<TakeInfo> saved);

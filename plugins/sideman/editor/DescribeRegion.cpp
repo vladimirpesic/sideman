@@ -2,6 +2,7 @@
 
 #include "common/Json.h"
 #include "ui/Strings.h"
+#include "ui/TooltipText.h"
 
 #include <algorithm>
 
@@ -86,6 +87,7 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
     for (int i = 0; i < maxCards; ++i)
     {
         auto& card = *cards.emplace_back(std::make_unique<ui::SuggestionCard>());
+        card.setTooltip(utf8(strings::describe::suggestionBody) + "\n" + utf8(strings::describe::suggestionTip));
         card.onLoad(
             [this, i]
             {
@@ -99,6 +101,7 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
         addAndMakeVisible(card);
     }
     editor.setMultiLine(true, true);
+    editor.setTooltip(ui::tooltipText(strings::tips::editor));
     editor.setReturnKeyStartsNewLine(false);
     editor.setInputRestrictions(maxCharacters);
     editor.setText(juce::String(session.description()), false);

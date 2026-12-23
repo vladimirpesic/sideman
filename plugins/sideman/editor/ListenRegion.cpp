@@ -3,9 +3,12 @@
 #include "ui/Format.h"
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/Strings.h"
+#include "ui/TooltipText.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <string_view>
 
 namespace sideman
 {
@@ -18,6 +21,21 @@ juce::String utf8(const char* text)
 
 constexpr int gap = 8;
 constexpr int stripHeight = 32;
+
+// Keys are shown with the musical symbols ("F♯ minor", "B♭ major", UX_SPEC §1.1); the engine writes "F# minor".
+juce::String keyText(const std::string& keyscale)
+{
+    auto text = juce::String(keyscale);
+    if (text.length() > 1 && text[1] == '#')
+        text = text.replaceSection(1, 1, juce::String::fromUTF8("\xe2\x99\xaf"));
+    else if (text.length() > 1 && text[1] == 'b')
+        text = text.replaceSection(1, 1, juce::String::fromUTF8("\xe2\x99\xad"));
+    return text;
+}
+
+// The key chooser offers major and minor keys only (UX_SPEC §7.6).
+constexpr std::array<const char*, 12> majorKeys{"C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
+constexpr std::array<const char*, 12> minorKeys{"C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"};
 constexpr int frameRate = 30;
 constexpr int hintGap = 6;
 constexpr int hintHeight = 16;
@@ -67,6 +85,13 @@ ListenRegion::ListenRegion(Session& songSession, ModelSetup& modelSetup)
                       + utf8(strings::editor::listenTip));
     stopListening.setTooltip(utf8(strings::editor::stopTitle) + "\n" + utf8(strings::editor::stopBody));
     cancelListening.setTooltip(utf8(strings::editor::cancel) + "\n" + utf8(strings::editor::cancelBody));
+    grab.setTooltip(ui::tooltipText(strings::tips::grab));
+    replace.setTooltip(ui::tooltipText(strings::tips::replace));
+    tempo.setTooltip(ui::tooltipText(strings::tips::tempo));
+    metre.setTooltip(ui::tooltipText(strings::tips::metre));
+    key.setTooltip(ui::tooltipText(strings::tips::key));
+    style.setTooltip(ui::tooltipText(strings::tips::style));
+    key.onOpen([this] { chooseKey(); });
     listen.onClick = [this]
     {
         banner.reset();
@@ -151,11 +176,20 @@ void ListenRegion::updateDownload()
     const auto state = setup.state();
     stripAction.setVisible(state == State::postponed || state == State::downloading || state == State::paused);
     if (state == State::downloading)
+    {
         stripAction.setButtonText(utf8(strings::download::pause));
+        stripAction.setTooltip(ui::tooltipText(strings::tips::downloadPause));
+    }
     else if (state == State::paused)
+    {
         stripAction.setButtonText(utf8(strings::download::resume));
+        stripAction.setTooltip(ui::tooltipText(strings::tips::downloadResume));
+    }
     else
+    {
         stripAction.setButtonText(utf8(strings::download::start));
+        stripAction.setTooltip(ui::tooltipText(strings::tips::welcomeDownload));
+    }
     if (state == State::failed && bannerFor != setup.error())
         showDownloadError();
     else if (state != State::failed && downloadBanner != nullptr)
@@ -267,6 +301,25 @@ void ListenRegion::paintStrip(juce::Graphics& g) const
     }
 }
 
+void ListenRegion::chooseKey()
+{
+    juce::PopupMenu menu;
+    menu.addItem(utf8(strings::tips::keyAuto.title), [this] { session.setKey(std::nullopt); });
+    menu.addSeparator();
+    for (const auto* mode : {"major", "minor"})
+    {
+        const auto& notes = std::string_view(mode) == "major" ? majorKeys : minorKeys;
+        for (const auto* note : notes)
+        {
+            const auto value = std::string(note) + " " + mode;
+            menu.addItem(keyText(value), true, session.song().keyscale == value,
+                         [this, value] { session.setKey(value); });
+        }
+        menu.addSeparator();
+    }
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&key));
+}
+
 void ListenRegion::timerCallback()
 {
     repaint();
@@ -280,6 +333,7 @@ void ListenRegion::update()
     const bool idle = listening == Session::ListenState::idle;
     grab.setVisible(!hasSong && idle && session.canGrab());
     listen.setVisible(!hasSong && idle);
+    setTooltip(hasSong ? juce::String() : ui::tooltipText(strings::tips::drop)); // the drop area
     stopListening.setVisible(listening == Session::ListenState::listening);
     cancelListening.setVisible(listening == Session::ListenState::waiting);
     if (idle)
@@ -297,7 +351,7 @@ void ListenRegion::update()
                        ui::tokens::icons::tempo);
         metre.setValue(juce::String(song.signature.numerator) + "/" + juce::String(song.signature.denominator));
         if (song.keyscale)
-            key.setValue(juce::String(*song.keyscale));
+            key.setValue(keyText(*song.keyscale));
         else if (song.state == Session::SongState::analysing)
             key.setLoading(ui::SongChip::Skeleton::regular);
         else

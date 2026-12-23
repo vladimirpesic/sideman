@@ -550,7 +550,7 @@ Session::Span Session::songlessSpan() const
                     .firstBar = map.barAt(start).bar,
                     .lastBar = map.barAt(std::max(start, start + length - partEdgeSeconds)).bar};
     };
-    const auto fits = [](double start, double end)
+    const auto allowed = [](double start, double end)
     {
         return end - start >= shortestSongSeconds && end - start <= longestSongSeconds;
     };
@@ -559,7 +559,7 @@ Session::Span Session::songlessSpan() const
         // Unbounded, so that a selection longer than a song is not cut to one.
         if (const auto section = reaper.section(unboundedSeconds);
             section.ok() && section.value().source != ReaperSection::Source::projectStart
-            && fits(section.value().startSeconds, section.value().endSeconds))
+            && allowed(section.value().startSeconds, section.value().endSeconds))
         {
             return spanOf(section.value().source == ReaperSection::Source::timeSelection ? Span::Source::timeSelection
                                                                                          : Span::Source::loop,
@@ -570,7 +570,7 @@ Session::Span Session::songlessSpan() const
     {
         const double start = host.secondsAt(position, position.loopQuarterNotes->first);
         const double end = host.secondsAt(position, position.loopQuarterNotes->second);
-        if (fits(start, end))
+        if (allowed(start, end))
             return spanOf(Span::Source::loop, start, end - start);
     }
     const auto here = host.sectionStart(position);
@@ -653,6 +653,93 @@ void Session::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
         if (const auto job = core.jobs().job(running.jobId))
             onGenerationJob(*job);
     }
+    for (const auto& [takeId, jobId] : std::map(fits)) // a copy: onFitJob ends fits
+    {
+        if (const auto job = core.jobs().job(jobId))
+            onFitJob(takeId, *job);
+    }
+}
+
+std::optional<double> Session::projectTempoAt(double seconds) const
+{
+    const auto position = hostNow();
+    // Without the project's tempo map or the host's tempo, Sideman cannot tell.
+    if (!host.hasProjectTempoMap() && !position.bpm)
+        return std::nullopt;
+    return host.mapFor(position).bpmAt(seconds);
+}
+
+bool Session::tempoChanged(const std::string& id) const
+{
+    constexpr double tolerance = 0.005; // 0.5 % (plan §8.5 step 4)
+    const auto* take = store.find(id);
+    if (take == nullptr || take->bpm <= 0.0)
+        return false;
+    const auto now = projectTempoAt(take->startSeconds);
+    return now && std::abs(*now - take->bpm) / take->bpm > tolerance;
+}
+
+bool Session::fitting(const std::string& id) const
+{
+    return fits.contains(id);
+}
+
+void Session::fitTake(const std::string& id)
+{
+    const auto* take = store.find(id);
+    const auto target = take != nullptr ? projectTempoAt(take->startSeconds) : std::nullopt;
+    if (take == nullptr || !target || fits.contains(id))
+        return;
+    const json::Writer writer;
+    writer.root().set("take_path", take->file).set("from_bpm", take->bpm).set("to_bpm", *target);
+    fits[id] = core.submitJob("audio.fit_tempo", writer.toString());
+    announce();
+}
+
+std::optional<std::string> Session::takeFitFailure()
+{
+    return std::exchange(fitFailure, std::nullopt);
+}
+
+void Session::onFitJob(const std::string& takeId, const TrackedJob& job)
+{
+    if (!job.status.ended())
+        return;
+    const auto* take = store.find(takeId);
+    if (job.status.state == JobStatus::State::succeeded && job.status.result && take != nullptr)
+    {
+        if (auto result = json::Document::parse(*job.status.result); result.ok())
+        {
+            auto fitted = *take;
+            const auto root = result.value().root();
+            fitted.file = root["take_path"].asString().value_or(take->file);
+            fitted.bpm = take->bpm * root["ratio"].asNumber().value_or(1.0);
+            fitted.lengthSeconds = root["duration_s"].asNumber().value_or(take->lengthSeconds);
+            // The take stays on its beat: its start in seconds follows the new tempo.
+            if (take->startQuarterNotes > 0.0)
+                fitted.startSeconds = host.secondsAt(hostNow(), take->startQuarterNotes);
+            if (!store.update(fitted).ok())
+                fitFailure = takeId;
+            else if (active == takeId)
+                loadActiveTake();
+        }
+    }
+    else if (job.status.state == JobStatus::State::failed)
+    {
+        fitFailure = takeId;
+    }
+    core.jobs().forget(job.id);
+    fits.erase(takeId);
+    persist();
+    announce();
+}
+
+std::string Session::tempoState() const
+{
+    std::string state;
+    for (const auto& take : store.all())
+        state += tempoChanged(take.id) ? '1' : '0';
+    return state;
 }
 
 void Session::onAnalysisJob(const TrackedJob& job)
@@ -726,6 +813,7 @@ void Session::onGenerationJob(const TrackedJob& job)
                 TakeInfo take;
                 take.file = entry["path"].asString().value_or("");
                 take.startSeconds = running.startSeconds;
+                take.startQuarterNotes = host.quarterNotesAt(hostNow(), running.startSeconds);
                 take.lengthSeconds = entry["duration_s"].asNumber().value_or(0.0);
                 take.instrument = part;
                 take.captionUsed = running.description; // the description as written, for Details and Copy
@@ -769,10 +857,12 @@ void Session::timerCallback()
         finishListening();
         return;
     }
-    // Waiting → listening happens on the audio thread: tell the editor.
-    if (const auto now = listenState(); now != lastListenState)
+    // Waiting → listening happens on the audio thread, and the project's tempo can change at any time: tell the editor.
+    const auto tempos = tempoState();
+    if (const auto now = listenState(); now != lastListenState || tempos != lastTempoState)
     {
         lastListenState = now;
+        lastTempoState = tempos;
         announce();
     }
 }

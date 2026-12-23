@@ -44,12 +44,15 @@ inline constexpr const char* storageUnavailable =
     "writable, then restart the engine.";
 inline constexpr const char* unreachable =
     "The sound engine stopped responding: it may have closed unexpectedly. Restart the engine to continue.";
-inline constexpr const char* readyOn = "Engine ready · {device}";     // ui.engine.readyOn
-inline constexpr const char* cpu = "CPU";                             // ui.engine.cpu
-inline constexpr const char* gpu = "GPU";                             // ui.engine.gpu
-inline constexpr const char* stopped = "Sound engine stopped";        // ui.engine.stopped
-inline constexpr const char* filesNeeded = "Engine files needed";     // ui.engine.filesNeeded
-inline constexpr const char* downloading = "Downloading · {percent}"; // ui.engine.downloading
+inline constexpr const char* readyOn = "Engine ready · {device}";                           // ui.engine.readyOn
+inline constexpr const char* cpu = "CPU";                                                   // ui.engine.cpu
+inline constexpr const char* gpu = "GPU";                                                   // ui.engine.gpu
+inline constexpr const char* stopped = "Sound engine stopped";                              // ui.engine.stopped
+inline constexpr const char* runsOnCpu = "Runs on this computer's processor ({name}).";     // ui.engine.runsOnCpu
+inline constexpr const char* runsOnGpu = "Runs on this computer's graphics card ({name})."; // ui.engine.runsOnGpu
+inline constexpr const char* openSettings = "Sound engine settings";                        // ui.engine.openSettings
+inline constexpr const char* filesNeeded = "Engine files needed";                           // ui.engine.filesNeeded
+inline constexpr const char* downloading = "Downloading · {percent}";                       // ui.engine.downloading
 } // namespace engine
 
 // First run and the download of the sound engine's files (UX_SPEC §5.2, §6.1).
@@ -229,7 +232,15 @@ inline constexpr const char* placeTip = "Undo in REAPER with Ctrl/Cmd+Z.";
 inline constexpr const char* dragHint = "Drag a take onto any track to place it."; // ui.takes.dragHint
 inline constexpr const char* audioMissing = "Audio missing";                       // ui.takes.audioMissing
 inline constexpr const char* menuCopy = "Copy description";                        // ui.takes.menuCopy
-inline constexpr const char* menuRefine = "Refine this take";                      // ui.takes.menuRefine
+inline constexpr const char* badgeTempo = "Tempo changed";                         // ui.takes.badgeTempo
+inline constexpr const char* badgeTempoTitle = "Fit to new tempo";                 // tip.takes.tempoBadge
+inline constexpr const char* badgeTempoBody =
+    "Your project tempo changed since this take was made; Sideman stretches it to match.";
+inline constexpr const char* menuFit = "Fit to new tempo";    // ui.takes.menuFit
+inline constexpr const char* fitAll = "Fit all to {bpm} BPM"; // ui.takes.fitAll
+inline constexpr const char* fitAllBody =
+    "Stretches every take marked Tempo changed to the project tempo."; // tip.takes.fitAll
+inline constexpr const char* menuRefine = "Refine this take";          // ui.takes.menuRefine
 inline constexpr const char* refineBody =
     "Loads this take's description and keeps its performance, so only your changes are heard."; // tip.takes.refine
 inline constexpr const char* refineTip = "Also the way to render a Draft idea in Best.";
@@ -297,6 +308,9 @@ inline constexpr const char* downloadAgain = "Download again";
 inline constexpr const char* unknown =
     "Something went wrong in the sound engine, and Sideman saved the details for support. Try again; if it keeps "
     "happening, copy the diagnostics."; // err.unknown
+inline constexpr const char* fitFailed =
+    "Sideman couldn't fit Take {n} to {bpm} BPM: the sound engine reported a problem. The take still plays at its old "
+    "tempo."; // err.fitFailed
 inline constexpr const char* placeFailed =
     "Sideman couldn't place the take: REAPER didn't accept the new item. Check that the project's media folder can be "
     "written to, then try again."; // err.placeFailed
@@ -339,6 +353,103 @@ inline constexpr const char* suggestionBody =
     "A starting point picked for your song. Click to load it into the description."; // tip.describe.suggestion
 inline constexpr const char* suggestionTip = "Suggestions favour parts your song doesn't have yet.";
 } // namespace describe
+
+// Tooltips of the catalogue (UX_SPEC §8): a title, a body and, for some, a tip line. Every interactive control has one,
+// also used as its accessible description.
+struct Tooltip
+{
+    const char* title = "";
+    const char* body = "";
+    const char* hint = nullptr;
+};
+
+namespace tips
+{
+inline constexpr Tooltip engine{.title = "Sound engine",
+                                .body =
+                                    "Shows whether Sideman is ready and where it runs: this computer's processor or "
+                                    "graphics card.",
+                                .hint = "Click for details and to restart it."}; // tip.header.engine
+inline constexpr Tooltip settings{
+    .title = "Settings",
+    .body = "Sound engine files, performance, notes, takes, appearance and help."}; // tip.header.settings
+inline constexpr Tooltip restart{
+    .title = "Restart engine",
+    .body = "Stops the sound engine and starts it again. Unfinished work is cancelled."}; // tip.engine.restart
+inline constexpr Tooltip welcomeDownload{
+    .title = "Download",
+    .body =
+        "Starts the one-time download of the sound engine. You can pause it and keep working."}; // tip.welcome.download
+inline constexpr Tooltip welcomeNotNow{
+    .title = "Not now", .body = "Look around first. You can start the download any time."}; // tip.welcome.notNow
+inline constexpr Tooltip welcomeIncluded{
+    .title = "What's included", .body = "The parts of the sound engine and their sizes."}; // tip.welcome.included
+inline constexpr Tooltip downloadPause{.title = "Pause download",
+                                       .body = "Stops the download for now."}; // tip.download.pause
+inline constexpr Tooltip downloadResume{.title = "Resume download",
+                                        .body = "Continues where it stopped."}; // tip.download.resume
+inline constexpr Tooltip grab{.title = "Grab from project",
+                              .body =
+                                  "Reads your other tracks instantly, without playing them. Uses the time selection, "
+                                  "else the loop, else up to 4 minutes from the start.",
+                              .hint = "Mute tracks you don't want Sideman to hear."}; // tip.listen.grab
+inline constexpr Tooltip drop{.title = "Drop a bounce",
+                              .body = "Drop an audio file of your song: WAV, AIFF, FLAC, MP3 or OGG.",
+                              .hint =
+                                  "Use at least 10 seconds; 30 seconds or more gives the best fit."}; // tip.listen.drop
+inline constexpr Tooltip replace{
+    .title = "Replace the song",
+    .body = "Capture a different section of your song. Your takes are kept."}; // tip.song.replace
+inline constexpr Tooltip tempo{.title = "Tempo",
+                               .body = "From your project. The part is played at this tempo and locked to your grid.",
+                               .hint = "No need to write the tempo in the description."}; // tip.song.tempo
+inline constexpr Tooltip metre{.title = "Time signature",
+                               .body = "From your project.",
+                               .hint = "Sideman follows 2/4, 3/4, 4/4 and 6/8 most reliably."}; // tip.song.metre
+inline constexpr Tooltip key{.title = "Key",
+                             .body = "What Sideman heard in your song. Click to change it.",
+                             .hint = "For modal songs, choose the closest major or minor key."}; // tip.song.key
+inline constexpr Tooltip keyAuto{
+    .title = "Let Sideman decide",
+    .body = "No key is set; each take is played in the key that fits best and shows it."}; // tip.song.keyAuto
+inline constexpr Tooltip style{
+    .title = "What Sideman heard",
+    .body = "Style words from listening to your song. They shape the suggestions."}; // tip.song.style
+inline constexpr Tooltip editor{.title = "Description",
+                                .body = "Tell Sideman how the part should sound and be played.",
+                                .hint = "Specific beats vague: “warm fingerstyle bass, laid-back” works better than "
+                                        "“nice bass”."}; // tip.describe.editor
+inline constexpr Tooltip quality{.title = "Quality",
+                                 .body = "Draft is quickest for trying ideas; Best is the most detailed.",
+                                 .hint =
+                                     "Find the right description in Draft, then use Refine this take to render it in "
+                                     "Best."}; // tip.generate.quality
+inline constexpr Tooltip takes{.title = "Takes",
+                               .body = "How many versions to make. Each take is a different performance of the same "
+                                       "description."}; // tip.generate.takes
+inline constexpr Tooltip length{.title = "Length",
+                                .body = "How long the part is while there's no song yet."}; // tip.generate.length
+inline constexpr Tooltip generate{.title = "Generate",
+                                  .body =
+                                      "Sideman writes the part in the background; you can keep working or close the "
+                                      "window."}; // tip.generate.generate
+inline constexpr Tooltip cancelGenerate{
+    .title = "Cancel", .body = "Stops writing the part. Finished takes are kept."}; // tip.generate.cancel
+inline constexpr Tooltip card{.title = "Take {n}",
+                              .body =
+                                  "Click to choose it; you hear it with your song while your DAW plays. Drag it onto "
+                                  "a track to place the audio."}; // tip.takes.card
+inline constexpr Tooltip monitor{
+    .title = "With song or alone",
+    .body = "Hear the take with the rest of the song on this track, or on its own."}; // tip.takes.monitor
+inline constexpr Tooltip level{.title = "Take level",
+                               .body = "How loud the takes play, from −60 to +12 dB."}; // tip.takes.level
+inline constexpr Tooltip muted{.title = "Takes muted",
+                               .body =
+                                   "Take playback is off, so the takes are silent. Click to turn it on; if your DAW "
+                                   "automates it, the automation decides."}; // tip.takes.muted
+inline constexpr const char* mutedBadge = "Takes muted";                     // ui.takes.mutedBadge
+} // namespace tips
 
 // Progress phases (UX_SPEC §9.2); the phase list shows the ones that apply, in this order.
 namespace phase
@@ -418,7 +529,8 @@ inline constexpr const char* off = "Off";                                       
 inline constexpr const char* version = "Sideman {version}";                                   // ui.settings.version
 inline constexpr const char* licences = "Open-source licences";                               // ui.settings.licences
 inline constexpr const char* licencesBody = "Opens the licence notices in your text viewer."; // tip.settings.licences
-inline constexpr const char* diagnostics = "Copy diagnostics";                                // ui.settings.diagnostics
+inline constexpr const char* diagnosticsBody = "Copies technical details for support."; // tip.settings.diagnostics
+inline constexpr const char* diagnostics = "Copy diagnostics";                          // ui.settings.diagnostics
 inline constexpr const char* diagnosticsCopied =
     "Diagnostics copied. Paste them into your message to support."; // msg.settings.diagnosticsCopied
 inline constexpr const char* licencesMissing =

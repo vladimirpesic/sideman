@@ -124,8 +124,9 @@ void SidemanEditor::showSettings(bool show)
     settings.setVisible(show);
     if (show)
     {
-        settings.toFront(true);
+        settings.toFront(false);
         toast.toFront(false);
+        settings.focusClose(); // focus moves into the panel (UX_SPEC §3.3)
     }
 }
 

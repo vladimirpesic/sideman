@@ -187,6 +187,24 @@ TEST_CASE("A song file becomes an analysed song, a description becomes a take th
         CHECK(reopened.session.takeAudioPresent(reopened.session.takes().front().id));
         CHECK(playedPeak(reopened.player, 5.0) > 0.001f);
 
+        // Fit to new tempo: the project slows to 120 BPM; the take is stretched to it and plays on.
+        const auto fittedId = reopened.session.takes().front().id;
+        CHECK_FALSE(reopened.session.tempoChanged(fittedId));
+        sideman::HostPosition slower;
+        slower.bpm = 120.0;
+        slower.signature = sideman::TimeSignature{.numerator = 4, .denominator = 4};
+        reopened.host.publish(slower);
+        CHECK(reopened.session.tempoChanged(fittedId));
+        reopened.session.fitTake(fittedId);
+        CHECK(reopened.session.fitting(fittedId));
+        REQUIRE(runUntil([&] { return !reopened.session.fitting(fittedId); }, generationTimeout));
+        CHECK_FALSE(reopened.session.takeFitFailure().has_value());
+        const auto& fitted = reopened.session.takes().front();
+        CHECK(std::abs(fitted.bpm - 120.0) < 0.01);
+        CHECK(std::abs(fitted.lengthSeconds - (20.0 * 144.0 / 120.0)) < 0.5);
+        CHECK_FALSE(reopened.session.tempoChanged(fittedId));
+        CHECK(playedPeak(reopened.player, 22.0) > 0.001f); // the fitted take is longer than the song was
+
         // Deleting the only take stops playback.
         reopened.session.deleteTake(reopened.session.takes().front().id);
         CHECK(reopened.session.takes().empty());

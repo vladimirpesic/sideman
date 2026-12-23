@@ -2,6 +2,7 @@
 
 #include "SidemanProcessor.h"
 #include "ui/Strings.h"
+#include "ui/TooltipText.h"
 
 #include <algorithm>
 
@@ -160,9 +161,11 @@ public:
 
     void refresh()
     {
+        badge = {};
         missing = !owner.session.takeAudioPresent(id);
         play.setVisible(!missing && owner.session.canPlayFrom());
-        setTooltip(missing ? utf8(strings::errors::takeAudioMissing) : caption);
+        setTooltip(missing ? utf8(strings::errors::takeAudioMissing)
+                           : ui::tooltipText(strings::tips::card).replace("{n}", juce::String(index)) + "\n" + caption);
         repaint();
     }
 
@@ -196,7 +199,28 @@ public:
         {
             g.setColour(palette.textSecondary);
             g.drawText(instrument, content.removeFromTop(18), juce::Justification::centredLeft);
-            g.drawFittedText(caption, content, juce::Justification::topLeft, 2);
+            if (owner.session.fitting(id))
+            {
+                // Fitting: the old version keeps playing until the fitted one is ready (UX_SPEC §6.11).
+                const auto tempo = owner.session.projectTempoAt(0.0).value_or(0.0);
+                g.setColour(palette.accent);
+                g.drawText(utf8(strings::phase::fitting).replace("{bpm}", juce::String(juce::roundToInt(tempo))),
+                           content.removeFromTop(18), juce::Justification::centredLeft);
+            }
+            else if (owner.session.tempoChanged(id))
+            {
+                badge = content.removeFromBottom(18).withWidth(badgeWidth);
+                g.setColour(palette.warning.withAlpha(0.2f));
+                g.fillRoundedRectangle(badge.toFloat(), ui::tokens::radius::small);
+                g.setColour(palette.warning);
+                g.drawText(utf8(strings::editor::badgeTempo), badge, juce::Justification::centred);
+                g.setColour(palette.textSecondary);
+                g.drawFittedText(caption, content, juce::Justification::topLeft, 1);
+            }
+            else
+            {
+                g.drawFittedText(caption, content, juce::Justification::topLeft, 2);
+            }
         }
         if (hasKeyboardFocus(false))
         {
@@ -217,7 +241,9 @@ public:
             showMenu();
             return;
         }
-        if (!dragged && !missing && getLocalBounds().contains(event.getPosition()))
+        if (!dragged && !badge.isEmpty() && badge.contains(event.getPosition()))
+            owner.fitTake(id); // the Tempo changed badge starts fitting
+        else if (!dragged && !missing && getLocalBounds().contains(event.getPosition()))
             owner.session.setActiveTake(id);
         dragged = false;
     }
@@ -259,6 +285,8 @@ private:
         {
             menu.addItem(utf8(strings::editor::menuDetails), [this] { owner.showDetails(id, index, *this); });
             menu.addItem(utf8(strings::editor::menuRefine), [this] { owner.refineTake(id); });
+            if (owner.session.tempoChanged(id) && !owner.session.fitting(id))
+                menu.addItem(utf8(strings::editor::menuFit), [this] { owner.fitTake(id); });
             menu.addItem(utf8(strings::editor::menuCopy), [this] { owner.copyDescription(id); });
             if (owner.session.canPlace())
                 menu.addItem(utf8(strings::editor::place), [this] { owner.placeTake(id, index); });
@@ -278,8 +306,10 @@ private:
     juce::String instrument;
     juce::String caption;
     ui::SidemanButton play;
+    juce::Rectangle<int> badge; // Tempo changed, while shown
     bool missing = false;
     bool dragged = false;
+    static constexpr int badgeWidth = 104;
 };
 
 TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeState& state, ui::Toast& toasts)
@@ -292,7 +322,29 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
             [](double decibels)
             { return juce::String(decibels, 1).replace("-", juce::String::fromUTF8("\xe2\x88\x92")) + " dB"; })
     , place(ui::SidemanButton::Kind::primary, utf8(strings::editor::place))
+    , fitAll(ui::SidemanButton::Kind::text, {})
+    , muted(ui::SidemanButton::Kind::secondary, utf8(strings::tips::mutedBadge), ui::tokens::icons::muted)
 {
+    // Takes muted (UX_SPEC §6.9): shown while Take playback is off; a click turns it on (automation may turn it off).
+    auto* playbackParameter = parameters.getParameter(SidemanProcessor::playbackEnabledId);
+    playback = std::make_unique<juce::ParameterAttachment>(
+        *playbackParameter, [this](float value) { muted.setVisible(value < 0.5f); }, nullptr);
+    muted.setSmall(true);
+    muted.setTooltip(ui::tooltipText(strings::tips::muted));
+    muted.onClick = [this]
+    {
+        playback->setValueAsCompleteGesture(1.0f);
+    };
+    addChildComponent(muted);
+    fitAll.setSmall(true);
+    fitAll.onClick = [this]
+    {
+        for (const auto& take : session.takes())
+        {
+            if (session.tempoChanged(take.id))
+                session.fitTake(take.id);
+        }
+    };
     // With song plays the song beside the take; Alone mutes the song (the song-monitor parameter).
     auto* monitorParameter = parameters.getParameter(SidemanProcessor::songMonitorId);
     monitor.setSelected(monitorParameter->getValue() >= 0.5f ? 0 : 1, juce::dontSendNotification);
@@ -304,6 +356,8 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
     level.onChange(
         [gainParameter](double decibels)
         { gainParameter->setValueNotifyingHost(gainParameter->convertTo0to1(static_cast<float>(decibels))); });
+    monitor.setTooltip(ui::tooltipText(strings::tips::monitor));
+    level.setTooltip(ui::tooltipText(strings::tips::level));
     // Place on track acts on the selected take (REAPER); other hosts show the drag hint instead.
     place.setTooltip(utf8(strings::editor::place) + "\n" + utf8(strings::editor::placeBody) + "\n"
                      + utf8(strings::editor::placeTip));
@@ -317,7 +371,9 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
     addAndMakeVisible(monitor);
     addAndMakeVisible(level);
     addChildComponent(place);
+    addChildComponent(fitAll);
     session.changes().addChangeListener(this);
+    playback->sendInitialUpdate();
     rebuild();
 }
 
@@ -350,6 +406,7 @@ void TakesRegion::rebuild()
     for (auto& card : cards)
         card->refresh();
     place.setVisible(session.canPlace() && session.takeAudioPresent(session.activeTake()));
+    updateFitting();
     resized();
     repaint();
 }
@@ -373,6 +430,30 @@ void TakesRegion::copyDescription(const std::string& id)
         return;
     juce::SystemClipboard::copyTextToClipboard(juce::String(found->captionUsed));
     toast.show(utf8(strings::editor::descriptionCopied));
+}
+
+// Fit all, when two or more takes need it, and a fit that failed (UX_SPEC §6.11).
+void TakesRegion::updateFitting()
+{
+    const auto& all = session.takes();
+    const auto changed = std::ranges::count_if(all, [this](const TakeInfo& take)
+                                               { return session.tempoChanged(take.id) && !session.fitting(take.id); });
+    fitAll.setVisible(changed >= 2);
+    const auto tempo = juce::String(juce::roundToInt(session.projectTempoAt(0.0).value_or(0.0)));
+    const auto label = utf8(strings::editor::fitAll).replace("{bpm}", tempo);
+    fitAll.setButtonText(label);
+    fitAll.setTooltip(label + "\n" + utf8(strings::editor::fitAllBody));
+    if (const auto failed = session.takeFitFailure())
+    {
+        const auto found = std::ranges::find(all, *failed, &TakeInfo::id);
+        const auto number = found == all.end() ? 0 : static_cast<int>(found - all.begin()) + 1;
+        showBanner(utf8(strings::errors::fitFailed).replace("{n}", juce::String(number)).replace("{bpm}", tempo));
+    }
+}
+
+void TakesRegion::fitTake(const std::string& id)
+{
+    session.fitTake(id);
 }
 
 void TakesRegion::refineTake(const std::string& id)
@@ -487,6 +568,13 @@ void TakesRegion::resized()
     level.setBounds(controls.removeFromLeft(levelWidth));
     place.setBounds(
         controls.removeFromRight(place.idealWidth()).withSizeKeepingCentre(place.idealWidth(), place.idealHeight()));
+    if (place.isVisible())
+        controls.removeFromRight(gap);
+    fitAll.setBounds(
+        controls.removeFromRight(fitAll.idealWidth()).withSizeKeepingCentre(fitAll.idealWidth(), fitAll.idealHeight()));
+    controls.removeFromRight(gap);
+    muted.setBounds(
+        controls.removeFromRight(muted.idealWidth()).withSizeKeepingCentre(muted.idealWidth(), muted.idealHeight()));
     area.removeFromTop(4);
     if (banner != nullptr)
     {

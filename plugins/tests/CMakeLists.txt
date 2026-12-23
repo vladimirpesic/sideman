@@ -233,3 +233,28 @@ if(SIDEMAN_BUILD_PLUGINS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             "$<TARGET_FILE_DIR:Sideman_VST3>/../.." "$<TARGET_FILE_DIR:Sideman_CLAP>")
     set_tests_properties(installer.linux.package PROPERTIES LABELS integration)
 endif()
+
+# T7 tooltip coverage (task P7.9): the plugin window from the plugin's own sources, walked in its states.
+if(SIDEMAN_BUILD_PLUGINS)
+    sideman_add_catch2_tests(sideman-editor-tests
+        LABEL unit
+        PREFIX editor
+        SOURCES
+            editor/TooltipCoverageTests.cpp
+            support/GuiTestSession.cpp
+            ${SIDEMAN_PLUGIN_SOURCES}
+        LIBRARIES
+            sideman-common
+            sideman-reaper
+            SidemanAssets
+            clap_juce_extensions
+            juce::juce_audio_formats
+            juce::juce_audio_processors
+            juce::juce_gui_basics)
+    target_include_directories(sideman-editor-tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
+    target_compile_definitions(sideman-editor-tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
+        JUCE_MODAL_LOOPS_PERMITTED=1)
+    if(APPLE)
+        target_sources(sideman-editor-tests PRIVATE ../sideman/ui/Motion_mac.mm)
+    endif()
+endif()

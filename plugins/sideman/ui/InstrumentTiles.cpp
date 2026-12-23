@@ -99,6 +99,8 @@ InstrumentTiles::InstrumentTiles(const std::vector<Instrument>& instruments, Clo
                      repaint();
              })
 {
+    // The group's own tooltip (it takes the keyboard focus for the arrow keys); each tile has its own.
+    setTooltip(utf8(strings::describe::instrumentGroup) + "\n" + utf8(strings::describe::instrumentBody));
     setTitle(utf8(strings::describe::instrumentGroup));
     setWantsKeyboardFocus(true);
     for (std::size_t i = 0; i < instruments.size(); ++i)

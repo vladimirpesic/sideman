@@ -137,6 +137,7 @@ public:
         {
             openLicences();
         };
+        diagnostics.setTooltip(withBody(copy::diagnostics, copy::diagnosticsBody));
         diagnostics.onClick = [this]
         {
             copyDiagnostics();
@@ -465,9 +466,10 @@ SettingsPanel::SettingsPanel(ModelSetup& modelSetup, SidemanCore& sidemanCore, S
     , close(ui::SidemanButton::Kind::icon, utf8(strings::common::close), ui::tokens::icons::close)
 {
     setTitle(utf8(copy::title));
-    setWantsKeyboardFocus(true);
+    close.setTooltip(utf8(strings::common::close));
     viewport.setViewedComponent(body.get(), false);
     viewport.setScrollBarsShown(true, false);
+    viewport.setWantsKeyboardFocus(false); // the panel's controls take the focus, not its scrolling area
     close.onClick = [this]
     {
         if (closed)
@@ -486,6 +488,12 @@ SettingsPanel::~SettingsPanel()
 void SettingsPanel::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
 {
     resized(); // the components' rows follow the download
+}
+
+void SettingsPanel::focusClose()
+{
+    if (close.isShowing())
+        close.grabKeyboardFocus();
 }
 
 void SettingsPanel::refresh()

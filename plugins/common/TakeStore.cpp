@@ -77,6 +77,19 @@ Result<TakeInfo> TakeStore::add(TakeInfo take)
     return take;
 }
 
+Result<void> TakeStore::update(TakeInfo take)
+{
+    const auto found = std::ranges::find(takes, take.id, &TakeInfo::id);
+    if (found == takes.end())
+        return makeError("take_not_found", "There is no take " + take.id);
+    auto hash = sha256OfFile(juce::File(juce::String(take.file)));
+    if (!hash.ok())
+        return makeError("take_missing", "The take's file is missing: " + take.file);
+    take.sha256 = hash.value();
+    *found = std::move(take);
+    return {};
+}
+
 void TakeStore::remove(const std::string& id)
 {
     // Found first, then erased: `id` may be the stored take's own, which erasing moves over.

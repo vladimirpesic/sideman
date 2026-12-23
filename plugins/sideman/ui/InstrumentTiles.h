@@ -16,7 +16,9 @@ namespace sideman::ui
 // wide; the selected tile has the accent fill. Hover brightens a tile in 120 ms. Click selects; the arrow keys move the
 // focus along the row, Home and End to its ends, and Enter or Space selects the focused tile. Screen readers see the
 // radio group "Instrument". In narrow windows the editor scrolls the row (its ideal width) with fading edges.
-class InstrumentTiles final : public juce::Component
+class InstrumentTiles final
+    : public juce::Component
+    , public juce::SettableTooltipClient
 {
 public:
     struct Instrument
