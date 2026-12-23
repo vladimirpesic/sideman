@@ -148,7 +148,8 @@ TEST_CASE("A song file becomes an analysed song, a description becomes a take th
         CHECK(take.quality == "draft");
         CHECK(take.lengthSeconds > 19.0);
         CHECK(juce::File(juce::String(take.file)).existsAsFile());
-        CHECK(playedPeak(instance.player, 5.0) > 0.001f);
+        // The take is loaded for playback in the background.
+        CHECK(runUntil([&] { return playedPeak(instance.player, 5.0) > 0.001f; }, 30s));
         juce::AudioBuffer<float> stopped(2, blockFrames);
         stopped.clear();
         instance.player.render(stopped, 2, false, 5.0, 1.0f);
@@ -197,7 +198,7 @@ TEST_CASE("A song file becomes an analysed song, a description becomes a take th
         REQUIRE(reopened.session.takes().size() == 1);
         CHECK(reopened.session.activeTake() == kept.activeTakeId);
         CHECK(reopened.session.takeAudioPresent(reopened.session.takes().front().id));
-        CHECK(playedPeak(reopened.player, 5.0) > 0.001f);
+        CHECK(runUntil([&] { return playedPeak(reopened.player, 5.0) > 0.001f; }, 30s));
 
         // Fit to new tempo: the project slows to 120 BPM; the take is stretched to it and plays on.
         const auto fittedId = reopened.session.takes().front().id;
@@ -215,7 +216,7 @@ TEST_CASE("A song file becomes an analysed song, a description becomes a take th
         CHECK(std::abs(fitted.bpm - 120.0) < 0.01);
         CHECK(std::abs(fitted.lengthSeconds - (20.0 * 144.0 / 120.0)) < 0.5);
         CHECK_FALSE(reopened.session.tempoChanged(fittedId));
-        CHECK(playedPeak(reopened.player, 22.0) > 0.001f); // the fitted take is longer than the song was
+        CHECK(runUntil([&] { return playedPeak(reopened.player, 22.0) > 0.001f; }, 30s)); // longer than the song
 
         // Deleting the only take stops playback.
         reopened.session.deleteTake(reopened.session.takes().front().id);
@@ -266,8 +267,8 @@ TEST_CASE("Without a song, a description becomes a take of the chosen length fro
         CHECK(take.lengthSeconds > 14.0);
         CHECK(take.lengthSeconds < 16.0);
         CHECK(take.bpm == 144.0);
+        CHECK(runUntil([&] { return playedPeak(instance.player, span.startSeconds + 5.0) > 0.001f; }, 30s));
         CHECK(playedPeak(instance.player, 1.0) == 0.0f); // before the take's bar
-        CHECK(playedPeak(instance.player, span.startSeconds + 5.0) > 0.001f);
     }
     stopEngine(storage.locations());
 }

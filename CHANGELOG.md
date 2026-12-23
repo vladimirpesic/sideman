@@ -241,6 +241,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Choosing a long take, or opening a project with one, no longer freezes the window while the take is prepared for
+  playback: it loads in the background.
 - A take plays at the right speed and pitch when the DAW changes its sample rate, or sets it only after the project
   has opened (the take is prepared again at the new rate).
 - A damaged notes file can no longer upset the MIDI and score writers: the notes reader refuses values outside the

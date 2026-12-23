@@ -104,7 +104,14 @@ TEST_CASE("The active take plays at the host's rate when the host prepares or ch
     {
         INFO(hostRate);
         rate = hostRate;
-        runFor(std::chrono::milliseconds(700)); // the session's timer runs four times a second
-        CHECK(std::abs(playedFrequency(player, hostRate) - toneHz) < 20.0);
+        // The session's timer (four times a second) notices the new rate and loads the take again in the background.
+        double played = 0.0;
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+        while (std::abs(played - toneHz) >= 20.0 && std::chrono::steady_clock::now() < deadline)
+        {
+            runFor(std::chrono::milliseconds(250));
+            played = playedFrequency(player, hostRate);
+        }
+        CHECK(std::abs(played - toneHz) < 20.0);
     }
 }

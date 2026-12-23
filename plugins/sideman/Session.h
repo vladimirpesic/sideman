@@ -15,8 +15,11 @@
 #include <juce_events/juce_events.h>
 
 #include <array>
+#include <atomic>
+#include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -296,6 +299,9 @@ private:
     void onAnalysisJob(const TrackedJob& job);
     void onGenerationJob(const TrackedJob& job);
     void loadActiveTake();
+    // A take's audio at the host's rate for the player; nothing when the file cannot be read. Any thread.
+    [[nodiscard]] static std::unique_ptr<TakePlayer::Take> readTake(const juce::File& file, double startSeconds,
+                                                                    double hostRate);
     void finishListening();
     void onFitJob(const std::string& takeId, const TrackedJob& job);
     void onNotesJob(const std::string& takeId, const TrackedJob& job);
@@ -344,7 +350,12 @@ private:
     TakeStore store;
     std::string active;
     double loadedRate = 0.0; // the host rate when the active take was loaded (0: the host had none yet)
-    SessionState saved;      // what the project holds
+    // The active take is read and resampled on this thread, then swapped in on the message thread (a long take takes a
+    // moment, and the window stays responsive meanwhile); a load overtaken by a newer one is dropped.
+    juce::ThreadPool loader{juce::ThreadPoolOptions{}.withThreadName("Sideman take loader").withNumberOfThreads(1)};
+    std::uint64_t loadGeneration = 0;
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
+    SessionState saved; // what the project holds
     juce::SharedResourcePointer<Preferences> preferences;
 };
 } // namespace sideman

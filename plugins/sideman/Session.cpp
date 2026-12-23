@@ -23,6 +23,7 @@ constexpr double overviewRate = 100.0; // waveform peaks per second
 constexpr double defaultBpm = 120.0;
 constexpr int floatBits = 32;
 constexpr int exportBits = 24;
+constexpr int takeLoadWaitMs = 10'000; // how long closing waits for a take being loaded
 constexpr double secondsPerMinute = 60.0;
 constexpr double partEdgeSeconds = 1e-6; // the last bar is the one the part's last moment is in
 constexpr double unboundedSeconds = 1e9; // longer than any project
@@ -90,6 +91,8 @@ Session::Session(SidemanCore& sidemanCore, ReaperBridge& reaperBridge, HostConte
 Session::~Session()
 {
     stopTimer();
+    alive->store(false);
+    loader.removeAllJobs(true, takeLoadWaitMs);
     core.jobsBroadcaster().removeChangeListener(this);
 }
 
@@ -917,23 +920,40 @@ void Session::loadActiveTake()
 {
     const auto* take = store.find(active);
     loadedRate = hostRate(); // also when the file is missing: it is tried again only when the rate changes
+    const auto generation = ++loadGeneration;
     if (take == nullptr)
     {
         player.setTake(nullptr);
         return;
     }
-    const std::unique_ptr<juce::AudioFormatReader> reader(
-        formats.createReaderFor(juce::File(juce::String(take->file))));
+    const juce::File file(juce::String(take->file));
+    const double startSeconds = take->startSeconds;
+    const double rate = loadedRate;
+    loader.addJob(
+        [this, file, startSeconds, rate, generation, flag = alive]
+        {
+            auto prepared = std::make_shared<std::unique_ptr<TakePlayer::Take>>(readTake(file, startSeconds, rate));
+            juce::MessageManager::callAsync(
+                [this, generation, flag, prepared]
+                {
+                    if (flag->load() && generation == loadGeneration)
+                        player.setTake(std::move(*prepared));
+                });
+        });
+}
+
+std::unique_ptr<TakePlayer::Take> Session::readTake(const juce::File& file, double startSeconds, double hostRate)
+{
+    juce::AudioFormatManager readers; // the member is for the message thread
+    readers.registerBasicFormats();
+    const std::unique_ptr<juce::AudioFormatReader> reader(readers.createReaderFor(file));
     if (reader == nullptr)
-    {
-        player.setTake(nullptr);
-        return;
-    }
+        return nullptr;
     juce::AudioBuffer<float> audio(static_cast<int>(std::min(reader->numChannels, 2U)),
                                    static_cast<int>(reader->lengthInSamples));
     reader->read(&audio, 0, audio.getNumSamples(), 0, true, true);
-    const double rate = hostRate() > 0.0 ? hostRate() : reader->sampleRate;
-    player.setTake(TakePlayer::prepare(audio, reader->sampleRate, rate, take->startSeconds));
+    // Before the host prepared playback the take keeps its own rate; it is loaded again once the host has one.
+    return TakePlayer::prepare(audio, reader->sampleRate, hostRate > 0.0 ? hostRate : reader->sampleRate, startSeconds);
 }
 
 std::optional<Session::RemovedTake> Session::deleteTake(const std::string& id)
