@@ -26,6 +26,7 @@ SidemanCore::SidemanCore(const juce::File& engineExecutable, const Result<Storag
     : juce::Thread("Sideman engine connection")
     , launcher(makeLauncher(engineExecutable, storage))
     , storageError(storageErrorCode(storage))
+    , tracker([this] { return connectForJobs(); })
 {
 }
 
@@ -35,6 +36,7 @@ SidemanCore::~SidemanCore()
     notify();
     stopThread(15000);
     broadcaster.removeAllChangeListeners();
+    jobBroadcaster.removeAllChangeListeners();
 }
 
 juce::File SidemanCore::bundledEngineExecutable()
@@ -82,10 +84,29 @@ void SidemanCore::setStatus(EngineStatus newStatus)
     broadcaster.sendChangeMessage();
 }
 
+std::string SidemanCore::submitJob(std::string type, std::string params)
+{
+    auto id = tracker.submit(std::move(type), std::move(params));
+    if (!isThreadRunning())
+        startThread(juce::Thread::Priority::low);
+    notify();
+    return id;
+}
+
 void SidemanCore::run()
 {
     while (!threadShouldExit())
     {
+        // Jobs are followed with long-polls while there are any; the health check waits meanwhile.
+        if (tracker.busy())
+        {
+            if (tracker.poll(std::chrono::milliseconds(jobPollMs)))
+                jobBroadcaster.sendChangeMessage();
+            if (!tracker.busy())
+                jobBroadcaster.sendChangeMessage();
+            wait(jobIdleMs);
+            continue;
+        }
         Request request = Request::none;
         bool isWatched = false;
         {
@@ -155,6 +176,29 @@ void SidemanCore::restart()
         }
     }
     connect(EngineState::restarting);
+}
+
+// The job tracker's way to the engine: finds or starts it like connect(), and keeps the status up to date.
+Result<EngineClient> SidemanCore::connectForJobs()
+{
+    if (!launcher.has_value())
+        return makeError(storageError, "The per-user folders are not available.");
+    auto connection = launcher->connect([this] { return threadShouldExit(); });
+    if (!connection.ok())
+    {
+        if (connection.error().code != "cancelled")
+            setStatus(
+                {.state = EngineState::failed, .errorCode = connection.error().code, .activeDevice = std::nullopt});
+        return connection.error();
+    }
+    const auto device = connection.value().health.activeDevice;
+    auto engineClient = connection.value().client;
+    {
+        const std::scoped_lock lock(mutex);
+        client.emplace(engineClient);
+    }
+    setStatus({.state = EngineState::ready, .errorCode = {}, .activeDevice = device});
+    return engineClient;
 }
 
 void SidemanCore::checkHealth()

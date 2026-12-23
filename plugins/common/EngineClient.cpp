@@ -4,6 +4,8 @@
 
 #include <httplib.h>
 
+#include <algorithm>
+#include <array>
 #include <limits>
 #include <utility>
 
@@ -14,6 +16,7 @@ namespace
 constexpr const char* loopbackHost = "127.0.0.1";
 constexpr time_t connectTimeoutSeconds = 2;
 constexpr time_t readTimeoutSeconds = 10;
+constexpr int longestWaitMs = 20'000;
 
 httplib::Client makeClient(int port, const std::string& token)
 {
@@ -75,6 +78,135 @@ Result<void> EngineClient::shutdown() const
     if (!result || result->status != 200)
         return errorFrom(result);
     return {};
+}
+
+Result<std::string> EngineClient::submitJob(std::string_view type, std::string_view paramsJson) const
+{
+    const auto params = json::Document::parse(paramsJson);
+    if (!params.ok())
+        return makeError("invalid_request", "The job's params are not valid JSON.");
+    const json::Writer writer;
+    writer.root().set("type", type).set("params", params.value().root());
+    auto client = makeClient(enginePort, token);
+    const auto result = client.Post("/v1/jobs", writer.toString(), "application/json");
+    if (!result || result->status != 202)
+        return errorFrom(result);
+    const auto body = json::Document::parse(result->body);
+    if (!body.ok())
+        return invalidResponse("job_id");
+    auto id = body.value().root()["job_id"].asString();
+    if (!id.has_value() || id->empty())
+        return invalidResponse("job_id");
+    return std::move(*id);
+}
+
+Result<JobStatus> EngineClient::jobStatus(std::string_view jobId, int waitMs, std::optional<std::int64_t> since) const
+{
+    const int wait = std::clamp(waitMs, 0, longestWaitMs);
+    std::string path = "/v1/jobs/" + std::string(jobId);
+    if (wait > 0)
+    {
+        path += "?wait_ms=" + std::to_string(wait);
+        if (since)
+            path += "&since=" + std::to_string(*since);
+    }
+    auto client = makeClient(enginePort, token);
+    // The long-poll holds the response up to `wait`; the read timeout leaves room for it.
+    client.set_read_timeout(readTimeoutSeconds + (wait / 1000) + 1);
+    const auto result = client.Get(path);
+    if (!result || result->status != 200)
+        return errorFrom(result);
+    return jobStatusFromJson(result->body);
+}
+
+Result<void> EngineClient::cancelJob(std::string_view jobId) const
+{
+    auto client = makeClient(enginePort, token);
+    const auto result = client.Delete("/v1/jobs/" + std::string(jobId));
+    if (!result || result->status / 100 != 2)
+        return errorFrom(result);
+    return {};
+}
+
+Result<void> EngineClient::pauseJob(std::string_view jobId) const
+{
+    auto client = makeClient(enginePort, token);
+    const auto result = client.Post("/v1/jobs/" + std::string(jobId) + "/pause", "{}", "application/json");
+    if (!result || result->status / 100 != 2)
+        return errorFrom(result);
+    return {};
+}
+
+Result<void> EngineClient::resumeJob(std::string_view jobId) const
+{
+    auto client = makeClient(enginePort, token);
+    const auto result = client.Post("/v1/jobs/" + std::string(jobId) + "/resume", "{}", "application/json");
+    if (!result || result->status / 100 != 2)
+        return errorFrom(result);
+    return {};
+}
+
+Result<std::string> EngineClient::get(const std::string& path) const
+{
+    auto client = makeClient(enginePort, token);
+    const auto result = client.Get(path);
+    if (!result || result->status != 200)
+        return errorFrom(result);
+    return result->body;
+}
+
+Result<std::string> EngineClient::post(const std::string& path, const std::string& body) const
+{
+    auto client = makeClient(enginePort, token);
+    const auto result = client.Post(path, body, "application/json");
+    if (!result || result->status != 200)
+        return errorFrom(result);
+    return result->body;
+}
+
+Result<JobStatus> jobStatusFromJson(std::string_view text)
+{
+    auto parsed = json::Document::parse(text);
+    if (!parsed.ok())
+        return invalidResponse(parsed.error().message);
+    const auto root = parsed.value().root();
+    static constexpr std::array<std::pair<std::string_view, JobStatus::State>, 6> states{
+        {{"queued", JobStatus::State::queued},
+         {"running", JobStatus::State::running},
+         {"paused", JobStatus::State::paused},
+         {"succeeded", JobStatus::State::succeeded},
+         {"failed", JobStatus::State::failed},
+         {"cancelled", JobStatus::State::cancelled}}};
+    const auto stateName = root["state"].asString().value_or("");
+    const auto* const state =
+        std::ranges::find(states, std::string_view(stateName), &std::pair<std::string_view, JobStatus::State>::first);
+    const auto jobId = root["job_id"].asString();
+    const auto version = root["version"].asInt64();
+    if (!jobId.has_value() || jobId->empty())
+        return invalidResponse("job_id");
+    if (state == states.end())
+        return invalidResponse("state");
+    if (!version.has_value())
+        return invalidResponse("version");
+    JobStatus status{.jobId = *jobId,
+                     .type = root["type"].asString().value_or(""),
+                     .state = state->second,
+                     .version = *version,
+                     .phase = root["progress"]["phase"].asString(),
+                     .step = root["progress"]["step"].asInt64().value_or(0),
+                     .total = root["progress"]["total"].asInt64().value_or(0),
+                     .etaSeconds = root["eta_s"].asNumber(),
+                     .partialResult = std::nullopt,
+                     .result = std::nullopt,
+                     .error = std::nullopt};
+    if (root["partial_result"].isObject())
+        status.partialResult = root["partial_result"].toJson();
+    if (root["result"].isObject())
+        status.result = root["result"].toJson();
+    if (const auto error = root["error"]; error.isObject())
+        status.error =
+            makeError(error["code"].asString().value_or("engine_error"), error["message"].asString().value_or(""));
+    return status;
 }
 
 Result<EngineHealth> healthFromJson(std::string_view text)

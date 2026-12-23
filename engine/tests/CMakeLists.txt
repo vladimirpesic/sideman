@@ -86,6 +86,7 @@ sideman_add_catch2_tests(sideman-engine-integration-tests
         integration/AudioJobTests.cpp
         integration/CacheCleanupTests.cpp
         integration/EngineProcessTests.cpp
+        integration/EngineRecoveryTests.cpp
         integration/ModelDownloadTests.cpp
         integration/PromptRouteTests.cpp
     LIBRARIES

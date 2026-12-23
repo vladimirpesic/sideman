@@ -9,6 +9,7 @@ sideman_add_catch2_tests(sideman-common-tests
         unit/EngineClientTests.cpp
         unit/EnginePackageTests.cpp
         unit/HostContextTests.cpp
+        unit/JobTrackerTests.cpp
         unit/JsonTests.cpp
         unit/StorageLocationsTests.cpp
     LIBRARIES

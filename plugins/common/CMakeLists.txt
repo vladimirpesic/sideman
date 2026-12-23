@@ -10,6 +10,7 @@ add_library(sideman-common STATIC
     EngineClient.cpp
     EngineLauncher.cpp
     HostContext.cpp
+    JobTracker.cpp
     Json.cpp
     StorageLocations.cpp
     TempoMap.cpp

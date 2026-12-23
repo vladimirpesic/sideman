@@ -1333,3 +1333,32 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   the accessor upstream or fork the repository, then the pin names that commit and the CLAP route is added (until
   then the CLAP version in REAPER works like other hosts). (2) AU in REAPER on macOS: verify the API access and
   record the features (the T8 probe has a VST3 build only so far). (3) Run T8 on the owner's machine from Phase 7 on.
+
+## ADR-056: Engine client hardening
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Task:** P6.3
+- **Context:** Plan §8.3: plugins relaunch the engine on demand; a health failure during a job marks it *failed (engine
+  stopped)*, relaunches once and offers *Retry*; jobs continue while the window is closed, the processor's worker
+  polling and keeping results. P6.3: back-off, relaunch, protocol negotiation, typed results, polling that survives
+  editor close.
+- **Decision:**
+  - `EngineClient` gains the job calls (submit, status with long-poll `wait_ms` and `since`, cancel, pause, resume)
+    with a typed `JobStatus` (state, version, phase, step and total, ETA, partial result, result, error), and `get`/
+    `post` for the synchronous routes. The long-poll's read timeout grows with its wait.
+  - `JobTracker` (`sideman-common`) keeps an instance's jobs under its own ids. The worker's `poll` connects when
+    needed, submits waiting jobs, long-polls the first running job and asks the others at once, and sends cancels. An
+    unreachable engine fails every job it had with `engine_stopped`, then the engine is started again once
+    (`EngineLauncher::connect`); a job the engine no longer knows (another plugin restarted it) fails the same way.
+    `retry` submits an ended job anew under the same id. A failed connection waits 0.5 s, doubling up to 8 s, before
+    the next attempt; a refused submission (invalid params, a path outside the folders) fails the job with the
+    engine's error.
+  - `SidemanCore` owns the tracker; its worker follows jobs whenever there are any, whether or not the editor is
+    open, keeps the engine status up to date when the tracker connects, and announces job changes on the message
+    thread.
+  - Protocol negotiation stays as built in P0.5: one discovery file per protocol (`engine-p<N>.json`), and the
+    launcher accepts an engine only when its health reports the plugin's protocol and the discovery file's process;
+    plugins of another protocol start their own engine.
+- **Tests:** T1 (back-off, status parsing, jobs waiting while the engine cannot be started with no retry inside the
+  back-off, cancel before submission, retry and forget). T2 against the real engine: a three-minute take is fitted to
+  a new tempo, the engine is killed while the job runs, the job fails with `engine_stopped`, the tracker starts a new
+  engine (another process) once, and the retried job succeeds.
