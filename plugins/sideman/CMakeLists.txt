@@ -40,8 +40,10 @@ juce_add_binary_data(SidemanAssets
 target_sources(Sideman PRIVATE
     SidemanCore.cpp
     SidemanEditor.cpp
+    Session.cpp
     SidemanProcessor.cpp
     TakeEmbedding.cpp
+    TakePlayer.cpp
     ui/AdaptiveQuality.cpp
     ui/BalanceDots.cpp
     ui/Banner.cpp

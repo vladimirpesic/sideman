@@ -32,6 +32,8 @@ SidemanCore::SidemanCore(const juce::File& engineExecutable, const Result<Storag
 
 SidemanCore::~SidemanCore()
 {
+    alive->store(false);
+    requests.removeAllJobs(true, 5000);
     signalThreadShouldExit();
     notify();
     stopThread(15000);
@@ -179,6 +181,33 @@ void SidemanCore::restart()
 }
 
 // The job tracker's way to the engine: finds or starts it like connect(), and keeps the status up to date.
+void SidemanCore::get(std::string path, ResponseHandler done)
+{
+    post(std::move(path), {}, std::move(done));
+}
+
+void SidemanCore::post(std::string path, std::string body, ResponseHandler done)
+{
+    std::optional<EngineClient> current;
+    {
+        const std::scoped_lock lock(mutex);
+        current = client;
+    }
+    requests.addJob(
+        [current, path = std::move(path), body = std::move(body), done = std::move(done), flag = alive]() mutable
+        {
+            auto result = Result<std::string>(makeError("engine_not_running", "The sound engine is not running."));
+            if (current.has_value())
+                result = body.empty() ? current->get(path) : current->post(path, body);
+            juce::MessageManager::callAsync(
+                [done = std::move(done), result = std::move(result), flag]() mutable
+                {
+                    if (flag->load())
+                        done(std::move(result));
+                });
+        });
+}
+
 Result<EngineClient> SidemanCore::connectForJobs()
 {
     if (!launcher.has_value())

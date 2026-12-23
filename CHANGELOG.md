@@ -116,6 +116,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Generation settings study (P5.6, in progress): the sound engine can be started for the study, which varies the
   settings Sideman's descriptions are generated with and measures how strongly each take is the requested instrument
   (the plugin never uses this); `tools/prompts/evaluate.py` runs the study over fixture songs, resumably.
+- The plugin plays the active take with the song, following the host's position, and keeps the song, its analysis,
+  the description and the takes with the project (P7.2–P7.6, in progress).
 - UI kit (P6.5, in progress): Sideman's own look in a dark and a light theme with the Inter typeface and Sideman's
   icons, the balance dots, buttons, description check line, description chips, segmented controls, toggles, sliders, song chips, instrument tiles, suggestion cards, the progress ring, the phase list and banners
   (screen readers hear whether chips, toggles and segments are on); effects step down by themselves when the

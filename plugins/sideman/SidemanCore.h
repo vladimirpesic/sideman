@@ -6,6 +6,9 @@
 #include <juce_core/juce_core.h>
 #include <juce_events/juce_events.h>
 
+#include <atomic>
+#include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -65,6 +68,13 @@ public:
     // Queues a job and wakes the worker; returns the tracker's id for it.
     std::string submitJob(std::string type, std::string params);
 
+    // The engine's synchronous routes (prompt suggestions and checks, models) off the message thread: `done` receives
+    // the response body, or the error ("engine_not_running" before the engine is connected), on the message thread,
+    // unless the core has been destroyed by then.
+    using ResponseHandler = std::function<void(Result<std::string>)>;
+    void get(std::string path, ResponseHandler done);
+    void post(std::string path, std::string body, ResponseHandler done);
+
     // Sends a change message (on the message thread) whenever a job changes.
     [[nodiscard]] juce::ChangeBroadcaster& jobsBroadcaster() noexcept { return jobBroadcaster; }
 
@@ -101,5 +111,8 @@ private:
     juce::ChangeBroadcaster broadcaster;
     juce::ChangeBroadcaster jobBroadcaster;
     JobTracker tracker;
+    // The synchronous routes run here; `alive` tells their answers whether the core still exists.
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
+    juce::ThreadPool requests{juce::ThreadPoolOptions{}.withThreadName("Sideman requests").withNumberOfThreads(1)};
 };
 } // namespace sideman

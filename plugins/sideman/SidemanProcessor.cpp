@@ -47,6 +47,16 @@ SidemanProcessor::SidemanProcessor()
     , state(*this, nullptr, stateType, parameterLayout())
     , songMonitor(*state.getRawParameterValue(songMonitorId))
     , sidemanCore(SidemanCore::bundledEngineExecutable(), StorageLocations::resolve(processEnvironment()))
+    , takeGain(*state.getRawParameterValue(takeGainId))
+    , playbackEnabled(*state.getRawParameterValue(playbackEnabledId))
+    , songSession(
+          sidemanCore, reaperBridge, hostContext, takePlayer,
+          []() -> std::optional<StorageLocations>
+          {
+              auto storage = StorageLocations::resolve(processEnvironment());
+              return storage.ok() ? std::optional(storage.value()) : std::nullopt;
+          }(),
+          [this] { return hostSampleRate.load(); }, [this](const SessionState& saved) { setSession(saved); })
 {
     sessionState.projectId = TakeStore::newId(); // a new project until a saved state names its own
     // CLAP in REAPER: REAPER's API through its host extension and the plugin's own host (ADR-055); the VST3 version
@@ -67,14 +77,20 @@ void SidemanProcessor::setSession(SessionState newSession)
     sessionState = std::move(newSession);
 }
 
-SidemanProcessor::~SidemanProcessor() = default;
+SidemanProcessor::~SidemanProcessor()
+{
+    alive->store(false);
+}
 
 const juce::String SidemanProcessor::getName() const
 {
     return product::name;
 }
 
-void SidemanProcessor::prepareToPlay(double /*sampleRate*/, int /*maximumExpectedSamplesPerBlock*/) {}
+void SidemanProcessor::prepareToPlay(double sampleRate, int /*maximumExpectedSamplesPerBlock*/)
+{
+    hostSampleRate.store(sampleRate);
+}
 
 void SidemanProcessor::releaseResources() {}
 
@@ -97,15 +113,24 @@ void SidemanProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 {
     const juce::ScopedNoDenormals noDenormals;
     // The host's position for the message thread (plan §8.5): a copy into a lock-free buffer, also while rendering.
+    HostPosition position;
     if (auto* head = getPlayHead())
     {
-        if (const auto position = head->getPosition())
-            hostContext.publish(hostPositionFrom(*position));
+        if (const auto info = head->getPosition())
+            position = hostPositionFrom(*info);
     }
+    hostContext.publish(position);
     // The main input arrives in the output channels (processing is in place); it passes through unchanged while the
     // song monitor is on. The sidechain channels after them are read only by song capture.
+    auto output = getBusBuffer(buffer, false, 0);
     if (songMonitor.load(std::memory_order_relaxed) < 0.5f)
-        getBusBuffer(buffer, false, 0).clear();
+        output.clear();
+    // The active take plays with the song, following the host's position (also while rendering).
+    if (playbackEnabled.load(std::memory_order_relaxed) >= 0.5f && position.seconds.has_value())
+    {
+        takePlayer.render(output, output.getNumChannels(), position.playing, *position.seconds,
+                          juce::Decibels::decibelsToGain(takeGain.load(std::memory_order_relaxed), -60.0f));
+    }
 }
 
 juce::AudioProcessorEditor* SidemanProcessor::createEditor()
@@ -151,6 +176,20 @@ void SidemanProcessor::setStateInformation(const void* data, int sizeInBytes)
         }
     }
     state.replaceState(tree);
+    // The session follows on the message thread (hosts usually call this there).
+    if (juce::MessageManager::existsAndIsCurrentThread())
+    {
+        songSession.restore(session());
+    }
+    else
+    {
+        juce::MessageManager::callAsync(
+            [this, flag = alive, restored = session()]
+            {
+                if (flag->load())
+                    songSession.restore(restored);
+            });
+    }
 }
 } // namespace sideman
 

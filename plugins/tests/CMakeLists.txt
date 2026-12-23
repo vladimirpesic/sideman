@@ -13,8 +13,10 @@ sideman_add_catch2_tests(sideman-common-tests
         unit/MotionTests.cpp
         unit/JsonTests.cpp
         unit/StorageLocationsTests.cpp
+        unit/TakePlayerTests.cpp
         unit/TakeStateTests.cpp
         ../sideman/TakeEmbedding.cpp
+        ../sideman/TakePlayer.cpp
         ../sideman/ui/Motion.cpp
     LIBRARIES
         sideman-common

@@ -1,6 +1,8 @@
 #pragma once
 
+#include "Session.h"
 #include "SidemanCore.h"
+#include "TakePlayer.h"
 #include "common/HostContext.h"
 #include "common/StateCodec.h"
 #include "reaper/ReaperBridge.h"
@@ -10,6 +12,7 @@
 #include <clap-juce-extensions/clap-juce-extensions.h>
 
 #include <atomic>
+#include <memory>
 #include <mutex>
 
 namespace sideman
@@ -92,6 +95,9 @@ public:
 
     [[nodiscard]] juce::AudioProcessorValueTreeState& parameters() noexcept { return state; }
 
+    // The song, description, generation and takes the editor shows (message thread only).
+    [[nodiscard]] Session& model() noexcept { return songSession; }
+
 private:
     static BusesProperties buses();
     static juce::AudioProcessorValueTreeState::ParameterLayout parameterLayout();
@@ -120,5 +126,12 @@ private:
     };
 
     Vst3Extensions vst3Extensions{reaperBridge};
+
+    std::atomic<float>& takeGain;
+    std::atomic<float>& playbackEnabled;
+    std::atomic<double> hostSampleRate{0.0};
+    TakePlayer takePlayer;
+    Session songSession;
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
 };
 } // namespace sideman
