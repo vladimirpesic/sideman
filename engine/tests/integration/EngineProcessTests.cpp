@@ -2,6 +2,7 @@
 // Every test points the per-user storage folders at its own temporary folder (ScopedTestStorage), which the engine
 // inherits, and stops the engines it starts.
 
+#include "app/InstanceLock.h"
 #include "common/DiscoveryFile.h"
 #include "common/EngineLauncher.h"
 #include "common/Json.h"
@@ -16,6 +17,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <future>
 #include <thread>
 #include <utility>
 
@@ -116,6 +118,26 @@ TEST_CASE("A second engine of the same protocol exits with code 3", "[engine]")
     REQUIRE(second.start(engineExecutable().getFullPathName(), 0));
     REQUIRE(second.waitForProcessToFinish(10000));
     CHECK(second.getExitCode() == 3);
+}
+
+TEST_CASE("An engine started while the last one still holds the instance lock is started again", "[engine]")
+{
+    // The last engine is still exiting: it removed its discovery file but holds the lock, so the first engine the
+    // launcher starts exits at once. The launcher starts another one when the lock is free.
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    REQUIRE(storage.locations().engineDirectory().createDirectory());
+    auto held = sideman::engine::InstanceLock::acquire(storage.locations().lockFile(sideman::product::engineProtocol));
+    REQUIRE(held.ok());
+    auto lock = std::move(held).value();
+    auto connecting =
+        std::async(std::launch::async, [&] { return makeLauncher(storage.locations()).connect(neverStop); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    lock.reset();
+    const auto connection = connecting.get();
+    INFO((connection.ok() ? std::string() : connection.error().code));
+    REQUIRE(connection.ok());
+    CHECK(connection.value().health.protocol == sideman::product::engineProtocol);
 }
 
 TEST_CASE("An idle engine shuts down and removes its discovery file", "[engine]")

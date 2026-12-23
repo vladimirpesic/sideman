@@ -33,6 +33,7 @@ class EngineLauncher
 public:
     static constexpr std::chrono::milliseconds pollInterval{100};
     static constexpr std::chrono::milliseconds launchTimeout{20000};
+    static constexpr std::chrono::milliseconds relaunchInterval{2000};
 
     // `engineExecutable` is the engine binary to start when none is running (inside the plugin's own bundle).
     EngineLauncher(juce::File engineExecutable, StorageLocations locations, int protocol);
@@ -41,7 +42,8 @@ public:
     [[nodiscard]] Result<EngineConnection> discover() const;
 
     // discover(); on failure starts the engine and polls the discovery file until the engine is healthy or the
-    // launch timeout passes. `shouldStop` is checked between polls so the caller can abandon the wait.
+    // launch timeout passes, starting it again every relaunchInterval meanwhile (an engine still stopping holds the
+    // instance lock). `shouldStop` is checked between polls so the caller can abandon the wait.
     // Error codes: "engine_missing", "engine_launch_failed", "engine_start_timeout", "cancelled".
     [[nodiscard]] Result<EngineConnection> connect(const std::function<bool()>& shouldStop) const;
 

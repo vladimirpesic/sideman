@@ -65,7 +65,7 @@
 | P9.5 | Pre-release | todo | |
 | P10.1 | Performance | todo | |
 | P10.2 | Robustness | todo | |
-| P10.3 | Fuzzing | todo | |
+| P10.3 | Fuzzing | in-progress | `fuzz/`: state codec, notes codec (with MIDI and MusicXML writing), WAV reader, request bodies against every schema, weights reader; clean for a minute each locally; `nightly.yml` runs them ten minutes each with T3a (ADR-066). Next: the first nightly runs |
 | P10.4 | Accessibility | todo | |
 | P10.5 | Usability study | todo | |
 | P10.6 | DAW matrix | todo | |

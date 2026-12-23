@@ -1789,3 +1789,22 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Consequences:** a version-1 project saved again is version 2, and older Sideman versions refuse it
   (`state_too_new`) instead of dropping its notes. *Place notes* passes the T8 REAPER check for VST3 and CLAP;
   the T7 renders of the chip states remain.
+
+## ADR-066: Fuzz targets and the nightly workflow
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Tasks:** P10.3, P8.3
+- **Context:** plan §10.2 T10 fuzzes the GGUF header parser, the WAV reader, the HTTP JSON parsing, the state codec and
+  the notes JSON codec nightly, ten minutes each; T3a runs nightly. There was no nightly workflow yet.
+- **Decision:**
+  - `fuzz/` holds the libFuzzer targets, built by the fuzz preset only: the state codec (a decoded state must encode
+    and read back the same), the notes codec (a valid document is written again and as MIDI and MusicXML), the WAV
+    reader (a readable file has whole frames), request bodies against every embedded schema, and the transcriber's
+    weights reader. Seeds are in `fuzz/corpus/`. Fuzzers link the static sanitizer runtime: the instrumentation's
+    shared runtime, needed by the plugin, cannot come first in an executable's library list.
+  - Sideman has no GGUF parser of its own. ggml reads model files only after their SHA-256 has matched the manifest
+    (plan §8.9), so untrusted GGUF never reaches a parser; fuzzing ggml's reader is left to ggml.
+  - `nightly.yml` (02:17 UTC and by hand) runs the transcription accuracy test (T3a) and each fuzz target for ten
+    minutes, uploading crash inputs on failure. T2 on all OSes, T3 with cached models, T6 and the MuseScore smoke test
+    join it with their tasks.
+- **Consequences:** a crash found at night fails the workflow with its input attached; the fix adds that input to the
+  target's seeds.

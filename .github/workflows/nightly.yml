@@ -1,0 +1,99 @@
+# Nightly (plan §10.2, §11): the transcriber's accuracy on the fixture stems (T3a, task P8.3) and the fuzz targets
+# (T10, task P10.3), ten minutes each. Runs at 02:17 UTC and by hand.
+
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VULKAN_SDK_VERSION: 1.4.370.0
+  VULKAN_SDK_LINUX_SHA256: bb620dd5874ca198e07aebaff9a5824af6dc15074927dc93c43dc525bf42fdc4
+  JUCE_LINUX_PACKAGES: >-
+    libasound2-dev libcurl4-openssl-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev
+    libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev
+  CLANG_PACKAGES: clang clang-format clang-tidy lld llvm libclang-rt-21-dev ccache
+
+jobs:
+  accuracy:
+    name: Transcription accuracy (T3a)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config python3 libvulkan-dev spirv-headers \
+            $JUCE_LINUX_PACKAGES
+      - name: Cache the Vulkan SDK shader compiler
+        id: glslc-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/vulkan-sdk
+          key: vulkan-sdk-glslc-${{ env.VULKAN_SDK_VERSION }}-linux
+      - name: Install the Vulkan SDK shader compiler (Ubuntu 24.04's glslc is too old, plan §9.4)
+        if: steps.glslc-cache.outputs.cache-hit != 'true'
+        run: |
+          archive="vulkansdk-linux-x86_64-${VULKAN_SDK_VERSION}.tar.xz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://sdk.lunarg.com/sdk/download/${VULKAN_SDK_VERSION}/linux/$archive"
+          echo "${VULKAN_SDK_LINUX_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir -p ~/vulkan-sdk
+          tar -xJf "$RUNNER_TEMP/$archive" -C ~/vulkan-sdk --wildcards '*/x86_64/bin/glslc'
+      - name: Configure
+        run: cmake --preset ci-linux -DVulkan_GLSLC_EXECUTABLE="$(find ~/vulkan-sdk -name glslc -type f)"
+      - name: Build the accuracy tests
+        run: cmake --build --preset ci-linux --target sideman-engine-accuracy-tests
+      - name: Every pitched fixture stem against its exact notes
+        run: ctest --preset ci-linux -L accuracy --output-on-failure
+
+  fuzz:
+    name: Fuzzing (T10)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config python3 $CLANG_PACKAGES $JUCE_LINUX_PACKAGES
+      - name: Configure
+        run: cmake --preset fuzz
+      - name: Build the fuzz targets
+        run: >-
+          cmake --build --preset fuzz --target sideman-fuzz-state sideman-fuzz-notes sideman-fuzz-wav
+          sideman-fuzz-request sideman-fuzz-weights
+      - name: Fuzz each input for ten minutes
+        run: |
+          set -e
+          # The weights fuzzer also starts from the real weights file.
+          cp engine/transcribe/basic_pitch.weights fuzz/corpus/weights/
+          mkdir -p "$RUNNER_TEMP/crashes"
+          for target in state notes wav request weights; do
+            binary="build/fuzz/fuzz/sideman-fuzz-${target}_artefacts/RelWithDebInfo/sideman-fuzz-${target}"
+            corpus="$RUNNER_TEMP/corpus-${target}"
+            mkdir -p "$corpus"
+            extra=""
+            if [ "$target" = weights ]; then extra="-max_len=300000"; fi
+            echo "::group::sideman-fuzz-${target}"
+            "$binary" -max_total_time=600 -timeout=30 -rss_limit_mb=4096 $extra \
+              -artifact_prefix="$RUNNER_TEMP/crashes/${target}-" "$corpus" "fuzz/corpus/${target}"
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: ${{ runner.temp }}/crashes
+          retention-days: 14

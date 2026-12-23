@@ -272,6 +272,7 @@ Result<EngineConnection> EngineLauncher::connect(const std::function<bool()>& sh
         return launched.error();
 
     const auto deadline = std::chrono::steady_clock::now() + launchTimeout;
+    auto launchedAt = std::chrono::steady_clock::now();
     while (std::chrono::steady_clock::now() < deadline)
     {
         if (shouldStop())
@@ -279,6 +280,15 @@ Result<EngineConnection> EngineLauncher::connect(const std::function<bool()>& sh
         std::this_thread::sleep_for(pollInterval);
         if (auto found = discover(); found.ok())
             return found;
+        // An engine that is stopping removes its discovery file before it lets go of the instance lock, so an engine
+        // started in between exits at once: start one again now and then. While an engine is still starting up, the
+        // extra one finds the lock taken and exits as well.
+        if (std::chrono::steady_clock::now() - launchedAt >= relaunchInterval)
+        {
+            if (auto launched = launch(); !launched.ok())
+                return launched.error();
+            launchedAt = std::chrono::steady_clock::now();
+        }
     }
     return makeError("engine_start_timeout", "The engine did not report ready within "
                                                  + std::to_string(launchTimeout.count() / 1000) + " seconds");

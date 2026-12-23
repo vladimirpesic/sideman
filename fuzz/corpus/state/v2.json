@@ -1,0 +1,1 @@
+{"state_version":2,"project_id":"p","song":null,"takes":[{"id":"t","file":"/x/take1.wav","sha256":"","start_s":0.0,"start_qn":0.0,"length_s":20.0,"instrument":"bass","caption_used":"warm bass","seed":1,"quality":"good","bpm":120.0,"time_signature":"4/4","keyscale":"","created":"","notes":"ready"}],"active_take":"t","embed_takes":false,"embedded":[]}

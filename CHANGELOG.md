@@ -191,6 +191,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   (screen readers hear whether chips, toggles and segments are on); effects step down by themselves when the
   computer cannot draw them quickly enough; a component gallery for design review (a development tool, not part of
   the product).
+- Fuzzing (P10.3): libFuzzer targets for saved states, notes files (and the MIDI and scores written from them), WAV
+  files, API request bodies and the transcriber's weights; a nightly workflow runs them with the transcription accuracy
+  test (ADR-066).
 
 ### Changed
 
@@ -230,3 +233,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the guidance strip, and More options opens in a popover with segmented controls.
 - JSON values compare numbers by value (`4` equals `4.0`), so the engine's schemas accept a fixed number written either
   way.
+
+### Fixed
+
+- Starting the sound engine right after it stopped no longer waits 20 s and fails: the plugin starts it again once
+  the stopping engine has let go of its lock.

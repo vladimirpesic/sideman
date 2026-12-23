@@ -1,0 +1,1 @@
+{"version": 1, "device": "auto", "gpu_id": null, "memory_budget_gb": null, "default_quality": null, "cache_limit_gb": 8, "timeouts": {"idle_shutdown_s": 600}}
