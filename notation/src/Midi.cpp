@@ -229,11 +229,11 @@ std::vector<std::uint8_t> writeMidi(const Notes& notes, const MidiOptions& optio
     if (bends)
     {
         // RPN 0 (pitch-bend sensitivity) = 2 semitones, then the RPN is closed; one controller message per event.
-        const std::uint8_t cc = 0xB0U | channel;
-        constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 6> rpn{
-            {{101, 0}, {100, 0}, {6, 2}, {38, 0}, {101, 127}, {100, 127}}};
-        for (const auto& [controller, value] : rpn)
-            part.push_back({.tick = 0, .order = 1, .bytes = {cc, controller, value}});
+        const auto cc = static_cast<std::uint8_t>(0xB0U | channel);
+        // Controller and value pairs.
+        constexpr std::array<std::uint8_t, 12> rpn{101, 0, 100, 0, 6, 2, 38, 0, 101, 127, 100, 127};
+        for (std::size_t i = 0; i < rpn.size(); i += 2)
+            part.push_back({.tick = 0, .order = 1, .bytes = {cc, rpn[i], rpn[i + 1]}});
     }
     const auto sounding = options.quantised ? quantisedNotes(notes) : playedNotes(notes);
     for (const auto& note : sounding)
