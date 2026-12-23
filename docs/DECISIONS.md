@@ -1729,3 +1729,41 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     compiler. One window takes about 52 ms on one core of an i7-8700, about 30× real time against a budget of 10×.
 - **Consequences:** a new Basic Pitch pin re-runs the workflow and this check. Note-event parity and the instrument
   profiles follow in P8.3.
+
+## ADR-064: Note events, instrument profiles and the audio.transcribe job
+
+- **Date:** 2026-12-23 · **Status:** accepted (instrument ratings follow in P8.8) · **Tasks:** P8.3, P8.6
+- **Context:** plan §8.10.4 asks for instrument profiles tuned on the fixtures, with the values and per-instrument F1
+  recorded; P8.6 adds `audio.transcribe` (Appendix D).
+- **Decision:**
+  - Parity: on the stem whose audio the reference keeps (blues_01 bass), all 155 reference note events are found with
+    the same pitch and onset and end within one frame, and no others.
+  - Profiles (`engine/transcribe/instrument_profiles.json`, embedded): the plan's pitch ranges and single-line flag
+    (bass). Onset and frame thresholds were searched over 0.40–0.60 × 0.20–0.40 in steps of 0.05 on the 63 pitched
+    fixture stems, through the shipped pipeline (r8brain resampling, profile, single-line cleanup), scored with the
+    note-level metric (pitch exact, onset ±50 ms). The values taken lie at most one step from basic-pitch's
+    0.5 / 0.3, with every stem at least the reference's F1 − 0.01 (T3a). Larger gains at the grid's edge were not
+    taken: three stems are too few to tune brass and woodwinds further.
+
+    | Instrument (stems) | Onset / frame | Mean F1 (defaults) |
+    | --- | --- | --- |
+    | bass (21) | 0.55 / 0.35 | 0.758 (0.728) |
+    | guitar (13) | 0.50 / 0.30 | 0.707 (0.707) |
+    | keyboard (12) | 0.55 / 0.30 | 0.801 (0.792) |
+    | strings (6) | 0.55 / 0.25 | 0.250 (0.206) |
+    | synth (5) | 0.55 / 0.25 | 0.341 (0.322) |
+    | brass (3) | 0.55 / 0.35 | 0.885 (0.860) |
+    | woodwinds (3) | 0.55 / 0.35 | 0.855 (0.792) |
+
+  - With basic-pitch's defaults, one stem (ambient_02 brass) scores 0.015 below the reference. The reason is r8brain
+    instead of librosa's resampler (plan §8.10.3); the tuned brass profile scores above the reference.
+  - The General MIDI program comes from the prompt vocabulary: a caption keyword, else its `gm_defaults`. Those
+    defaults (synth 89, woodwinds 66) win over the plan's table (81, 73), so there is one source. The profiles file
+    names the part for each program.
+  - Single-line takes keep one bend per note: the median of its bends, in cents. Without a key in the request, the key
+    comes from the notes (as the estimator reads MIDI notes, confidence ≥ 0.3); otherwise none is written.
+  - `audio.transcribe` takes the Appendix D params except `take_number`, which only the plugin's MIDI and MusicXML
+    writers use. It writes `<take>.notes.json` beside the take and transcribes on half the cores.
+- **Consequences:** strings and synth score low on the fixtures: long sustained and pad notes are where the model is
+  weakest. The owner's ratings in P8.8 decide whether they ship with notes. New fixtures or a resampler change re-run
+  `ctest -L accuracy`.

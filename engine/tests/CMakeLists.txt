@@ -19,6 +19,7 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
         unit/StorageTests.cpp
         unit/SuggestionTests.cpp
         unit/SystemTests.cpp
+        unit/TakeNotesTests.cpp
         unit/TemplateTests.cpp
         unit/TimingTests.cpp
         unit/TranscriberTests.cpp
@@ -52,6 +53,19 @@ if(WIN32 AND GGML_BACKEND_DL)
         COMMAND_EXPAND_LISTS
         VERBATIM)
 endif()
+
+# T3a accuracy tests (plan §10.3): the transcriber on every pitched fixture stem against its exact notes
+# (ctest -L accuracy; optimised builds take about a minute).
+sideman_add_catch2_tests(sideman-engine-accuracy-tests
+    LABEL accuracy
+    PREFIX engine
+    SOURCES
+        accuracy/TranscriptionAccuracyTests.cpp
+    LIBRARIES
+        sideman-engine-core)
+target_compile_definitions(sideman-engine-accuracy-tests PRIVATE
+    SIDEMAN_TEST_DATA_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures")
 
 # T3 real-model tests (plan §10.2): the real model files, on the processor; Linux nightly and on demand
 # (ctest -L realmodel). The models come from SIDEMAN_TEST_MODELS_DIR or Sideman's models folder.

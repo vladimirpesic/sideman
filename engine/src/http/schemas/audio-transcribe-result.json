@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "audio-transcribe-result.json",
+  "title": "Result of an audio.transcribe job (plan §8.10, Appendix D)",
+  "description": "notes_path is the take's notes JSON (notes.schema.json), beside the take. key_source says where the score's key came from: request, notes or none.",
+  "type": "object",
+  "properties": {
+    "notes_path": { "type": "string", "minLength": 1 },
+    "single_line": { "type": "boolean" },
+    "key_source": { "enum": ["request", "notes", "none"] },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "note_count": { "type": "integer", "minimum": 0 },
+        "pitch_min": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "pitch_max": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "polyphony_max": { "type": "integer", "minimum": 0 },
+        "notes_per_second": { "type": "number", "minimum": 0 }
+      },
+      "required": ["note_count", "pitch_min", "pitch_max", "polyphony_max", "notes_per_second"],
+      "additionalProperties": false
+    },
+    "timings": {
+      "type": "object",
+      "properties": { "total_s": { "type": "number", "minimum": 0 } },
+      "required": ["total_s"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["notes_path", "single_line", "key_source", "stats", "timings"],
+  "additionalProperties": false
+}

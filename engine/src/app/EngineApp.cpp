@@ -14,6 +14,7 @@
 #include "http/SystemRoutes.h"
 #include "jobs/AudioJobs.h"
 #include "jobs/Scheduler.h"
+#include "jobs/TranscribeJob.h"
 #include "models/Manifest.h"
 #include "models/ModelDownloads.h"
 #include "models/ModelManager.h"
@@ -125,7 +126,9 @@ Result<void> registerJobTypes(Scheduler& scheduler, ModelManager& models, AudioS
         return download.error();
     if (const auto added = scheduler.registerType(download.value()); !added.ok())
         return added;
-    return registerAudioJobs(scheduler, audio);
+    if (const auto added = registerAudioJobs(scheduler, audio); !added.ok())
+        return added;
+    return registerTranscribeJob(scheduler, audio);
 }
 
 // Keeps the cache within its size limit (ADR-042); kept takes and exports are never touched.

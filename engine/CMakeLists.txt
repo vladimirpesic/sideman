@@ -31,11 +31,13 @@ configure_file(src/models/EmbeddedManifest.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/g
 
 # The prompt library (plan §6.3: vocabulary, templates, guidance) and its schemas are built into the engine.
 include("${PROJECT_SOURCE_DIR}/cmake/EmbedText.cmake")
+# The transcriber's instrument profiles (plan §8.10.4) are embedded with them.
 file(GLOB sideman_prompt_files CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/prompts/*.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/prompts/schema/*.json")
 list(SORT sideman_prompt_files)
-sideman_embed_text_files("${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedTexts.cpp" ${sideman_prompt_files})
+sideman_embed_text_files("${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedTexts.cpp" ${sideman_prompt_files}
+    "${CMAKE_CURRENT_SOURCE_DIR}/transcribe/instrument_profiles.json")
 
 # The transcriber's weights (plan §8.10.3, task P8.1), checked against their recorded SHA-256 and embedded.
 set(sideman_transcriber_weights "${CMAKE_CURRENT_SOURCE_DIR}/transcribe/basic_pitch.weights")
@@ -80,6 +82,7 @@ add_library(sideman-engine-core STATIC
     src/jobs/AudioJobs.cpp
     src/jobs/GenerationRequest.cpp
     src/jobs/Scheduler.cpp
+    src/jobs/TranscribeJob.cpp
     src/models/Downloader.cpp
     src/models/Manifest.cpp
     src/models/ModelDownloads.cpp
@@ -98,6 +101,7 @@ add_library(sideman-engine-core STATIC
     src/transcribe/FrontEnd.cpp
     src/transcribe/Network.cpp
     src/transcribe/NoteCreation.cpp
+    src/transcribe/TakeNotes.cpp
     src/transcribe/Transcriber.cpp
     src/transcribe/Weights.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/generated/SchemaTexts.cpp"

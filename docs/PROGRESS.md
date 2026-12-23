@@ -52,10 +52,10 @@
 | P7.10 | Design review | todo | |
 | P8.1 | Reference data and weights | done | `make_reference.py` in `transcribe-reference.yml`; run 51423445144 committed: `engine/transcribe/basic_pitch.weights`, `engine/tests/data/basic_pitch/` (ADR-063) |
 | P8.2 | Transcriber | done | `engine/src/transcribe/` (`Weights`, `FrontEnd`, `Network`, `Transcriber`): weights embedded and checked, parity per stage (2e-5, maps 1e-3), windows joined as the reference, parallel and cancellable, about 30× real time on one core (ADR-063) |
-| P8.3 | Note events and instrument profiles | in-progress | `engine/src/transcribe/NoteCreation.cpp`: the port of note_creation (onsets, inferred onsets, melodia trick, pitch bends, frame times) with T1 tests on synthetic maps; next: parity with the reference events, the profiles |
+| P8.3 | Note events and instrument profiles | done | `NoteCreation.cpp` (port of note_creation), `TakeNotes.cpp` (profiles, single-line cleanup, bends, key from notes, note-level metric); parity 155/155 events; profiles tuned, every fixture stem ≥ reference F1 − 0.01 (`ctest -L accuracy`); ADR-064 |
 | P8.4 | Quantiser and notation model | in-progress | `notation/src/Quantiser.cpp`, `Spelling.cpp`: every rule of §8.10.5 with T1 tests on composed note lists (ADR-062). Next: tuning on transcribed takes (P8.3) |
 | P8.5 | Notes JSON and writers | in-progress | `NotesJson.cpp` with `notes.schema.json`, `Midi.cpp`, `MusicXml.cpp`; `validate_musicxml.py`, `check_smf.py` with their tests; next: the nightly MuseScore smoke, the owner's MuseScore check |
-| P8.6 | audio.transcribe job | todo | |
+| P8.6 | audio.transcribe job | in-progress | `jobs/TranscribeJob.cpp`, `audio-transcribe.json`: notes JSON beside the take, cancellable; T2 (validation, paths, cancel, two jobs at once). Next: T3 on generated takes (ADR-064) |
 | P8.7 | Notes in the plugin | todo | |
 | P8.8 | Notes evaluation (owner rating) | todo | |
 | P9.1 | Release workflow and installers | in-progress | `release.yml` (CI through `workflow_call`, packages per system, checksums, notices, notes from CHANGELOG via `tools/release/notes.py`, rehearsal by hand); next: a rehearsal run on CI |

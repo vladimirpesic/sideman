@@ -1,10 +1,12 @@
 // T2 tests of the audio jobs (task P3.3, plan §8.6, §10.2): the real engine checks paths and params when a job is
 // submitted (and refuses the settings study's settings), analyses a song without the model files (no listening), and
-// refuses to generate without them.
+// refuses to generate without them; fits takes to a new tempo and writes out a take's notes (P8.6).
 
+#include "NotesJson.h"
 #include "audio/WavFile.h"
 #include "common/Json.h"
 #include "common/StorageLocations.h"
+#include "http/Schemas.h"
 
 #include "EngineTestSupport.h"
 #include "TestStorage.h"
@@ -12,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <numbers>
 #include <string>
 
 using namespace sideman::test;
@@ -204,4 +207,125 @@ TEST_CASE("A take is fitted to a new tempo beside a kept take, or in the cache",
                               R"({"type":"audio.fit_tempo","params":{"take_path":)" + quoted(outside)
                                   + R"(,"from_bpm":100,"to_bpm":103}})"),
                    400, "path_outside_allowed");
+}
+
+namespace
+{
+std::string transcribeParams(const juce::File& take, const std::string& extra = "")
+{
+    return R"({"type":"audio.transcribe","params":{"take_path":)" + quoted(take)
+           + R"(,"take_id":"take-3","instrument":"bass","bpm":144,"time_signature":"4/4")" + extra + "}}";
+}
+
+// The job's result, checked against its schema, and the notes JSON it wrote.
+sideman::notation::Notes transcribed(const Engine& engine, const std::string& job, const juce::File& expectedNotes)
+{
+    const auto status = finished(engine, job);
+    INFO(status.root().toJson());
+    REQUIRE(status.root()["state"].asString() == "succeeded");
+    const auto result = status.root()["result"];
+    const auto schema = sideman::engine::embeddedSchema("audio-transcribe-result.json");
+    REQUIRE(schema.ok());
+    CHECK_FALSE(schema.value()->validate(result).has_value());
+    CHECK(juce::File(juce::String(result["notes_path"].asString().value_or(""))) == expectedNotes);
+
+    const auto text = expectedNotes.loadFileAsString().toStdString();
+    const auto document = sideman::json::Document::parse(text);
+    REQUIRE(document.ok());
+    const auto notesSchema = sideman::engine::embeddedSchema("notes.schema.json");
+    REQUIRE(notesSchema.ok());
+    CHECK_FALSE(notesSchema.value()->validate(document.value().root()).has_value());
+    auto notes = sideman::notation::notesFromJson(text);
+    REQUIRE(notes.ok());
+    CHECK(result["stats"]["note_count"].asInt64() == notes.value().stats.noteCount);
+    return std::move(notes).value();
+}
+} // namespace
+
+TEST_CASE("A take's notes are written out beside it", "[engine][jobs][audio][notes]")
+{
+    const ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto engine = connected(storage.locations());
+    const auto source = juce::File(SIDEMAN_TEST_FIXTURES_DIRECTORY).getChildFile("songs/blues_01/stems/bass.wav");
+    const auto kept = storage.locations().keptTakesDirectory().getChildFile("project-1/take3.wav");
+    REQUIRE(kept.getParentDirectory().createDirectory());
+    REQUIRE(source.copyFileTo(kept));
+    const auto cached = storage.locations().cache.getChildFile("results/earlier-job/take1.wav");
+    REQUIRE(cached.getParentDirectory().createDirectory());
+    REQUIRE(source.copyFileTo(cached));
+    const auto before = kept.loadFileAsString();
+
+    // Both submitted together: a kept take with its key and caption, a cached one without a key.
+    const auto keptJob = submitted(engine, transcribeParams(kept, R"(,"keyscale":"A major",)"
+                                                                  R"("caption_used":"upright walking bass",)"
+                                                                  R"("start_bar":17,"start_beat_offset":0.5)"));
+    const auto cachedJob = submitted(engine, transcribeParams(cached));
+
+    const auto notes = transcribed(engine, keptJob, kept.getSiblingFile("take3.notes.json"));
+    CHECK(notes.header.takeId == "take-3");
+    CHECK(notes.header.gmProgram == 32);
+    CHECK(notes.header.partName == "Upright bass");
+    CHECK(notes.header.keySource == "request");
+    CHECK(notes.header.startBar == 17);
+    CHECK(notes.header.singleLine);
+    CHECK(notes.stats.noteCount > 50);
+    CHECK(notes.stats.pitchMin >= 23);
+    CHECK(notes.stats.pitchMax <= 72);
+    CHECK(notes.stats.polyphonyMax == 1);
+    CHECK_FALSE(notes.notation.measures.empty());
+    CHECK(kept.loadFileAsString() == before); // the take itself is never changed
+
+    const auto heard = transcribed(engine, cachedJob, cached.getSiblingFile("take1.notes.json"));
+    CHECK(heard.header.gmProgram == 33);
+    CHECK(heard.header.partName == "Bass");
+    CHECK(heard.header.keySource != "request");
+}
+
+TEST_CASE("audio.transcribe refuses invalid params and paths, and stops when cancelled", "[engine][jobs][audio][notes]")
+{
+    const ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto engine = connected(storage.locations());
+    const auto post = [&](const std::string& body)
+    {
+        return jobRequest(engine.port, engine.token, "POST", "/v1/jobs", body);
+    };
+    const auto outside = juce::File(SIDEMAN_TEST_FIXTURES_DIRECTORY).getChildFile("songs/blues_01/stems/bass.wav");
+    expectJobError(post(transcribeParams(outside)), 400, "path_outside_allowed");
+
+    // Three minutes of a line at 22 050 Hz, long enough to be cancelled while it is transcribed.
+    const auto take = storage.locations().keptTakesDirectory().getChildFile("project-1/long.wav");
+    REQUIRE(take.getParentDirectory().createDirectory());
+    sideman::engine::AudioBuffer line{.sampleRate = 22'050, .channels = 1, .samples = {}};
+    line.samples.resize(std::size_t{22'050} * 180);
+    for (std::size_t i = 0; i < line.samples.size(); ++i)
+    {
+        const double seconds = static_cast<double>(i) / 22'050.0;
+        const double frequency =
+            110.0 * std::pow(2.0, static_cast<double>(static_cast<int>(seconds * 2.0) % 12) / 12.0);
+        line.samples[i] = static_cast<float>(0.3 * std::sin(2.0 * std::numbers::pi * frequency * seconds));
+    }
+    REQUIRE(sideman::engine::writeWavFloat(take, line).ok());
+
+    expectJobError(post(transcribeParams(take.getSiblingFile("missing.wav"))), 400, "file_not_found");
+    expectJobError(post(transcribeParams(take, R"(,"instrument":"drums")")), 400, "invalid_params");
+    expectJobError(post(R"({"type":"audio.transcribe","params":{"take_path":)" + quoted(take) + "}}"), 400,
+                   "invalid_params");
+    expectJobError(post(transcribeParams(take, R"(,"time_signature":"4/5")")), 400, "invalid_params");
+
+    const auto job = submitted(engine, transcribeParams(take));
+    for (int attempt = 0; attempt < 400; ++attempt)
+    {
+        const auto status = parseBody(jobRequest(engine.port, engine.token, "GET", "/v1/jobs/" + job));
+        if (status.root()["progress"]["phase"].asString() == "transcribing"
+            || status.root()["state"].asString() != "queued")
+            break;
+        juce::Thread::sleep(5);
+    }
+    REQUIRE(jobRequest(engine.port, engine.token, "DELETE", "/v1/jobs/" + job));
+    const auto status = finished(engine, job);
+    CHECK(status.root()["state"].asString() == "cancelled");
+    CHECK_FALSE(take.getSiblingFile("long.notes.json").exists());
+    CHECK(take.existsAsFile());
 }

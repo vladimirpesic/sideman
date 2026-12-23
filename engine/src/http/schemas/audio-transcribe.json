@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "audio-transcribe.json",
+  "title": "Params of an audio.transcribe job (plan §8.10, Appendix D)",
+  "description": "Writes out the notes of a pitched take as <take>.notes.json beside it. take_path is a take in the cache or among the kept takes; bpm, time_signature, start_bar and start_beat_offset place it in the project's bars; keyscale null or absent means the key is read from the notes; caption_used selects the General MIDI program and part name.",
+  "type": "object",
+  "properties": {
+    "take_path": { "type": "string", "minLength": 1 },
+    "take_id": { "type": "string", "minLength": 1 },
+    "instrument": { "enum": ["bass", "guitar", "keyboard", "strings", "synth", "brass", "woodwinds"] },
+    "caption_used": { "type": "string" },
+    "bpm": { "type": "number", "exclusiveMinimum": 0, "maximum": 999 },
+    "time_signature": { "type": "string", "pattern": "^[1-9][0-9]?/(1|2|4|8|16)$" },
+    "keyscale": { "type": ["string", "null"] },
+    "start_bar": { "type": "integer" },
+    "start_beat_offset": { "type": "number", "minimum": 0 }
+  },
+  "required": ["take_path", "take_id", "instrument", "bpm", "time_signature"],
+  "additionalProperties": false
+}
