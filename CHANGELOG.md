@@ -76,6 +76,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   a job is submitted.
 - Sample-rate conversion (P4.1): songs recorded at 44.1, 88.2, 96 or 192 kHz are converted to 48 kHz with 24-bit
   quality, keeping every sound in its place.
+- Takes are locked to the song (P4.2–P4.5): their tempo is checked and corrected when it is more than 0.5 % off, a
+  clear offset against the song's onsets is removed, they are cut to the song's length and brought to −18 LUFS with
+  true peaks at most −1 dBTP; `audio.fit_tempo` fits an existing take to a new project tempo without changing its
+  pitch.
+- Key estimator (P4.6): Sideman finds the song's key itself, without the sound engine's files, within a second: from
+  the audio (with drums and percussion set aside) and, after *Grab from project*, the MIDI notes; it reports how sure
+  it is, the tuning, the next likely keys and where the song changes key; `audio.analyze` publishes the key first.
+  `sideman-engine --estimate-key` and `tools/analysis/evaluate_keys.py` evaluate it.
 
 ### Changed
 

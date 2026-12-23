@@ -39,6 +39,7 @@ struct GenerationRequest
     std::vector<std::int64_t> seeds; // seed, seed+1, … one per take
     std::optional<std::string> songPath;
     std::optional<std::string> analysisId;
+    double targetLufs = -18.0; // plan §8.5
 
     // From validated params; `randomSeed` is used when the params name no seed. `maxSongSeconds` is the tier's limit
     // (60 s on computers with little memory, plan §8.7). Errors "invalid_params" (with the reason) and

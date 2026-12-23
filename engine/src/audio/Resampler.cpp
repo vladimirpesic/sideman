@@ -16,6 +16,9 @@ constexpr int minRate = 8'000;
 constexpr int maxRate = 384'000;
 constexpr int blockFrames = 16'384;    // input samples per call
 constexpr double transitionBand = 2.0; // percent of the band below the lower Nyquist frequency (r8brain's default)
+// Analysis keeps the band up to 70 % of the lower Nyquist frequency (7.7 kHz at 22.05 kHz), all that is measured, with
+// filters a fraction as long.
+constexpr double analysisTransitionBand = 30.0;
 
 bool inRange(int rate)
 {
@@ -26,8 +29,10 @@ bool inRange(int rate)
 class ChannelResampler
 {
 public:
-    ChannelResampler(int from, int to)
-        : handle(r8b_create(from, to, blockFrames, transitionBand, r8brr24))
+    ChannelResampler(int from, int to, ResampleQuality quality)
+        : handle(r8b_create(from, to, blockFrames,
+                            quality == ResampleQuality::analysis ? analysisTransitionBand : transitionBand,
+                            quality == ResampleQuality::analysis ? r8brr16 : r8brr24))
     {
     }
 
@@ -74,7 +79,7 @@ private:
 };
 } // namespace
 
-Result<AudioBuffer> resample(const AudioBuffer& input, int targetRate)
+Result<AudioBuffer> resample(const AudioBuffer& input, int targetRate, ResampleQuality quality)
 {
     if (!inRange(input.sampleRate) || !inRange(targetRate))
     {
@@ -99,7 +104,8 @@ Result<AudioBuffer> resample(const AudioBuffer& input, int targetRate)
     {
         for (std::size_t frame = 0; frame < planarIn.size(); ++frame)
             planarIn[frame] = static_cast<double>(input.samples[(frame * channels) + channel]);
-        const ChannelResampler resampler(input.sampleRate, targetRate); // each channel has its own filter state
+        const ChannelResampler resampler(input.sampleRate, targetRate,
+                                         quality); // each channel has its own filter state
         resampler.convert(planarIn, planarOut);
         for (std::size_t frame = 0; frame < planarOut.size(); ++frame)
             output.samples[(frame * channels) + channel] = static_cast<float>(planarOut[frame]);

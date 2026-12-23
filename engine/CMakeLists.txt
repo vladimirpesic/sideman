@@ -34,10 +34,16 @@ add_library(sideman-engine-core STATIC
     src/app/Backends.cpp
     src/app/EngineApp.cpp
     src/app/InstanceLock.cpp
+    src/app/KeyCommand.cpp
     src/app/Log.cpp
     src/app/SessionToken.cpp
     src/app/StandardErrorCapture.cpp
+    src/audio/KeyEstimator.cpp
+    src/audio/Loudness.cpp
+    src/audio/Onsets.cpp
+    src/audio/PostProcess.cpp
     src/audio/Resampler.cpp
+    src/audio/Tempo.cpp
     src/audio/WavFile.cpp
     src/http/Auth.cpp
     src/http/HttpServer.cpp
@@ -71,12 +77,15 @@ target_include_directories(sideman-engine-core SYSTEM PRIVATE
     "${GGML_SOURCE_DIR}/include"
     "${SIDEMAN_ACESTEP_DIR}/src"
     "${SIDEMAN_ACESTEP_DIR}"
-    "${SIDEMAN_ACESTEP_BINARY_DIR}")
+    "${SIDEMAN_ACESTEP_BINARY_DIR}"
+    "${SIDEMAN_EXTERNAL_DIR}/signalsmith-stretch/include"
+    "${SIDEMAN_EXTERNAL_DIR}/signalsmith-linear/include")
 # acestep.cpp builds ggml with GGML_MAX_NAME=128; code that includes ggml headers must agree (ADR-024).
 target_compile_definitions(sideman-engine-core PRIVATE GGML_MAX_NAME=128)
 target_link_libraries(sideman-engine-core
     PUBLIC
         sideman-common
+        sideman-notation
     PRIVATE
         acestep-core
         sideman-r8brain

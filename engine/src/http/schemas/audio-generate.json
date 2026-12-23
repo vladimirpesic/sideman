@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "audio-generate.json",
   "title": "Params of an audio.generate job (plan §6.7, §8.5, Appendix D)",
-  "description": "mode lego plays the part over the song (song_path, or the analysis_id of its audio.analyze); text_then_extract writes it without a song. bpm and time_signature are the host's; keyscale null or absent means unknown. quality sets the steps (Draft 20, Good 32, Best 50) unless steps is given. Takes use seed, seed+1, …; without a seed the engine picks one and reports it.",
+  "description": "mode lego plays the part over the song (song_path, or the analysis_id of its audio.analyze); text_then_extract writes it without a song. bpm and time_signature are the host's; keyscale null or absent means unknown. quality sets the steps (Draft 20, Good 32, Best 50) unless steps is given. Takes use seed, seed+1, …; without a seed the engine picks one and reports it. target_lufs is the loudness takes are brought to (default −18).",
   "type": "object",
   "properties": {
     "mode": { "enum": ["lego", "text_then_extract"] },
@@ -17,7 +17,8 @@
     "quality": { "enum": ["draft", "good", "best"] },
     "steps": { "type": "integer", "minimum": 8, "maximum": 64 },
     "seed": { "type": "integer", "minimum": 0, "maximum": 4294967293 },
-    "takes": { "type": "integer", "minimum": 1, "maximum": 3 }
+    "takes": { "type": "integer", "minimum": 1, "maximum": 3 },
+    "target_lufs": { "type": "number", "minimum": -36, "maximum": -6 }
   },
   "required": ["mode", "track", "caption", "duration_s", "bpm", "time_signature", "quality", "takes"],
   "additionalProperties": false

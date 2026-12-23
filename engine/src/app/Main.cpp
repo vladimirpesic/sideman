@@ -1,5 +1,6 @@
 #include "app/Backends.h"
 #include "app/EngineApp.h"
+#include "app/KeyCommand.h"
 #include "system/Hardware.h"
 
 #include <juce_core/juce_core.h>
@@ -25,12 +26,17 @@ std::string helpText()
 {
     const std::string name = sideman::product::engineName;
     return versionText() + "\n" + sideman::product::copyright + "\n\n" + "Usage: " + name
-           + " [--idle-timeout <seconds>] | --probe | --version | --help\n\n"
+           + " [--idle-timeout <seconds>] | --probe | --estimate-key <wav> [options] | --version | --help\n\n"
              "Runs the Sideman sound engine. Plugin instances start it on demand and find it through the discovery\n"
              "file in the per-user application data folder.\n\n"
              "  --idle-timeout <seconds>  stop after this many seconds without requests or jobs\n"
              "                            (default: the engine's settings, 600 unless changed)\n"
              "  --probe                   print what the engine finds on this computer as JSON and exit\n"
+             "  --estimate-key <wav>      print the song's key as JSON and exit; options: --notes <json> (MIDI "
+             "notes),\n"
+             "                            --bpm <n> --time-signature <n/d> (bars for the key timeline); for the key\n"
+             "                            evaluation: --profiles <set> --bass-weight <w> --threshold <t>\n"
+             "                            --change-penalty <p>\n"
              "  --version                 print the version and exit\n"
              "  --help, -h                print this help and exit\n";
 }
@@ -85,6 +91,8 @@ int main(int argc, char* argv[])
         std::cout << sideman::engine::toJson(sideman::engine::probeHardware()) << '\n';
         return sideman::engine::exitSuccess;
     }
+    if (arguments.containsOption("--estimate-key"))
+        return sideman::engine::runEstimateKey(arguments);
     const auto options = parseOptions(arguments);
     if (!options.has_value())
         return sideman::engine::exitUsage;

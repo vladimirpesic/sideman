@@ -1012,3 +1012,102 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     out at least 110 dB lower (no aliases); a click keeps its time within one sample, and channels stay apart.
   - acestep.cpp, now linked into the engine, and r8brain join `THIRD_PARTY_NOTICES.md`.
 - **Consequences:** the plugin's audition at the host rate (§8.5 step 5, Phase 7) uses the same library and interface.
+
+## ADR-047: Post-processing: alignment, tempo, loudness
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Tasks:** P4.2, P4.3, P4.4, P4.5
+- **Context:** Plan §8.5 step 4 locks each take to the song: onset-envelope alignment within ±250 ms, a tempo check
+  with a Signalsmith stretch when the take is more than 0.5 % off the host tempo, trim or pad to the song's length,
+  and −18 LUFS integrated with the true peak at most −1 dBTP; P4.3 adds `audio.fit_tempo`. Measuring the aligner on
+  the fixture recordings showed:
+  - the same recording moved in time is found again within 0.2 ms;
+  - a stem against its whole mix is found 5–25 ms off (bass about 7 ms, guitar about 25 ms), because different
+    instruments' onsets register at different times in a spectral-flux envelope;
+  - music that repeats every beat fits almost equally well a beat away, so a single highest peak can be the wrong one;
+  - over all 35 stems of the fixture songs against their own mixes (true offset 0), every measurement with a normalised
+    correlation of at least 0.2 was within 21 ms (drums, guitars and keyboards within 6 ms; bass parts up to 20 ms
+    late), while the six below 0.2 were off by up to 122 ms: a weak correlation is no measurement;
+  - a generated drum part over a fixture song without its drums (144 BPM shuffle) correlated best 126 ms early
+    (0.36), a swung eighth away, against 0.23 at +5 ms: with the full ±250 ms the take was moved off the beat. A part
+    other than the song's own fits the song about as well a subdivision away, and takes are made in the song's time,
+    so the search for a take is limited to half a sixteenth note (52 ms at 144 BPM, 75 ms at 100 BPM); the T1 tests
+    of the aligner itself keep ±250 ms.
+- **Decision:**
+  - **Onset envelope** (`engine/src/audio/Onsets`): spectral flux of 2048-sample Hann frames every 128 samples
+    (2.7 ms at 48 kHz) over the bins up to 8 kHz, on magnitudes compressed as log(1 + 1000·|X|), which keeps a start
+    after digital silence an ordinary onset. FFT from signalsmith-linear (pinned with Signalsmith Stretch).
+  - **Alignment** (P4.2): the envelopes are cross-correlated within ±250 ms; among the correlation peaks within 10 %
+    of the highest the smallest offset is taken (takes are made in the song's time), refined below one envelope step
+    by parabolic interpolation. A song's envelope is made once for all its takes.
+  - **Tempo** (P4.3, `engine/src/audio/Tempo`): the beat period within ±8 % of the requested tempo whose multiples
+    best line up in the take's envelope autocorrelation (mean over the multiples up to 12 s, 0.02 % steps, parabolic
+    refinement). `changeTempo` uses Signalsmith Stretch's whole-buffer mode, so the take's start stays in place and
+    its length is exactly the ratio. `audio.fit_tempo` (light worker, phase `fitting`) writes the fitted take beside a
+    kept take, else into the job's results folder in the cache.
+  - **Loudness** (P4.4, `engine/src/audio/Loudness`): BS.1770-4 K-weighting (coefficients from the analogue prototypes,
+    exact at 48 kHz and valid at any rate), 400 ms blocks overlapping by 75 %, absolute gate −70 LUFS, relative gate
+    −10 LU; true peak with the 48-tap interpolation filter of BS.1770-4 Annex 2 (4× below 88.2 kHz, 2× to 176.4 kHz).
+    The gain reaches the target unless the true peak would pass the ceiling, which then sets it (no limiter: takes
+    keep their dynamics).
+  - **Wiring** (P4.5, `engine/src/audio/PostProcess`, phase `locking`): per take, the tempo is measured and corrected
+    first (a stretch moves later onsets), then the offset is measured against the song (lego with a `song_path`) within
+    half a sixteenth note at the requested tempo (at most the 250 ms of plan §8.5) and removed only when it is at
+    least 20 ms (the spread of instruments' onsets) with a normalised correlation of at
+    least 0.2; the take is then cut or padded to the song's length and brought to `target_lufs` (default −18) under
+    −1 dBTP. The result reports, per take, the measured tempo and stretch ratio, the measured offset with the
+    correlation it was measured with (`alignment_strength`) and the removed offset, the gain, and the loudness and
+    true peak after it.
+  - Tests (T1) use the fixture recordings: shifts up to half a beat found within 5 ms (further, a recording that
+    repeats every beat fits a beat away and the smaller offset is taken); stems against their mixes within 30 ms;
+    loops stretched by ±3 % measured and brought back within 0.2 %; EBU Tech 3341 cases 1–5 within ±0.1 LU and true
+    peaks within +0.2/−0.4 dB; a take made 2 % slow and 60 ms late locked back within 15 ms and to −18 LUFS (or the
+    ceiling). T2 runs `audio.fit_tempo`; T3 checks a generated take's lock: length, loudness, the offset removed
+    exactly when it was measured clearly, and the residual offset < 20 ms, with a correlation of at least 0.2, for a
+    drum part played over a fixture song without its drums (a bass part against a whole mix measured 0.13 in the
+    first generated take, so its offset cannot be judged that way; two different drum parts do not mark each other's
+    beat either: the generated part against the song's own drum stem showed peaks at −85, +29, +55 and +181 ms).
+- **Consequences:** the 20 ms threshold, the window and the 10 % peak rule are revisited with real generated takes in P5.7 and
+  P10.1. Notes (P8) are written from the locked take; *Fit to new tempo* writes them again (§8.5 step 7).
+
+## ADR-048: Key estimator
+
+- **Date:** 2026-12-23 · **Status:** proposed (the fixture-song target needs the owner's decision) · **Task:** P4.6
+- **Context:** Plan §8.11 specifies Sideman's own key estimator (audio chroma with harmonic–percussive separation,
+  tuning, harmonic and bass pitch-class profiles, MIDI notes, published key profiles, a bass term, confidence, a key
+  timeline) and asks P4.6 to choose the profile set, the bass weight `w` and the threshold `τ` on the synthetic signals
+  and the fixture songs, then check them on the owner's labelled recordings.
+- **Decision:**
+  - **Library split:** the key-profile matcher (24 templates from the Krumhansl–Kessler, Temperley and
+    Albrecht–Shanahan profiles, Pearson correlation, the bass term with a tonic-and-fifth template (fifth weighted
+    0.5), confidence as the margin between the best two scores with 0.2 counting as full confidence, MIREX score, key
+    names in the request form) is the first part of `sideman-notation` (`notation/src/KeyProfiles`), for P8.4 as well.
+    The audio part is `engine/src/audio/KeyEstimator`.
+  - **Audio chroma** exactly as §8.11 lists it (22 050 Hz, 8 192-sample Hann frames every 2 048, 17 × 17 median
+    filtering with power-2 soft masks, tuning from the peaks between 100 and 2 000 Hz, harmonic sums with weight
+    0.6^(h−1), ±2/3-semitone cos² spreading, a −40 dB frame gate, a bass profile from 50–250 Hz). Two measured
+    additions keep 60 s within 250 ms on one core: peaks more than 60 dB below a frame's strongest are left out (they
+    carry no weight), and the resampling to 22 050 Hz uses r8brain's 16-bit filters with a 30 % transition band
+    (`ResampleQuality::analysis`: the band up to 7.7 kHz is kept; only up to 5 kHz is analysed). Medians run as sliding
+    sorted windows.
+  - **MIDI notes** (`notes.json`) are blended as §8.11 states; `source` is `audio+notes` when they cover any time.
+  - **Timeline:** four-bar windows moved by one bar (8 s and 2 s without tempo and metre), a Viterbi path with a change
+    cost of 0.5 score units, then each change is placed on the bar within two bars that best separates the two keys,
+    scored on one-bar profiles. The main key is the key covering most of the song; `changes_key` below 80 %.
+  - **Settings:** Albrecht–Shanahan profiles, `w` = 1.0 (best on the fixture songs: 16 of 24, MIREX 0.75; the sweep
+    is in `docs/analysis/KEY_EVALUATION.md`). `τ` = 0.3 is provisional until the owner's recordings exist: on the
+    fixture songs the errors are relative keys with high confidence, which no threshold separates.
+  - **Results:** every synthetic target of §8.11 is met (24 of 24 keys for every variant, key changes on the bar,
+    silence and noise without a key, the time budget). The fixture target (≥ 22 of 24, MIREX ≥ 0.90) is not: the
+    fixtures label several songs by their first chord, and their own ground-truth notes name the relative major (the
+    same three profile sets give 15, 14 and 15 of 24 from the notes alone). The fixture test holds the reached level
+    (16 exact, at least 22 read as one key) so that regressions are noticed.
+  - **Interfaces:** the key phase opens `audio.analyze` (phase `key`, no model files, partial result `{key}`), with
+    optional `notes_path`, `bpm` and `time_signature`; `key-estimate.json` defines the key, and the analysis result
+    carries a copy that a test keeps identical. `sideman-engine --estimate-key <wav> [--notes] [--bpm
+    --time-signature]` prints it, with `--profiles`, `--bass-weight`, `--threshold` and `--change-penalty` for
+    `tools/analysis/evaluate_keys.py`.
+- **Consequences / for the owner:** (1) decide how the fixture target applies to songs labelled by their first chord:
+  relabel them by their notes, count the relative key, or add progressions with cadences to the corpus; (2) provide
+  the labelled recordings of §10.3 (at least 30) to set `τ` (≥ 90 % exact among reported) and run T3a; (3) listen to
+  five songs reported as "Key ?" or with another key (P4.6 acceptance). P5.6 measures the request policy for unsure
+  keys and key changes.

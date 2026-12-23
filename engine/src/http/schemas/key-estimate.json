@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "key-estimate.json",
+  "title": "The key of a song (plan §6.4, §8.11, Appendix D): the key phase of audio.analyze and sideman-engine --estimate-key",
+  "description": "keyscale is the main key in the request form, or null when the estimate is unsure (confidence below the threshold) or nothing sounds. alternatives are the next two keys with their scores; segments the key timeline (seconds from the song's start); changes_key is true when the main key covers less than 80 % of the song.",
+  "type": "object",
+  "properties": {
+    "keyscale": { "type": ["string", "null"], "pattern": "^[A-G](#|b)? (major|minor)$" },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "tuning_cents": { "type": "number", "minimum": -50, "maximum": 50 },
+    "source": { "enum": ["audio", "audio+notes"] },
+    "alternatives": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "properties": {
+          "keyscale": { "type": "string", "pattern": "^[A-G](#|b)? (major|minor)$" },
+          "score": { "type": "number" }
+        },
+        "required": ["keyscale", "score"],
+        "additionalProperties": false
+      }
+    },
+    "changes_key": { "type": "boolean" },
+    "segments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "start_s": { "type": "number", "minimum": 0 },
+          "end_s": { "type": "number", "minimum": 0 },
+          "keyscale": { "type": "string", "pattern": "^[A-G](#|b)? (major|minor)$" },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "required": ["start_s", "end_s", "keyscale", "confidence"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["keyscale", "confidence", "tuning_cents", "source", "alternatives", "changes_key", "segments"],
+  "additionalProperties": false
+}

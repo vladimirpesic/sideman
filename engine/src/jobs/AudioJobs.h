@@ -31,8 +31,9 @@ struct AudioServices
     std::function<std::optional<HardwareSnapshot>()> hardware;
 };
 
-// Registers audio.analyze (light worker; the listen phase of plan §6.4) and audio.generate (heavy worker; plan §6.7,
-// §8.5) with their schemas (engine/src/http/schemas/audio-*.json). Paths are checked when a job is submitted
+// Registers audio.analyze (light worker; the listen phase of plan §6.4), audio.generate (heavy worker; plan §6.7, §8.5;
+// takes locked to the song by post-processing) and audio.fit_tempo (light worker; a take re-stretched to a new tempo)
+// with their schemas (engine/src/http/schemas/audio-*.json). Paths are checked when a job is submitted
 // (400 path_outside_allowed, file_not_found). Takes go to <cache>/results/<job id>/take<n>.wav; a song's encoding is
 // kept in <cache>/analysis/<analysis id>/ and reused by generations that name it.
 Result<void> registerAudioJobs(Scheduler& scheduler, AudioServices& services);

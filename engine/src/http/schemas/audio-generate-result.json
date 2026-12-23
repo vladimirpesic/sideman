@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "audio-generate-result.json",
   "title": "Result of an audio.generate job (plan §8.5, Appendix D)",
-  "description": "Each take is a 48 kHz 32-bit float stereo WAV file in the cache. caption_used is the description exactly as it was sent; bpm, time_signature (numerator) and keyscale are the values sent with it. metre_approximated is true when the song's metre was sent as 4 (the metre-chip warning). timings are seconds spent in each phase.",
+  "description": "Each take is a 48 kHz 32-bit float stereo WAV file in the cache. caption_used is the description exactly as it was sent; bpm, time_signature (numerator) and keyscale are the values sent with it. metre_approximated is true when the song's metre was sent as 4 (the metre-chip warning). Each take was locked to the song (plan §8.5): measured_bpm and stretch_ratio (new ÷ old tempo, 1 when not stretched), measured_offset_s with alignment_strength (the normalised correlation it was measured with) and offset_s (the delay removed, 0 when below 20 ms or measured with a strength below 0.2), gain_db with the loudness and true peak after it. timings are seconds spent in each phase.",
   "type": "object",
   "properties": {
     "mode": { "enum": ["lego", "text_then_extract"] },
@@ -22,9 +22,17 @@
         "properties": {
           "path": { "type": "string", "minLength": 1 },
           "seed": { "type": "integer", "minimum": 0 },
-          "duration_s": { "type": "number", "minimum": 0 }
+          "duration_s": { "type": "number", "minimum": 0 },
+          "measured_bpm": { "type": ["number", "null"] },
+          "stretch_ratio": { "type": "number", "exclusiveMinimum": 0 },
+          "measured_offset_s": { "type": ["number", "null"] },
+          "alignment_strength": { "type": ["number", "null"] },
+          "offset_s": { "type": "number" },
+          "gain_db": { "type": "number" },
+          "loudness_lufs": { "type": ["number", "null"] },
+          "true_peak_dbtp": { "type": ["number", "null"] }
         },
-        "required": ["path", "seed", "duration_s"],
+        "required": ["path", "seed", "duration_s", "measured_bpm", "stretch_ratio", "measured_offset_s", "alignment_strength", "offset_s", "gain_db", "loudness_lufs", "true_peak_dbtp"],
         "additionalProperties": false
       }
     },

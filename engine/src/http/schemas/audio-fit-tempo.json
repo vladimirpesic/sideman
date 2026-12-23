@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "audio-fit-tempo.json",
+  "title": "Params of an audio.fit_tempo job (plan §8.5, Appendix D)",
+  "description": "Re-stretches an existing take from the tempo it was made at to the project's new tempo, without changing its pitch. take_path is a take in the cache or among the kept takes.",
+  "type": "object",
+  "properties": {
+    "take_path": { "type": "string", "minLength": 1 },
+    "from_bpm": { "type": "number", "exclusiveMinimum": 0, "maximum": 999 },
+    "to_bpm": { "type": "number", "exclusiveMinimum": 0, "maximum": 999 }
+  },
+  "required": ["take_path", "from_bpm", "to_bpm"],
+  "additionalProperties": false
+}

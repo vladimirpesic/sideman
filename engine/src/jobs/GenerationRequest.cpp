@@ -200,6 +200,7 @@ Result<GenerationRequest> GenerationRequest::fromParams(const json::Value& param
     for (std::int64_t take = 0; take < takes; ++take)
         request.seeds.push_back(seed + take);
 
+    request.targetLufs = params["target_lufs"].asNumber().value_or(request.targetLufs);
     if (const auto song = params["song_path"].asString())
         request.songPath = *song;
     if (const auto analysis = params["analysis_id"].asString())

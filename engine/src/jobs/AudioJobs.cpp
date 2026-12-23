@@ -2,7 +2,11 @@
 
 #include "ace/AceAdapter.h"
 #include "app/Log.h"
+#include "audio/KeyEstimator.h"
+#include "audio/Onsets.h"
+#include "audio/PostProcess.h"
 #include "audio/Resampler.h"
+#include "audio/Tempo.h"
 #include "audio/WavFile.h"
 #include "common/AtomicFile.h"
 #include "common/Json.h"
@@ -242,15 +246,52 @@ Result<void> checkPath(const AudioServices& services, const json::Value& params,
 
 // --- audio.analyze ------------------------------------------------------------------------------------------------
 
+// The key phase of audio.analyze (plan §6.4, §8.11): no model files needed; published as a partial result at once.
+Result<KeyEstimate> keyPhase(const AudioServices& services, const json::Value& params, const AudioBuffer& song,
+                             JobContext& context)
+{
+    context.setProgress("key", 0, 1);
+    std::vector<NoteEvent> notes;
+    if (const auto notesPath = params["notes_path"].asString())
+    {
+        const auto resolved = services.paths->existingFile(*notesPath);
+        if (!resolved.ok())
+            return resolved.error();
+        auto read = readNotesFile(resolved.value().file);
+        if (!read.ok())
+            return read.error();
+        notes = std::move(read).value();
+    }
+    KeyContext keyContext;
+    const auto bpm = params["bpm"].asNumber();
+    const auto metre = params["time_signature"].asString();
+    if (bpm && metre)
+    {
+        const auto slash = metre->find('/');
+        keyContext.bpm = bpm;
+        keyContext.quarterNotesPerBar = std::stod(metre->substr(0, slash)) * 4.0 / std::stod(metre->substr(slash + 1));
+    }
+    auto estimate = estimateKey(song, notes, keyContext);
+    context.publishPartial(R"({"key":)" + estimate.toJson() + "}");
+    context.setProgress("key", 1, 1);
+    return estimate;
+}
+
 Result<std::string> runAnalyze(AudioServices& services, const json::Value& params, JobContext& context)
 {
     const auto song = readSong(services, params["song_path"].asString().value_or(""));
     if (!song.ok())
         return song.error();
+    const auto key = keyPhase(services, params, song.value(), context);
+    if (!key.ok())
+        return key.error();
     const auto analysisId = juce::Uuid().toDashedString().toLowerCase().toStdString();
     const json::Writer writer;
     auto root = writer.root();
-    root.set("analysis_id", analysisId).set("duration_s", song.value().seconds());
+    const auto keyDocument = json::Document::parse(key.value().toJson());
+    root.set("analysis_id", analysisId)
+        .set("duration_s", song.value().seconds())
+        .set("key", keyDocument.value().root());
 
     const auto choice = currentChoice(services, context);
     if (!choice.ok())
@@ -491,6 +532,44 @@ Result<std::vector<AudioBuffer>> generateWithoutSong(const AudioServices& servic
     return takes;
 }
 
+void setOptional(json::Node& node, std::string_view name, const std::optional<double>& value)
+{
+    if (value)
+        node.set(name, *value);
+    else
+        node.setNull(name);
+}
+
+// Locks every take to the song (plan §8.5, ADR-047): tempo, alignment (over a song only, with its audio), length,
+// loudness.
+Result<std::vector<PostProcessReport>> lockToSong(const AudioServices& services, const GenerationRequest& request,
+                                                  std::vector<AudioBuffer>& takes, JobContext& context,
+                                                  Timings& timings)
+{
+    const auto started = std::chrono::steady_clock::now();
+    std::optional<OnsetEnvelope> songOnsets;
+    if (request.mode == GenerationRequest::Mode::lego && request.songPath)
+    {
+        const auto song = readSong(services, *request.songPath);
+        if (song.ok())
+            songOnsets = onsetEnvelope(song.value());
+    }
+    const PostProcessTarget target{.bpm = static_cast<double>(request.bpm),
+                                   .durationSeconds = request.durationSeconds,
+                                   .targetLufs = request.targetLufs,
+                                   .ceilingDbtp = -1.0};
+    std::vector<PostProcessReport> reports;
+    for (std::size_t i = 0; i < takes.size(); ++i)
+    {
+        if (context.cancelled())
+            return cancelledError();
+        context.setProgress("locking", static_cast<std::int64_t>(i), static_cast<std::int64_t>(takes.size()));
+        reports.push_back(postProcess(takes[i], songOnsets ? &*songOnsets : nullptr, target));
+    }
+    timings.add("locking", secondsSince(started));
+    return reports;
+}
+
 Result<std::string> runGenerate(AudioServices& services, const json::Value& params, JobContext& context)
 {
     const auto started = std::chrono::steady_clock::now();
@@ -505,11 +584,14 @@ Result<std::string> runGenerate(AudioServices& services, const json::Value& para
         return configured.error();
 
     Timings timings;
-    const auto takes = request.value().mode == GenerationRequest::Mode::lego
-                           ? generateOverSong(services, request.value(), choice.value(), context, timings)
-                           : generateWithoutSong(services, request.value(), choice.value(), context, timings);
+    auto takes = request.value().mode == GenerationRequest::Mode::lego
+                     ? generateOverSong(services, request.value(), choice.value(), context, timings)
+                     : generateWithoutSong(services, request.value(), choice.value(), context, timings);
     if (!takes.ok())
         return takes.error();
+    const auto reports = lockToSong(services, request.value(), takes.value(), context, timings);
+    if (!reports.ok())
+        return reports.error();
     const auto paths = writeTakes(services, context.jobId(), takes.value());
     if (!paths.ok())
         return paths.error();
@@ -532,15 +614,74 @@ Result<std::string> runGenerate(AudioServices& services, const json::Value& para
     auto list = root.setArray("takes");
     for (std::size_t i = 0; i < paths.value().size(); ++i)
     {
-        list.appendObject()
-            .set("path", paths.value()[i])
+        const auto& report = reports.value()[i];
+        auto take = list.appendObject();
+        take.set("path", paths.value()[i])
             .set("seed", generated.seeds[i])
             .set("duration_s", takes.value()[i].seconds());
+        setOptional(take, "measured_bpm", report.measuredBpm);
+        take.set("stretch_ratio", report.stretchRatio);
+        setOptional(take, "measured_offset_s", report.measuredOffsetSeconds);
+        setOptional(take, "alignment_strength", report.alignmentStrength);
+        take.set("offset_s", report.appliedOffsetSeconds).set("gain_db", report.gainDb);
+        setOptional(take, "loudness_lufs", report.loudnessLufs);
+        setOptional(take, "true_peak_dbtp", report.truePeakDbtp);
     }
     auto phaseTimes = root.setObject("timings");
     for (const auto& [phase, seconds] : timings.phases)
         phaseTimes.set(phase, seconds);
     phaseTimes.set("total", secondsSince(started));
+    return writer.toString();
+}
+
+// --- audio.fit_tempo ----------------------------------------------------------------------------------------------
+
+// "100" or "99.5": a tempo as part of a file name.
+std::string tempoText(double bpm)
+{
+    auto text = juce::String(bpm, 2);
+    while (text.containsChar('.') && (text.endsWithChar('0') || text.endsWithChar('.')))
+        text = text.dropLastCharacters(1);
+    return text.toStdString();
+}
+
+Result<std::string> runFitTempo(AudioServices& services, const json::Value& params, JobContext& context)
+{
+    const auto resolved = services.paths->existingFile(params["take_path"].asString().value_or(""));
+    if (!resolved.ok())
+        return resolved.error();
+    const auto take = readWav(resolved.value().file);
+    if (!take.ok())
+        return take.error();
+    const auto from = params["from_bpm"].asNumber().value_or(0.0);
+    const auto to = params["to_bpm"].asNumber().value_or(0.0);
+    context.setProgress("fitting", 0, 1);
+    const double ratio = to / from;
+    const auto fitted = changeTempo(take.value(), ratio);
+    if (context.cancelled())
+        return cancelledError();
+
+    // Beside a kept take (plan §8.6), else in the job's results folder.
+    const auto name =
+        resolved.value().file.getFileNameWithoutExtension() + "-" + juce::String(tempoText(to)) + "bpm.wav";
+    juce::File folder = resolved.value().file.getParentDirectory();
+    if (resolved.value().root != PathGuard::Root::takes)
+    {
+        folder = services.cache->resultsFolder(context.jobId());
+        if (!folder.createDirectory())
+            return makeError("write_failed", "Cannot create " + folder.getFullPathName().toStdString());
+    }
+    const auto target = services.paths->outputFile(folder.getChildFile(name).getFullPathName().toStdString());
+    if (!target.ok())
+        return target.error();
+    if (const auto written = writeWavFloat(target.value(), fitted); !written.ok())
+        return written.error();
+    context.setProgress("fitting", 1, 1);
+    const json::Writer writer;
+    writer.root()
+        .set("take_path", target.value().getFullPathName().toStdString())
+        .set("ratio", ratio)
+        .set("duration_s", fitted.seconds());
     return writer.toString();
 }
 
@@ -565,7 +706,12 @@ Result<void> registerAudioJobs(Scheduler& scheduler, AudioServices& services)
     auto analyze = jobType(
         "audio.analyze", Worker::light, "audio-analyze.json",
         [&services](json::Value params, JobContext& context) { return runAnalyze(services, params, context); },
-        [&services](const json::Value& params) { return checkPath(services, params, "song_path"); });
+        [&services](const json::Value& params) -> Result<void>
+        {
+            if (const auto song = checkPath(services, params, "song_path"); !song.ok())
+                return song;
+            return checkPath(services, params, "notes_path");
+        });
     if (!analyze.ok())
         return analyze.error();
     if (const auto added = scheduler.registerType(std::move(analyze).value()); !added.ok())
@@ -577,6 +723,15 @@ Result<void> registerAudioJobs(Scheduler& scheduler, AudioServices& services)
         [&services](const json::Value& params) { return checkPath(services, params, "song_path"); });
     if (!generate.ok())
         return generate.error();
-    return scheduler.registerType(std::move(generate).value());
+    if (const auto added = scheduler.registerType(std::move(generate).value()); !added.ok())
+        return added;
+
+    auto fitTempo = jobType(
+        "audio.fit_tempo", Worker::light, "audio-fit-tempo.json",
+        [&services](json::Value params, JobContext& context) { return runFitTempo(services, params, context); },
+        [&services](const json::Value& params) { return checkPath(services, params, "take_path"); });
+    if (!fitTempo.ok())
+        return fitTempo.error();
+    return scheduler.registerType(std::move(fitTempo).value());
 }
 } // namespace sideman::engine

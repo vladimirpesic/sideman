@@ -1,7 +1,10 @@
 // T3 test of the audio jobs (task P3.3, plan §10.2): the real engine with the real model files analyses a fixture
-// song and plays a bass part over it, reusing the analysis, through its HTTP API. The models come from
-// SIDEMAN_TEST_MODELS_DIR or Sideman's models folder and must hold the sets the engine chooses for this computer.
+// song and plays a bass part over it, reusing the analysis, and a drum part over the song without its drums, through
+// its HTTP API. The models come from SIDEMAN_TEST_MODELS_DIR or Sideman's models folder and must hold the sets the
+// engine chooses for this computer.
 
+#include "audio/Onsets.h"
+#include "audio/PostProcess.h"
 #include "audio/WavFile.h"
 #include "common/Json.h"
 #include "common/StorageLocations.h"
@@ -12,7 +15,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <functional>
 #include <set>
 #include <string>
 
@@ -59,6 +64,25 @@ sideman::json::Document finish(const Engine& engine, const std::string& job, std
         if (state == "succeeded" || state == "failed" || state == "cancelled")
             return status;
     }
+}
+
+// The blues fixture's stems without its drums, mixed.
+sideman::engine::AudioBuffer songWithoutDrums()
+{
+    const auto stems = juce::File(SIDEMAN_TEST_FIXTURES_DIRECTORY).getChildFile("songs/blues_01/stems");
+    auto mix = sideman::engine::readWav(stems.getChildFile("bass.wav"));
+    REQUIRE(mix.ok());
+    for (const auto* name : {"guitar.wav", "keyboard.wav"})
+    {
+        const auto stem = sideman::engine::readWav(stems.getChildFile(name));
+        REQUIRE(stem.ok());
+        REQUIRE(stem.value().channels == mix.value().channels);
+        REQUIRE(stem.value().sampleRate == mix.value().sampleRate);
+        auto& samples = mix.value().samples;
+        samples.resize(std::min(samples.size(), stem.value().samples.size()));
+        std::ranges::transform(samples, stem.value().samples, samples.begin(), std::plus<>());
+    }
+    return std::move(mix).value();
 }
 
 void expectResult(const sideman::json::Document& status, const char* schemaName)
@@ -115,11 +139,74 @@ TEST_CASE("The engine listens to a song and plays a part over it", "[realmodel][
     CHECK(generating.contains("rendering"));
     CHECK_FALSE(generating.contains("reading")); // the analysis' encoding of the song was reused
 
+    // Locked to the song (plan §8.5): measured tempo, at the target loudness or with its peak at the ceiling.
+    const auto locked = result["takes"].at(0);
+    INFO("take report: " << locked.toJson());
+    CHECK(locked["stretch_ratio"].asNumber().value_or(0) > 0.9);
+    const auto loudness = locked["loudness_lufs"].asNumber().value_or(0);
+    const auto peak = locked["true_peak_dbtp"].asNumber().value_or(0);
+    CHECK(peak <= -0.99);
+    CHECK((std::abs(loudness - -18.0) <= 0.3 || std::abs(peak - -1.0) <= 0.01));
+
     const auto take = juce::File(juce::String(result["takes"].at(0)["path"].asString().value_or("")));
     CHECK(take.isAChildOf(locations.value().cache.getChildFile("results")));
     const auto audio = sideman::engine::readWav(take);
     REQUIRE(audio.ok());
     CHECK(audio.value().sampleRate == 48'000);
     CHECK(audio.value().channels == 2);
-    CHECK(std::abs(audio.value().seconds() - 20.0) < 0.1);
+    CHECK(std::abs(audio.value().seconds() - 20.0) < 0.001); // cut to the song's length
+    // The offset is removed only when it was measured clearly (ADR-047): at least 20 ms, with a normalised correlation
+    // of at least 0.2. A bass part against a whole mix often correlates less; its alignment is checked with drums.
+    const auto measured = locked["measured_offset_s"].asNumber();
+    const auto strength = locked["alignment_strength"].asNumber();
+    REQUIRE(measured.has_value());
+    REQUIRE(strength.has_value());
+    const bool clear = std::abs(measured.value_or(0)) >= 0.020 && strength.value_or(0) >= 0.2;
+    CHECK(std::abs(locked["offset_s"].asNumber().value_or(-1) - (clear ? measured.value_or(0) : 0.0)) < 1e-9);
+}
+
+TEST_CASE("A drum part over a song without its drums lands on its onsets", "[realmodel][jobs]")
+{
+    const auto models = developerModels(); // before the storage folders point at the test's temporary folder
+    ScopedTestStorage storage;
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
+    REQUIRE(locations.ok());
+    const EngineGuard guard{locations.value()};
+    const auto connection = makeLauncher(locations.value()).connect(neverStop);
+    REQUIRE(connection.ok());
+    const Engine engine{.port = connection.value().discovery.port, .token = connection.value().discovery.token};
+
+    const auto withoutDrums = songWithoutDrums();
+    const auto song = locations.value().cache.getChildFile("inputs/0d8e6f4a-2c1b-4a3e-9f5d-7b6c8e9a0f1d/song.wav");
+    REQUIRE(song.getParentDirectory().createDirectory());
+    REQUIRE(sideman::engine::writeWavFloat(song, withoutDrums).ok());
+    const auto songPath = "\"" + song.getFullPathName().replace("\\", "\\\\").toStdString() + "\"";
+
+    std::set<std::string> generating;
+    const auto generation =
+        finish(engine,
+               submit(engine, R"({"type":"audio.generate","params":{"mode":"lego","track":"drums",)"
+                              R"("caption":"tight acoustic drum kit, shuffle groove, steady backbeat, blues",)"
+                              R"("song_path":)"
+                                  + songPath
+                                  + R"(,"duration_s":20,"bpm":144,"time_signature":"4/4","keyscale":"A major",)"
+                                    R"("quality":"draft","steps":8,"seed":7,"takes":1}})"),
+               generating);
+    expectResult(generation, "audio-generate-result.json");
+    CHECK(generating.contains("reading")); // without an analysis the song is encoded for the job
+    const auto locked = generation.root()["result"]["takes"].at(0);
+    INFO("take report: " << locked.toJson());
+    const auto take = sideman::engine::readWav(juce::File(juce::String(locked["path"].asString().value_or(""))));
+    REQUIRE(take.ok());
+
+    // After locking, the take's onsets sit on the song's within 20 ms (plan §10.2 T3), measured as the post-processing
+    // does (within half a sixteenth note) and clearly: a drum part correlates with a song's onsets (ADR-047).
+    const auto residual =
+        sideman::engine::alignTake(withoutDrums, take.value(), sideman::engine::alignmentWindowSeconds(144));
+    REQUIRE(residual.has_value());
+    const auto measured = residual.value_or(sideman::engine::Alignment{});
+    INFO("residual " << measured.delaySeconds << " s, strength " << measured.strength);
+    CHECK(measured.strength >= 0.2);
+    CHECK(std::abs(measured.delaySeconds) < 0.020);
 }

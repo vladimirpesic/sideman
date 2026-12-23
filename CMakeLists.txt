@@ -50,6 +50,7 @@ if(SIDEMAN_BUILD_TESTS)
     include(cmake/Testing.cmake)
 endif()
 
+add_subdirectory(notation)
 add_subdirectory(plugins)
 if(SIDEMAN_BUILD_ENGINE)
     add_subdirectory(engine)

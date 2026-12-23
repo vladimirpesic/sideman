@@ -2,11 +2,29 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "audio-analyze.json",
   "title": "Params of an audio.analyze job (plan §6.4, Appendix D)",
-  "description": "song_path names a song capture inside the cache (48 kHz WAV).",
+  "description": "song_path names a song capture (48 kHz WAV) inside the allowed folders; notes_path the MIDI notes of the grabbed tracks (notes.json, plan §8.5), used by the key estimator. bpm and time_signature are the host's at the song's start, for the bars of the key timeline.",
   "type": "object",
   "properties": {
-    "song_path": { "type": "string", "minLength": 1 }
+    "song_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "notes_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bpm": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 999
+    },
+    "time_signature": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]?/[1-9][0-9]?$"
+    }
   },
-  "required": ["song_path"],
+  "required": [
+    "song_path"
+  ],
   "additionalProperties": false
 }
