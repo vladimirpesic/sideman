@@ -888,6 +888,11 @@ void Session::timerCallback()
         finishListening();
         return;
     }
+    // The host prepared playback at another rate (or for the first time since the take was loaded): the take plays at
+    // the new rate from now on.
+    if (constexpr double rateTolerance = 0.5;
+        store.find(active) != nullptr && hostRate() > 0.0 && std::abs(hostRate() - loadedRate) > rateTolerance)
+        loadActiveTake();
     // Waiting → listening happens on the audio thread, and the project's tempo can change at any time: tell the editor.
     const auto tempos = tempoState();
     if (const auto now = listenState(); now != lastListenState || tempos != lastTempoState)
@@ -911,6 +916,7 @@ void Session::setActiveTake(const std::string& id)
 void Session::loadActiveTake()
 {
     const auto* take = store.find(active);
+    loadedRate = hostRate(); // also when the file is missing: it is tried again only when the rate changes
     if (take == nullptr)
     {
         player.setTake(nullptr);

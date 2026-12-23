@@ -343,7 +343,8 @@ private:
     std::string projectId;
     TakeStore store;
     std::string active;
-    SessionState saved; // what the project holds
+    double loadedRate = 0.0; // the host rate when the active take was loaded (0: the host had none yet)
+    SessionState saved;      // what the project holds
     juce::SharedResourcePointer<Preferences> preferences;
 };
 } // namespace sideman

@@ -208,6 +208,7 @@ if(SIDEMAN_BUILD_PLUGINS AND SIDEMAN_BUILD_ENGINE)
         SOURCES
             integration/ModelSetupDeleteTests.cpp
             integration/SessionNotesTests.cpp
+            integration/SessionPlaybackTests.cpp
             ../sideman/ModelSetup.cpp
             ../sideman/Preferences.cpp
             ../sideman/Session.cpp
