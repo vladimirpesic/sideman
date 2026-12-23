@@ -39,6 +39,10 @@ class HeaderBar final
 {
 public:
     HeaderBar(SidemanCore& sidemanCore, ModelSetup& modelSetup);
+
+    // The Settings button was pressed.
+    void onSettings(std::function<void()> handler) { settingsPressed = std::move(handler); }
+
     ~HeaderBar() override;
 
     HeaderBar(const HeaderBar&) = delete;
@@ -55,6 +59,8 @@ private:
     SidemanCore& core;
     ModelSetup& setup;
     ui::SidemanButton restart;
+    ui::SidemanButton settings;
+    std::function<void()> settingsPressed;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
 
@@ -102,6 +108,46 @@ private:
     bool showDetails = false;
     bool enoughSpace = true;
     juce::Rectangle<int> textArea;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
+
+// Settings (UX_SPEC §6.13; task P7.7): a slide-over from the right edge under the header with the sound engine's
+// components, Performance (the engine's settings), Takes, Appearance and About. Esc or × closes it.
+class SettingsPanel final
+    : public juce::Component
+    , private juce::ChangeListener
+{
+public:
+    SettingsPanel(ModelSetup& modelSetup, SidemanCore& sidemanCore, Session& songSession, ui::Toast& toasts);
+    ~SettingsPanel() override;
+
+    SettingsPanel(const SettingsPanel&) = delete;
+    SettingsPanel& operator=(const SettingsPanel&) = delete;
+    SettingsPanel(SettingsPanel&&) = delete;
+    SettingsPanel& operator=(SettingsPanel&&) = delete;
+
+    static constexpr int width = 360;
+
+    // Called when × or Esc closes it.
+    void onClose(std::function<void()> handler) { closed = std::move(handler); }
+
+    // Reads the engine's settings again (when the panel opens).
+    void refresh();
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    bool keyPressed(const juce::KeyPress& key) override;
+
+private:
+    class Body;
+
+    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+
+    ModelSetup& setup;
+    std::function<void()> closed;
+    std::unique_ptr<Body> body;
+    juce::Viewport viewport;
+    ui::SidemanButton close;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
 

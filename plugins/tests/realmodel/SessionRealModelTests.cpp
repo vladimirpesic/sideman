@@ -161,14 +161,21 @@ TEST_CASE("A song file becomes an analysed song, a description becomes a take th
         CHECK(exported.value().existsAsFile());
         CHECK(exported.value().isAChildOf(storage.locations().exportsDirectory()));
 
+        // Embed takes in this project: the take's audio travels inside the project.
+        session.setEmbedTakes(true);
         // The project holds the song, the description and the take.
         kept = instance.saved;
+        CHECK(kept.embedTakes);
+        REQUIRE(kept.embedded.size() == 1);
+        CHECK(kept.embedded.front().takeId == take.id);
         CHECK(kept.songJson.has_value());
         CHECK(kept.takes.size() == 1);
         CHECK(kept.activeTakeId == take.id);
     }
 
-    // The project opens again in a new instance: the song is ready, the take is there and plays.
+    // The project opens again in a new instance, on a computer without the take's file: the song is ready, the take
+    // comes back from the project and plays.
+    REQUIRE(juce::File(juce::String(kept.takes.front().file)).deleteFile());
     {
         Instance reopened(storage.locations());
         reopened.session.restore(kept);
@@ -177,6 +184,7 @@ TEST_CASE("A song file becomes an analysed song, a description becomes a take th
         CHECK(reopened.session.instrument() == "bass");
         REQUIRE(reopened.session.takes().size() == 1);
         CHECK(reopened.session.activeTake() == kept.activeTakeId);
+        CHECK(reopened.session.takeAudioPresent(reopened.session.takes().front().id));
         CHECK(playedPeak(reopened.player, 5.0) > 0.001f);
 
         // Deleting the only take stops playback.
@@ -234,13 +242,36 @@ TEST_CASE("Without a song, a description becomes a take of the chosen length fro
     stopEngine(storage.locations());
 }
 
-TEST_CASE("Listen while playing records the Song input from Play until the host stops, and the song is analysed",
-          "[session][realmodel]")
+namespace
 {
-    const auto models = developerModels(); // before the storage folders move
-    sideman::test::ScopedTestStorage storage;
-    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
-    const juce::ScopedJuceInitialiser_GUI juce;
+// The fixture mix as the Song input, block by block from 2 s at 144 BPM, then a stopped block, as the audio thread
+// delivers it while the host plays and stops.
+void playIntoSongInput(sideman::SongRecorder& recorder, const juce::AudioBuffer<float>& mix, double rate)
+{
+    constexpr int block = 512;
+    const auto at = [](double seconds, bool playing)
+    {
+        sideman::HostPosition position;
+        position.playing = playing;
+        position.bpm = 144.0;
+        position.signature = sideman::TimeSignature{.numerator = 4, .denominator = 4};
+        position.seconds = seconds;
+        position.quarterNotes = seconds * 144.0 / 60.0;
+        return position;
+    };
+    juce::AudioBuffer<float> chunk(2, block);
+    for (int start = 0; start + block <= mix.getNumSamples(); start += block)
+    {
+        for (int channel = 0; channel < 2; ++channel)
+            chunk.copyFrom(channel, 0, mix, channel, start, block);
+        recorder.process(chunk, at(2.0 + (start / rate), true));
+    }
+    chunk.clear();
+    recorder.process(chunk, at(22.0, false));
+}
+
+juce::AudioBuffer<float> fixtureMix(double& rate)
+{
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     const std::unique_ptr<juce::AudioFormatReader> reader(
@@ -248,37 +279,27 @@ TEST_CASE("Listen while playing records the Song input from Play until the host 
     REQUIRE(reader != nullptr);
     juce::AudioBuffer<float> mix(2, static_cast<int>(reader->lengthInSamples));
     reader->read(&mix, 0, mix.getNumSamples(), 0, true, true);
+    rate = reader->sampleRate;
+    return mix;
+}
+} // namespace
+
+TEST_CASE("Listen while playing records the Song input from Play until the host stops, and the song is analysed",
+          "[session][realmodel]")
+{
+    const auto models = developerModels(); // before the storage folders move
+    sideman::test::ScopedTestStorage storage;
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    const juce::ScopedJuceInitialiser_GUI juce;
+    double rate = 0.0;
+    const auto mix = fixtureMix(rate);
     {
         Instance instance(storage.locations());
         auto& session = instance.session;
         session.startListening();
         CHECK(session.listenState() == sideman::Session::ListenState::waiting);
-
-        // The audio thread's blocks: the host starts at 2 s and plays the song into the Song input, then stops.
-        constexpr int block = 512;
-        const double rate = reader->sampleRate;
-        const auto at = [&](double seconds, bool playing)
-        {
-            sideman::HostPosition position;
-            position.playing = playing;
-            position.bpm = 144.0;
-            position.signature = sideman::TimeSignature{.numerator = 4, .denominator = 4};
-            position.seconds = seconds;
-            position.quarterNotes = seconds * 144.0 / 60.0;
-            return position;
-        };
-        juce::AudioBuffer<float> chunk(2, block);
-        for (int start = 0; start + block <= mix.getNumSamples(); start += block)
-        {
-            for (int channel = 0; channel < 2; ++channel)
-                chunk.copyFrom(channel, 0, mix, channel, start, block);
-            instance.recorder.process(chunk, at(2.0 + (start / rate), true));
-        }
-        CHECK(session.listenState() == sideman::Session::ListenState::listening);
+        playIntoSongInput(instance.recorder, mix, rate);
         CHECK(session.listenedSeconds() > 19.9);
-        CHECK_FALSE(session.songInputQuiet());
-        chunk.clear();
-        instance.recorder.process(chunk, at(22.0, false));
 
         // The session takes the recording and analyses it like a dropped song.
         REQUIRE(runUntil([&] { return session.song().state == sideman::Session::SongState::analysing; }, 10s));

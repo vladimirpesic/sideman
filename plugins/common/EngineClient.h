@@ -79,6 +79,7 @@ public:
     // status succeeds.
     [[nodiscard]] Result<std::string> get(const std::string& path) const;
     [[nodiscard]] Result<std::string> post(const std::string& path, const std::string& body) const;
+    [[nodiscard]] Result<std::string> put(const std::string& path, const std::string& body) const;
 
 private:
     int enginePort;

@@ -14,11 +14,13 @@ sideman_add_catch2_tests(sideman-common-tests
         unit/MotionTests.cpp
         unit/JsonTests.cpp
         unit/ModelSetupTests.cpp
+        unit/PreferencesTests.cpp
         unit/SongRecorderTests.cpp
         unit/StorageLocationsTests.cpp
         unit/TakePlayerTests.cpp
         unit/TakeStateTests.cpp
         ../sideman/ModelSetup.cpp
+        ../sideman/Preferences.cpp
         ../sideman/SidemanCore.cpp
         ../sideman/SongRecorder.cpp
         ../sideman/TakeEmbedding.cpp
@@ -195,16 +197,18 @@ if(SIDEMAN_BUILD_PLUGINS)
 endif()
 
 # T3 real-model test of the plugin's session (plan §10.2): the plugin's Session, SidemanCore and TakePlayer with the
-# real engine and the real model files (ctest -L realmodel).
-if(SIDEMAN_BUILD_PLUGINS)
+# real engine and the real model files (ctest -L realmodel); only where this build makes the engine.
+if(SIDEMAN_BUILD_PLUGINS AND SIDEMAN_BUILD_ENGINE)
     sideman_add_catch2_tests(sideman-plugin-realmodel-tests
         LABEL realmodel
         PREFIX plugin
         SOURCES
             realmodel/SessionRealModelTests.cpp
+            ../sideman/Preferences.cpp
             ../sideman/Session.cpp
             ../sideman/SidemanCore.cpp
             ../sideman/SongRecorder.cpp
+            ../sideman/TakeEmbedding.cpp
             ../sideman/TakePlayer.cpp
         LIBRARIES
             sideman-common

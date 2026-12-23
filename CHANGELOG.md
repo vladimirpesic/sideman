@@ -137,6 +137,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   write a 24-bit WAV at the host's rate named after the instrument, tempo, key and take; in REAPER *Place on track*
   (copied into the project's media folder, one undo step) and ▶ play from the take's start; a toast when a
   generation is cancelled instead of an error.
+- Settings (P7.7, in progress): a slide-over from the header with the sound engine's folder and components (status,
+  Download, Repair, total on disk), the device, default quality and memory budget, *Hear the first take
+  automatically*, *Embed takes in this project* (a project opens complete on another computer), theme (dark,
+  light, match system), Reduce motion & effects, the version, the licence notices and *Copy diagnostics*. New
+  windows start with this computer's quality and number of takes; computers with little memory are held to
+  60-second parts with the reason shown.
 - UI kit (P6.5, in progress): Sideman's own look in a dark and a light theme with the Inter typeface and Sideman's
   icons, the balance dots, buttons, description check line, description chips, segmented controls, toggles, sliders, song chips, instrument tiles, suggestion cards, the progress ring, the phase list and banners
   (screen readers hear whether chips, toggles and segments are on); effects step down by themselves when the

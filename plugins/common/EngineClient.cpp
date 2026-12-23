@@ -172,6 +172,15 @@ Result<std::string> EngineClient::post(const std::string& path, const std::strin
     return result->body;
 }
 
+Result<std::string> EngineClient::put(const std::string& path, const std::string& body) const
+{
+    auto client = makeClient(enginePort, token);
+    const auto result = client.Put(path, body, "application/json");
+    if (!result || !succeeded(result->status))
+        return errorFrom(result);
+    return result->body;
+}
+
 Result<JobStatus> jobStatusFromJson(std::string_view text)
 {
     auto parsed = json::Document::parse(text);

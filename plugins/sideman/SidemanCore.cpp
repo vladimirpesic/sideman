@@ -183,10 +183,20 @@ void SidemanCore::restart()
 // The job tracker's way to the engine: finds or starts it like connect(), and keeps the status up to date.
 void SidemanCore::get(std::string path, ResponseHandler done)
 {
-    post(std::move(path), {}, std::move(done));
+    request(Method::get, std::move(path), {}, std::move(done));
 }
 
 void SidemanCore::post(std::string path, std::string body, ResponseHandler done)
+{
+    request(Method::post, std::move(path), std::move(body), std::move(done));
+}
+
+void SidemanCore::put(std::string path, std::string body, ResponseHandler done)
+{
+    request(Method::put, std::move(path), std::move(body), std::move(done));
+}
+
+void SidemanCore::request(Method method, std::string path, std::string body, ResponseHandler done)
 {
     std::optional<EngineClient> current;
     {
@@ -194,11 +204,25 @@ void SidemanCore::post(std::string path, std::string body, ResponseHandler done)
         current = client;
     }
     requests.addJob(
-        [current, path = std::move(path), body = std::move(body), done = std::move(done), flag = alive]() mutable
+        [method, current, path = std::move(path), body = std::move(body), done = std::move(done),
+         flag = alive]() mutable
         {
             auto result = Result<std::string>(makeError("engine_not_running", "The sound engine is not running."));
             if (current.has_value())
-                result = body.empty() ? current->get(path) : current->post(path, body);
+            {
+                switch (method)
+                {
+                case Method::get:
+                    result = current->get(path);
+                    break;
+                case Method::post:
+                    result = current->post(path, body);
+                    break;
+                case Method::put:
+                    result = current->put(path, body);
+                    break;
+                }
+            }
             juce::MessageManager::callAsync(
                 [done = std::move(done), result = std::move(result), flag]() mutable
                 {

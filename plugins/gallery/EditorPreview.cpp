@@ -4,16 +4,35 @@
 //
 //   sideman-editor-preview                 opens the window
 //   sideman-editor-preview --render PNG    opens it, waits for the engine and the suggestions, writes it at 200 %
+//   … --settings                           opens Settings first
 
 #include "SidemanProcessor.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
+#include <vector>
 
 namespace
 {
 constexpr int settleMs = 8000;
+
+// The button labelled `label` anywhere in `root`.
+juce::Button* findButton(juce::Component& root, const juce::String& label)
+{
+    std::vector<juce::Component*> pending{&root};
+    while (!pending.empty())
+    {
+        auto* component = pending.back();
+        pending.pop_back();
+        if (auto* button = dynamic_cast<juce::Button*>(component);
+            button != nullptr && (button->getTitle() == label || button->getButtonText() == label))
+            return button;
+        for (auto* child : component->getChildren())
+            pending.push_back(child);
+    }
+    return nullptr;
+}
 
 class PreviewApplication final : public juce::JUCEApplication
 {
@@ -34,6 +53,11 @@ public:
         window->setResizable(true, false);
         window->centreWithSize(window->getWidth(), window->getHeight());
         window->setVisible(true);
+        if (arguments.contains("--settings"))
+        {
+            if (auto* settings = findButton(*window->getContentComponent(), "Settings"))
+                settings->triggerClick();
+        }
         const auto at = arguments.indexOf("--render");
         if (at < 0)
             return;

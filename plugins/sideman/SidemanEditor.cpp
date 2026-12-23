@@ -31,7 +31,13 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
     , generate(owner.model(), owner.core(), owner.setup(), toast)
     , takes(owner.model(), owner.parameters(), toast)
     , welcome(owner.setup())
+    , settings(owner.setup(), owner.core(), owner.model(), toast)
 {
+    header.onSettings([this] { showSettings(!settingsOpen); });
+    settings.onClose([this] { showSettings(false); });
+    addChildComponent(settings);
+    preferences->changes().addChangeListener(this);
+    applyPreferences();
     setLookAndFeel(&look);
     for (auto* region : std::initializer_list<juce::Component*>{&header, &listen, &describe, &generate, &takes})
         addAndMakeVisible(region);
@@ -47,6 +53,7 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
 
 SidemanEditor::~SidemanEditor()
 {
+    preferences->changes().removeChangeListener(this);
     setup.changes().removeChangeListener(this);
     core.setEngineWatched(false);
     setLookAndFeel(nullptr);
@@ -99,14 +106,48 @@ void SidemanEditor::resized()
     generate.setBounds(body(regions.generate));
     takes.setBounds(body(regions.takes));
     welcome.setBounds(regions.listen.getUnion(regions.describe));
+    // Settings slides over from the right edge, under the header (UX_SPEC §3.3).
+    settings.setBounds(getLocalBounds()
+                           .withTrimmedTop(regions.header.getBottom())
+                           .removeFromRight(std::min(SettingsPanel::width, getWidth())));
     // Toasts: bottom centre, above the tray.
     const int toastWidth = std::min(toast.idealWidth(), getWidth() - (2 * padding));
     toast.setBounds(juce::Rectangle<int>(toastWidth, ui::Toast::height)
                         .withCentre({getWidth() / 2, regions.takes.getY() - (ui::Toast::height / 2) - padding}));
 }
 
-void SidemanEditor::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
+void SidemanEditor::showSettings(bool show)
 {
+    settingsOpen = show;
+    if (show)
+        settings.refresh();
+    settings.setVisible(show);
+    if (show)
+    {
+        settings.toFront(true);
+        toast.toFront(false);
+    }
+}
+
+void SidemanEditor::applyPreferences()
+{
+    const auto& values = preferences->values();
+    const bool dark =
+        values.theme == Preferences::Theme::dark
+        || (values.theme == Preferences::Theme::matchSystem && juce::Desktop::getInstance().isDarkModeActive());
+    look.setTheme(dark ? ui::tokens::dark : ui::tokens::light);
+    look.setReduceMotion(ui::reduceMotion(values.reduceMotion, ui::systemPrefersReducedMotion()));
+    sendLookAndFeelChange();
+    repaint();
+}
+
+void SidemanEditor::changeListenerCallback(juce::ChangeBroadcaster* source)
+{
+    if (source == &preferences->changes())
+    {
+        applyPreferences();
+        return;
+    }
     if (const auto done = setup.takeCompletion())
     {
         const juce::File folder(juce::String(done->folder));

@@ -74,6 +74,7 @@ public:
     using ResponseHandler = std::function<void(Result<std::string>)>;
     void get(std::string path, ResponseHandler done);
     void post(std::string path, std::string body, ResponseHandler done);
+    void put(std::string path, std::string body, ResponseHandler done);
 
     // Sends a change message (on the message thread) whenever a job changes.
     [[nodiscard]] juce::ChangeBroadcaster& jobsBroadcaster() noexcept { return jobBroadcaster; }
@@ -92,6 +93,14 @@ private:
         restart
     };
 
+    enum class Method
+    {
+        get,
+        post,
+        put,
+    };
+
+    void request(Method method, std::string path, std::string body, ResponseHandler done);
     void run() override;
     void connect(EngineState whileConnecting);
     void restart();

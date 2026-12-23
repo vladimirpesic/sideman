@@ -18,6 +18,11 @@ public:
 
     void setReduceMotion(bool reduced) noexcept { reducedMotion = reduced; }
 
+    // Choice lists and menus in the body type (Settings).
+    juce::Font getComboBoxFont(juce::ComboBox& box) override;
+    juce::Font getPopupMenuFont() override;
+    void positionComboBoxText(juce::ComboBox& box, juce::Label& label) override;
+
     [[nodiscard]] const Palette& palette() const noexcept { return colours; }
 
     [[nodiscard]] const tokens::Theme& theme() const noexcept { return *current; }

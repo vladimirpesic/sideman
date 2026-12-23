@@ -69,7 +69,14 @@ HeaderBar::HeaderBar(SidemanCore& sidemanCore, ModelSetup& modelSetup)
     : core(sidemanCore)
     , setup(modelSetup)
     , restart(ui::SidemanButton::Kind::text, utf8(strings::engine::restart))
+    , settings(ui::SidemanButton::Kind::icon, utf8(strings::settings::open), ui::tokens::icons::settings)
 {
+    settings.onClick = [this]
+    {
+        if (settingsPressed)
+            settingsPressed();
+    };
+    addAndMakeVisible(settings);
     restart.setTooltip(utf8(strings::engine::restart) + "\n" + utf8(strings::engine::restartDescription));
     restart.onClick = [this]
     {
@@ -104,6 +111,7 @@ void HeaderBar::paint(juce::Graphics& g)
 
     const auto [text, colour] = statusOf(core.engineStatus(), setup, palette);
     const juce::Font font(look.typography().font(ui::tokens::type::caption));
+    area.removeFromRight(settings.getWidth() + static_cast<int>(ui::tokens::spacing::s));
     if (restart.isVisible())
         area.removeFromRight(restart.getWidth() + static_cast<int>(ui::tokens::spacing::s));
     const auto width = static_cast<int>(juce::GlyphArrangement::getStringWidth(font, text)) + 30;
@@ -119,8 +127,11 @@ void HeaderBar::paint(juce::Graphics& g)
 
 void HeaderBar::resized()
 {
+    const int right = getWidth() - static_cast<int>(ui::tokens::spacing::l);
+    settings.setBounds(right - settings.idealWidth(), (getHeight() - settings.idealHeight()) / 2, settings.idealWidth(),
+                       settings.idealHeight());
     const auto width = restart.idealWidth();
-    restart.setBounds(getWidth() - static_cast<int>(ui::tokens::spacing::l) - width, (getHeight() - 28) / 2, width,
+    restart.setBounds(settings.getX() - static_cast<int>(ui::tokens::spacing::s) - width, (getHeight() - 28) / 2, width,
                       restart.idealHeight());
 }
 } // namespace sideman

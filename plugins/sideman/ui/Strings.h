@@ -188,7 +188,9 @@ inline constexpr const char* lengthFromLoop =
 inline constexpr const char* reasonEmpty = "Describe the part, or pick a suggestion."; // ui.generate.reasonEmpty
 inline constexpr const char* reasonEngineNotReady = "Waiting for the sound engine…"; // ui.generate.reasonEngineNotReady
 inline constexpr const char* reasonNoEngineFiles =
-    "Download the sound engine to start.";                                 // ui.generate.reasonNoEngineFiles
+    "Download the sound engine to start."; // ui.generate.reasonNoEngineFiles
+inline constexpr const char* reasonLowMemory = "This computer has too little memory for songs over 60 seconds. Capture "
+                                               "a shorter section.";       // ui.generate.reasonLowMemory
 inline constexpr const char* takesEmpty = "Your takes appear here.";       // ui.takes.empty
 inline constexpr const char* take = "Take {n}";                            // ui.takes.take
 inline constexpr const char* withSong = "With song";                       // ui.takes.withSong
@@ -335,5 +337,66 @@ inline constexpr const char* announcement = "{phase}";                          
 namespace settings
 {
 inline constexpr const char* reduceMotion = "Reduce motion & effects"; // ui.settings.reduceMotion
+inline constexpr const char* reduceMotionBody =
+    "Shortens or turns off animations and blur.";                               // tip.settings.reduceMotion
+inline constexpr const char* title = "Settings";                                // ui.settings.title
+inline constexpr const char* open = "Settings";                                 // the header's button
+inline constexpr const char* sectionEngine = "Sound engine";                    // ui.settings.sectionEngine
+inline constexpr const char* sectionPerformance = "Performance";                // ui.settings.sectionPerformance
+inline constexpr const char* sectionTakes = "Takes";                            // ui.settings.sectionTakes
+inline constexpr const char* sectionAppearance = "Appearance";                  // ui.settings.sectionAppearance
+inline constexpr const char* sectionAbout = "About";                            // ui.settings.sectionAbout
+inline constexpr const char* folder = "Folder: {path}";                         // ui.settings.folder
+inline constexpr const char* showFolderBody = "Opens the sound engine folder."; // tip.settings.showFolder
+inline constexpr const char* componentRow = "{component} · {size} · {status}";  // ui.settings.componentRow
+inline constexpr const char* statusReady = "Ready";                             // ui.settings.statusReady
+inline constexpr const char* statusMissing = "Not downloaded";                  // ui.settings.statusMissing
+inline constexpr const char* statusDownloading = "Downloading {percent}";       // ui.settings.statusDownloading
+inline constexpr const char* statusPaused = "Paused";                           // ui.settings.statusPaused
+inline constexpr const char* statusChecking = "Checking…";                      // ui.settings.statusChecking
+inline constexpr const char* statusDamaged = "Damaged";                         // ui.settings.statusDamaged
+inline constexpr const char* componentDownload = "Download ({size})";           // ui.settings.componentDownload
+inline constexpr const char* componentRepair = "Repair";                        // ui.settings.componentRepair
+inline constexpr const char* downloadBody = "Downloads it now ({size}).";       // tip.settings.download
+inline constexpr const char* repairBody = "Downloads a fresh copy of its damaged files."; // tip.settings.repair
+inline constexpr const char* total = "Total on disk: {size}";                             // ui.settings.total
+inline constexpr const char* device = "Device";                                           // ui.settings.device
+inline constexpr const char* deviceBody =
+    "Where the sound engine runs. A graphics card is faster when one is available."; // tip.settings.device
+inline constexpr const char* deviceAuto = "Automatic (recommended)";                 // ui.settings.deviceAuto
+inline constexpr const char* deviceCpu = "This computer's processor";                // ui.settings.deviceCpu
+inline constexpr const char* deviceIntegrated = "{name} (integrated, slower)";       // ui.settings.deviceIntegrated
+inline constexpr const char* defaultQuality = "Default quality";                     // ui.settings.defaultQuality
+inline constexpr const char* defaultQualityBody =
+    "The quality new Sideman windows start with."; // tip.settings.defaultQuality
+inline constexpr const char* qualityRecommended =
+    "{quality} (recommended for this computer)";       // ui.settings.qualityRecommended
+inline constexpr const char* memory = "Memory budget"; // ui.settings.memory
+inline constexpr const char* memoryBody =
+    "How much memory the sound engine may use; lower values free memory sooner."; // tip.settings.memory
+inline constexpr const char* memoryAuto = "Automatic";                            // ui.settings.memoryAuto
+inline constexpr const char* autoSelect = "Hear the first take automatically";    // ui.settings.autoSelect
+inline constexpr const char* autoSelectBody =
+    "When takes are ready, the first one becomes the take you hear while your DAW plays."; // tip.settings.autoSelect
+inline constexpr const char* embed = "Embed takes in this project";                        // ui.settings.embed
+inline constexpr const char* embedBody =
+    "Stores this project's takes inside the project, so it opens complete on another computer. Makes the project file "
+    "larger.";                                                                                // tip.settings.embed
+inline constexpr const char* theme = "Theme";                                                 // ui.settings.theme
+inline constexpr const char* themeBody = "Dark, light, or the same as your system.";          // tip.settings.theme
+inline constexpr const char* dark = "Dark";                                                   // ui.settings.dark
+inline constexpr const char* light = "Light";                                                 // ui.settings.light
+inline constexpr const char* matchSystem = "Match system";                                    // ui.settings.matchSystem
+inline constexpr const char* on = "On";                                                       // ui.settings.on
+inline constexpr const char* off = "Off";                                                     // ui.settings.off
+inline constexpr const char* version = "Sideman {version}";                                   // ui.settings.version
+inline constexpr const char* licences = "Open-source licences";                               // ui.settings.licences
+inline constexpr const char* licencesBody = "Opens the licence notices in your text viewer."; // tip.settings.licences
+inline constexpr const char* diagnostics = "Copy diagnostics";                                // ui.settings.diagnostics
+inline constexpr const char* diagnosticsCopied =
+    "Diagnostics copied. Paste them into your message to support."; // msg.settings.diagnosticsCopied
+inline constexpr const char* licencesMissing =
+    "Sideman couldn't open {document}: the file is missing from this installation. Reinstall Sideman to restore "
+    "it."; // err.fileMissingFromInstall
 } // namespace settings
 } // namespace sideman::strings

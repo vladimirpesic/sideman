@@ -24,6 +24,8 @@ struct EngineConnection
 // grandparent folder is `Contents` (a bundle: VST3 on every platform, AU, CLAP on macOS), the engine is under
 // Contents/Resources; otherwise (a single-file CLAP on Windows and Linux) it is under Resources beside the binary.
 [[nodiscard]] juce::File engineInPluginPackage(const juce::File& pluginBinary);
+// The licence notices in the same package (Resources/licenses/THIRD_PARTY_NOTICES.md, cmake/EmbedEngine.cmake).
+[[nodiscard]] juce::File noticesInPluginPackage(const juce::File& pluginBinary);
 
 // Finds the running engine of this protocol, or starts one and waits until it is healthy (plan §8.3).
 class EngineLauncher

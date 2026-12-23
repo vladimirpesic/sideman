@@ -1,5 +1,6 @@
 #include "Session.h"
 
+#include "TakeEmbedding.h"
 #include "common/Json.h"
 #include "ui/Strings.h"
 
@@ -103,7 +104,20 @@ void Session::restore(const SessionState& state)
     saved = state;
     projectId = state.projectId.empty() ? TakeStore::newId() : state.projectId;
     store = TakeStore(storage.value_or(StorageLocations{}), projectId);
-    store.restore(state.takes);
+    // A project from another computer: takes whose audio is missing come back from the audio embedded in it.
+    auto takes = state.takes;
+    for (auto& take : takes)
+    {
+        if (juce::File(juce::String(take.file)).existsAsFile())
+            continue;
+        const auto embedded = std::ranges::find(state.embedded, take.id, &EmbeddedTake::takeId);
+        if (embedded == state.embedded.end())
+            continue;
+        const auto target = store.keptFolder().getChildFile(juce::String(take.id) + ".wav");
+        if (target.getParentDirectory().createDirectory() && restoreEmbeddedTake(embedded->data, target).ok())
+            take.file = target.getFullPathName().toStdString();
+    }
+    store.restore(std::move(takes));
     active = state.activeTakeId.value_or("");
     current = {};
     if (state.songJson)
@@ -127,6 +141,7 @@ void Session::restore(const SessionState& state)
             current.analysisId = root["analysis_id"].asString().value_or("");
             part = root["instrument"].asString().value_or(part);
             text = root["description"].asString().value_or("");
+            settingsChosen = root["quality"].exists();
             qualityName = root["quality"].asString().value_or(qualityName);
             count = std::clamp(static_cast<int>(root["takes"].asInt64().value_or(count)), 1, 3);
             lengthSeconds = root["part_length_s"].asNumber().value_or(lengthSeconds);
@@ -174,6 +189,7 @@ void Session::persist()
     saved.projectId = projectId;
     saved.songJson = writer.toString(); // also the description and the settings while there is no song
     saved.takes = store.all();
+    refreshEmbedded();
     saved.activeTakeId = active.empty() ? std::nullopt : std::optional(active);
     save(saved);
 }
@@ -432,8 +448,18 @@ void Session::setDescription(std::string description)
     announce();
 }
 
+void Session::applyDefaults(const std::string& quality, int takes)
+{
+    if (settingsChosen || (quality == qualityName && takes == count))
+        return;
+    qualityName = quality;
+    count = std::clamp(takes, 1, 3);
+    announce();
+}
+
 void Session::setQuality(std::string quality)
 {
+    settingsChosen = true;
     qualityName = std::move(quality);
     persist();
     announce();
@@ -441,6 +467,7 @@ void Session::setQuality(std::string quality)
 
 void Session::setTakeCount(int takes)
 {
+    settingsChosen = true;
     count = std::clamp(takes, 1, 3);
     persist();
     announce();
@@ -651,7 +678,8 @@ void Session::onGenerationJob(const TrackedJob& job)
                 if (auto added = store.add(take); added.ok() && first.empty())
                     first = added.value().id;
             }
-            if (!first.empty())
+            // Hear the first take automatically (a setting), or when nothing plays yet.
+            if (!first.empty() && (preferences->values().autoSelect || store.find(active) == nullptr))
                 active = first;
         }
         running = {};
@@ -811,6 +839,32 @@ bool Session::takeAudioPresent(const std::string& id) const
 {
     const auto* take = store.find(id);
     return take != nullptr && juce::File(juce::String(take->file)).existsAsFile();
+}
+
+void Session::setEmbedTakes(bool embed)
+{
+    saved.embedTakes = embed;
+    persist();
+    announce();
+}
+
+void Session::refreshEmbedded()
+{
+    if (!saved.embedTakes)
+    {
+        saved.embedded.clear();
+        return;
+    }
+    std::vector<EmbeddedTake> next;
+    for (const auto& take : store.all())
+    {
+        if (const auto found = std::ranges::find(saved.embedded, take.id, &EmbeddedTake::takeId);
+            found != saved.embedded.end())
+            next.push_back(*found);
+        else if (auto data = embedTake(juce::File(juce::String(take.file))); data.ok())
+            next.push_back({.takeId = take.id, .data = std::move(data).value()});
+    }
+    saved.embedded = std::move(next);
 }
 
 void Session::keepTakes()

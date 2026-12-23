@@ -17,6 +17,7 @@ juce::String utf8(const char* text)
 
 constexpr int gap = 12;
 constexpr int noteGap = 2;
+constexpr double lowMemoryLongestSeconds = 60.0;
 constexpr int noteHeight = 16; // a caption line
 const std::array<const char*, 3> qualities{"draft", "good", "best"};
 
@@ -248,12 +249,21 @@ void GenerateRegion::update()
     const bool engineReady = core.engineStatus().state == SidemanCore::EngineState::ready;
     // Until the engine's files are on disk there is nothing to generate with (UX_SPEC §5.2).
     const bool filesReady = setup.state() == ModelSetup::State::ready || setup.state() == ModelSetup::State::unknown;
-    generate.setEnabled(blocker.empty() && engineReady && filesReady);
+    const auto& report = setup.report();
+    if (report)
+        session.applyDefaults(report->defaultQuality, report->onGraphicsCard ? 2 : 1);
+    // Computers with little memory generate up to 60 s (plan §8.7).
+    const double partSeconds = session.song().state != Session::SongState::none ? session.song().durationSeconds
+                                                                                : session.songlessSpan().lengthSeconds;
+    const bool tooLong = report && report->lowMemory && partSeconds > lowMemoryLongestSeconds;
+    generate.setEnabled(blocker.empty() && engineReady && filesReady && !tooLong);
     reason = {};
     if (!engineReady)
         reason = utf8(strings::editor::reasonEngineNotReady);
     else if (!filesReady)
         reason = utf8(strings::editor::reasonNoEngineFiles);
+    else if (tooLong)
+        reason = utf8(strings::editor::reasonLowMemory);
     else if (blocker == "no_description")
         reason = utf8(strings::editor::reasonEmpty);
     if (busy)

@@ -59,6 +59,7 @@ public:
         std::int64_t memoryBytes = 0;
         std::string folder;
         std::int64_t freeBytes = 0;
+        std::int64_t totalOnDiskBytes = 0;
         std::vector<Component> needed; // Core, Arranger and Performer for this computer
         std::optional<Component> sketch;
 
@@ -118,6 +119,8 @@ public:
     void download();
     // Downloads the sketch performer, then runs `then` (Download and generate, UX_SPEC §6.8).
     void downloadSketch(std::function<void()> then);
+    // Settings: downloads or repairs one component.
+    void downloadComponent(const std::string& id);
     void pause();
     void resume();
     // "Not now" on the welcome card.

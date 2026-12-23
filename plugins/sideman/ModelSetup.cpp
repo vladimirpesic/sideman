@@ -83,6 +83,7 @@ Result<ModelSetup::Report> ModelSetup::parse(std::string_view systemJson, std::s
     report.memoryBytes = system.value().root()["hardware"]["memory_total_bytes"].asInt64().value_or(0);
     report.folder = models.value().root()["folder"].asString().value_or("");
     report.freeBytes = models.value().root()["free_bytes"].asInt64().value_or(0);
+    report.totalOnDiskBytes = models.value().root()["total_on_disk_bytes"].asInt64().value_or(0);
     const auto find = [&sets](const std::optional<std::string>& id) -> std::optional<Component>
     {
         for (std::size_t i = 0; id && i < sets.size(); ++i)
@@ -200,6 +201,11 @@ void ModelSetup::downloadSketch(std::function<void()> then)
         return;
     afterSketch = std::move(then);
     startDownload({known->sketch->id});
+}
+
+void ModelSetup::downloadComponent(const std::string& id)
+{
+    startDownload({id});
 }
 
 void ModelSetup::startDownload(const std::vector<std::string>& sets)

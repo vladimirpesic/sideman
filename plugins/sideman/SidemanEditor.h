@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Preferences.h"
 #include "SidemanCore.h"
 #include "editor/Regions.h"
 #include "ui/SidemanLookAndFeel.h"
@@ -43,8 +44,11 @@ private:
     };
 
     [[nodiscard]] Areas areas() const;
-    // A finished download's toast (UX_SPEC §6.1.3).
+    // A finished download's toast (UX_SPEC §6.1.3), and the preferences changing.
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+    // Theme and Reduce motion & effects from the preferences (UX_SPEC §6.13).
+    void applyPreferences();
+    void showSettings(bool show);
 
     ui::SidemanLookAndFeel look;
     SidemanCore& core;
@@ -56,5 +60,8 @@ private:
     GenerateRegion generate;
     TakesRegion takes;
     WelcomeCard welcome;
+    SettingsPanel settings;
+    juce::SharedResourcePointer<Preferences> preferences;
+    bool settingsOpen = false;
 };
 } // namespace sideman

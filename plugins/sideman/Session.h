@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Preferences.h"
 #include "SidemanCore.h"
 #include "SongRecorder.h"
 #include "TakePlayer.h"
@@ -173,6 +174,9 @@ public:
     [[nodiscard]] int takeCount() const noexcept { return count; }
 
     void setTakeCount(int takes);
+    // The computer's defaults (plan §8.7: the tier's quality; 1 take on the processor, 2 on a graphics card), for a
+    // project that has not chosen its own.
+    void applyDefaults(const std::string& quality, int takes);
 
     [[nodiscard]] const Generation& generation() const noexcept { return running; }
 
@@ -209,6 +213,11 @@ public:
     [[nodiscard]] juce::File exportsFolder() const;
     // The project is being saved: takes still in the cache move into the kept takes (plan §8.9).
     void keepTakes();
+
+    // Embed takes in this project (UX_SPEC §6.13): the takes' audio travels inside the project state.
+    [[nodiscard]] bool embedsTakes() const noexcept { return saved.embedTakes; }
+
+    void setEmbedTakes(bool embed);
     // The take as a WAV at the host's rate, 24-bit: in the exports folder under exportName() (drag-out), or at `target`
     // (Export audio…). Errors "take_missing", "write_failed" with the file's name.
     Result<juce::File> exportTake(const std::string& id, const juce::File& target = {});
@@ -222,6 +231,8 @@ private:
     void onGenerationJob(const TrackedJob& job);
     void loadActiveTake();
     void finishListening();
+    // Keeps the embedded audio in step with the takes while embedding is on.
+    void refreshEmbedded();
     void persist();
     [[nodiscard]] juce::File newInputFolder() const;
     [[nodiscard]] HostPosition hostNow() const;
@@ -247,11 +258,13 @@ private:
     std::string text;
     std::string qualityName = "good";
     int count = 2;
+    bool settingsChosen = false; // quality and takes come from the project or the user, not the defaults
     double lengthSeconds = defaultPartSeconds;
     Generation running;
     std::string projectId;
     TakeStore store;
     std::string active;
-    SessionState saved; // what the project holds, including what the session does not manage (embedded takes)
+    SessionState saved; // what the project holds
+    juce::SharedResourcePointer<Preferences> preferences;
 };
 } // namespace sideman
