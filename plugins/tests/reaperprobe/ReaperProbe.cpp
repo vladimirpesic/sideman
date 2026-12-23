@@ -7,6 +7,7 @@
 #include "reaper/ReaperBridge.h"
 
 #include <clap-juce-extensions/clap-juce-extensions.h>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <cmath>
@@ -62,6 +63,25 @@ void writeAudio(json::Node root, const GrabbedAudio& audio)
         .set("sample_rate", audio.sampleRate)
         .set("rms_left", frames > 0 ? std::sqrt(left / frames) : 0.0)
         .set("rms_right", frames > 0 ? std::sqrt(right / frames) : 0.0);
+}
+
+// One second of a 220 Hz sine at 48 kHz, as a take file to place.
+bool writeTestTake(const juce::File& file)
+{
+    constexpr double rate = 48'000.0;
+    juce::AudioBuffer<float> audio(2, static_cast<int>(rate));
+    for (int frame = 0; frame < audio.getNumSamples(); ++frame)
+    {
+        const auto value =
+            0.25f * static_cast<float>(std::sin(2.0 * juce::MathConstants<double>::pi * 220.0 * frame / rate));
+        audio.setSample(0, frame, value);
+        audio.setSample(1, frame, value);
+    }
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream>(file);
+    auto writer = wav.createWriterFor(
+        stream, juce::AudioFormatWriterOptions{}.withSampleRate(rate).withNumChannels(2).withBitsPerSample(24));
+    return writer != nullptr && writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples());
 }
 
 // Everything the bridge reports, as JSON.
@@ -123,6 +143,17 @@ std::string probe(const ReaperBridge& bridge, const char* format)
     }
     if (const auto path = bridge.projectMediaPath(); path.ok())
         root.set("media_path", path.value());
+    // Place on track: a one-second WAV, placed at 2 s on the probe's track (the script lists the track's items).
+    const auto wav = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                         .getNonexistentChildFile("sideman-probe-take", ".wav", false);
+    auto place = root.setObject("place");
+    if (writeTestTake(wav))
+    {
+        const auto placed =
+            bridge.placeOnOwnTrack(wav.getFullPathName().toStdString(), "Sideman probe take1", 2.0, 1.0);
+        place.set("ok", placed.ok()).set("path", placed.ok() ? placed.value() : placed.error().code);
+        wav.deleteFile();
+    }
     const auto renamed =
         bridge.undoable("Sideman probe: rename", [&] { static_cast<void>(bridge.setTrackName(own, "Sideman probe")); });
     root.set("undo", renamed.ok());

@@ -129,10 +129,12 @@ private:
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
 
-GenerateRegion::GenerateRegion(Session& songSession, SidemanCore& sidemanCore, ModelSetup& modelSetup)
+GenerateRegion::GenerateRegion(Session& songSession, SidemanCore& sidemanCore, ModelSetup& modelSetup,
+                               ui::Toast& toasts)
     : session(songSession)
     , core(sidemanCore)
     , setup(modelSetup)
+    , toast(toasts)
     , quality(utf8(strings::editor::quality),
               {utf8(strings::editor::draft), utf8(strings::editor::good), utf8(strings::editor::best)})
     , takes(utf8(strings::editor::takes), {"1", "2", "3"})
@@ -256,6 +258,10 @@ void GenerateRegion::update()
         reason = utf8(strings::editor::reasonEmpty);
     if (busy)
         showProgress();
+    // Cancelled: a toast, once (UX_SPEC §6.8).
+    if (session.generation().cancelled && !cancelShown)
+        toast.show(utf8(strings::editor::generationCancelled));
+    cancelShown = session.generation().cancelled;
     if (!session.generation().error.empty() && banner == nullptr)
         showFailure();
     resized();

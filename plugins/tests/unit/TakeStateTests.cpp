@@ -68,7 +68,8 @@ TakeInfo takeInCache(const StorageLocations& locations, const std::string& job)
                     .quality = "draft",
                     .bpm = 144.0,
                     .timeSignature = "4/4",
-                    .keyscale = "A major"};
+                    .keyscale = "A major",
+                    .created = "2026-12-23T14:00:00Z"};
 }
 
 SessionState sampleSession(const TakeInfo& take)

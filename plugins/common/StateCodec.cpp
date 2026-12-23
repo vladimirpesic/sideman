@@ -32,7 +32,8 @@ void writeTake(json::Node entry, const TakeInfo& take)
         .set("quality", take.quality)
         .set("bpm", take.bpm)
         .set("time_signature", take.timeSignature)
-        .set("keyscale", take.keyscale);
+        .set("keyscale", take.keyscale)
+        .set("created", take.created);
 }
 
 // A take record, or nothing when a field is missing or of the wrong type.
@@ -66,7 +67,8 @@ std::optional<TakeInfo> readTake(const json::Value& entry)
                     .quality = *quality,
                     .bpm = *bpm,
                     .timeSignature = *metre,
-                    .keyscale = *key};
+                    .keyscale = *key,
+                    .created = entry["created"].asString().value_or("")};
 }
 
 Result<SessionState> readSession(const json::Value& root)

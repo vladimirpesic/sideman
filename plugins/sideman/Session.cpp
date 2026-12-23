@@ -1,6 +1,7 @@
 #include "Session.h"
 
 #include "common/Json.h"
+#include "ui/Strings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,6 +15,7 @@ constexpr int analysisRate = 48'000;   // grabbed tracks are mixed at this rate
 constexpr double overviewRate = 100.0; // waveform peaks per second
 constexpr double defaultBpm = 120.0;
 constexpr int floatBits = 32;
+constexpr int exportBits = 24;
 constexpr double secondsPerMinute = 60.0;
 constexpr double partEdgeSeconds = 1e-6; // the last bar is the one the part's last moment is in
 constexpr double unboundedSeconds = 1e9; // longer than any project
@@ -532,6 +534,7 @@ Result<void> Session::generate()
         next.signature = map.signatureAt(span.startSeconds);
         params.set("mode", "text_then_extract").set("duration_s", span.lengthSeconds);
     }
+    next.description = juce::String(text).trim().toStdString();
     params.set("bpm", next.bpm)
         .set("time_signature", signatureText(next.signature))
         .set("quality", qualityName)
@@ -638,7 +641,8 @@ void Session::onGenerationJob(const TrackedJob& job)
                 take.startSeconds = running.startSeconds;
                 take.lengthSeconds = entry["duration_s"].asNumber().value_or(0.0);
                 take.instrument = part;
-                take.captionUsed = root["caption_used"].asString().value_or(text);
+                take.captionUsed = running.description; // the description as written, for Details and Copy
+                take.created = juce::Time::getCurrentTime().toISO8601(false).toStdString();
                 take.seed = entry["seed"].asInt64().value_or(0);
                 take.quality = qualityName;
                 take.bpm = running.bpm;
@@ -652,6 +656,11 @@ void Session::onGenerationJob(const TrackedJob& job)
         }
         running = {};
         loadActiveTake();
+    }
+    else if (status.state == JobStatus::State::cancelled)
+    {
+        running = {};
+        running.cancelled = true;
     }
     else
     {
@@ -712,17 +721,96 @@ void Session::loadActiveTake()
     player.setTake(TakePlayer::prepare(audio, reader->sampleRate, rate, take->startSeconds));
 }
 
-void Session::deleteTake(const std::string& id)
+std::optional<Session::RemovedTake> Session::deleteTake(const std::string& id)
 {
-    const bool wasActive = active == id; // before remove(): `id` may be the stored take's own
-    store.remove(id);
-    if (wasActive)
+    const auto& all = store.all();
+    const auto found = std::ranges::find(all, id, &TakeInfo::id);
+    if (found == all.end())
+        return std::nullopt;
+    RemovedTake removed{.take = *found,
+                        .index = static_cast<std::size_t>(found - all.begin()),
+                        .wasActive = active == id}; // before remove(): `id` may be the stored take's own
+    store.remove(removed.take.id);
+    if (removed.wasActive)
     {
         active = store.all().empty() ? std::string() : store.all().back().id;
         loadActiveTake();
     }
     persist();
     announce();
+    return removed;
+}
+
+void Session::restoreTake(const RemovedTake& removed)
+{
+    store.insert(removed.take, removed.index);
+    if (removed.wasActive)
+    {
+        active = removed.take.id;
+        loadActiveTake();
+    }
+    persist();
+    announce();
+}
+
+bool Session::canPlace() const
+{
+    return reaper.attached() && reaper.features().place;
+}
+
+bool Session::canPlayFrom() const
+{
+    return reaper.attached() && reaper.features().transport;
+}
+
+Result<void> Session::placeTake(const std::string& id)
+{
+    const auto* take = store.find(id);
+    if (take == nullptr)
+        return makeError("take_missing", "This take no longer exists.");
+    const auto placed = reaper.placeOnOwnTrack(take->file, exportName(id), take->startSeconds, take->lengthSeconds);
+    if (!placed.ok())
+        return placed.error();
+    return {};
+}
+
+Result<void> Session::playFromTake(const std::string& id)
+{
+    const auto* take = store.find(id);
+    if (take == nullptr)
+        return makeError("take_missing", "This take no longer exists.");
+    setActiveTake(id);
+    return reaper.playFrom(take->startSeconds);
+}
+
+std::string Session::exportName(const std::string& id) const
+{
+    const auto& all = store.all();
+    const auto found = std::ranges::find(all, id, &TakeInfo::id);
+    if (found == all.end())
+        return "Sideman take";
+    std::string instrument = found->instrument;
+    for (const auto& name : strings::instruments)
+    {
+        if (found->instrument == name.track)
+            instrument = name.full;
+    }
+    std::string name =
+        "Sideman " + instrument + " " + std::to_string(static_cast<int>(std::lround(found->bpm))) + "bpm";
+    if (!found->keyscale.empty())
+        name += " " + found->keyscale;
+    return name + " take" + std::to_string(found - all.begin() + 1);
+}
+
+juce::File Session::exportsFolder() const
+{
+    return storage.value_or(StorageLocations{}).exportsDirectory();
+}
+
+bool Session::takeAudioPresent(const std::string& id) const
+{
+    const auto* take = store.find(id);
+    return take != nullptr && juce::File(juce::String(take->file)).existsAsFile();
 }
 
 void Session::keepTakes()
@@ -731,13 +819,44 @@ void Session::keepTakes()
         persist();
 }
 
-Result<juce::File> Session::exportTake(const std::string& id) const
+Result<juce::File> Session::exportTake(const std::string& id, const juce::File& target)
 {
     const auto* take = store.find(id);
     if (take == nullptr)
         return makeError("take_missing", "This take no longer exists.");
-    const auto number =
-        std::ranges::find_if(store.all(), [&](const TakeInfo& t) { return t.id == id; }) - store.all().begin() + 1;
-    return store.exportTake(id, "Sideman " + take->instrument + " take " + std::to_string(number));
+    const std::unique_ptr<juce::AudioFormatReader> reader(
+        formats.createReaderFor(juce::File(juce::String(take->file))));
+    if (reader == nullptr)
+        return makeError("take_missing", "The take's file is missing.");
+    juce::AudioBuffer<float> audio(static_cast<int>(std::min(reader->numChannels, 2U)),
+                                   static_cast<int>(reader->lengthInSamples));
+    reader->read(&audio, 0, audio.getNumSamples(), 0, true, true);
+    // A WAV at the host's rate, 24-bit, so it lines up wherever it is dropped (UX_SPEC §6.10).
+    const double rate = hostRate() > 0.0 ? hostRate() : reader->sampleRate;
+    const auto converted = TakePlayer::prepare(audio, reader->sampleRate, rate, 0.0);
+    auto file = target;
+    if (file == juce::File())
+    {
+        const auto exports = storage.value_or(StorageLocations{}).exportsDirectory();
+        if (!exports.createDirectory())
+            return makeError("write_failed", exports.getFullPathName().toStdString());
+        file = exports.getNonexistentChildFile(juce::File::createLegalFileName(juce::String(exportName(id))), ".wav",
+                                               false);
+    }
+    std::vector<float*> channels;
+    for (auto& channel : converted->channels)
+        channels.push_back(channel.data());
+    const juce::AudioBuffer<float> output(channels.data(), static_cast<int>(channels.size()),
+                                          static_cast<int>(converted->frames()));
+    file.deleteFile();
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream>(file);
+    auto writer = wav.createWriterFor(stream, juce::AudioFormatWriterOptions{}
+                                                  .withSampleRate(rate)
+                                                  .withNumChannels(output.getNumChannels())
+                                                  .withBitsPerSample(exportBits));
+    if (writer == nullptr || !writer->writeFromAudioSampleBuffer(output, 0, output.getNumSamples()))
+        return makeError("write_failed", file.getFileName().toStdString());
+    return file;
 }
 } // namespace sideman

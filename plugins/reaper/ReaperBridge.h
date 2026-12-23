@@ -104,6 +104,12 @@ public:
     // The project's media folder (GetProjectPathEx).
     [[nodiscard]] Result<std::string> projectMediaPath() const;
     [[nodiscard]] Result<void> setTrackName(const ReaperTrack& track, const std::string& name) const;
+    // Place on track (plan §5.6): copies `file` into the project's media folder as `itemName`.wav and inserts it as a
+    // media item on Sideman's track at `startSeconds`, in one undo block; returns the copy's path.
+    [[nodiscard]] Result<std::string> placeOnOwnTrack(const std::string& file, const std::string& itemName,
+                                                      double startSeconds, double lengthSeconds) const;
+    // Moves the play cursor to `seconds` and starts playback (▶ on a take card).
+    [[nodiscard]] Result<void> playFrom(double seconds) const;
     // Runs `edit` inside one undo block called `description` (Undo_BeginBlock2, Undo_EndBlock2).
     [[nodiscard]] Result<void> undoable(const std::string& description, const std::function<void()>& edit) const;
 

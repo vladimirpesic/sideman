@@ -132,6 +132,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   stops, the loop ends or 4 minutes pass, with a live waveform, the elapsed time and Stop; it warns when nothing
   reaches the Song input, and the song is then analysed like a dropped one. Saving the project keeps its takes
   out of the cache (P7.8).
+- Takes (P7.6, in progress): delete with Undo, Details (description, quality, performance, tempo, metre, key,
+  when), Copy description, Show in folder, an "Audio missing" card with Remove; drag-out and *Export audio…*
+  write a 24-bit WAV at the host's rate named after the instrument, tempo, key and take; in REAPER *Place on track*
+  (copied into the project's media folder, one undo step) and ▶ play from the take's start; a toast when a
+  generation is cancelled instead of an error.
 - UI kit (P6.5, in progress): Sideman's own look in a dark and a light theme with the Inter typeface and Sideman's
   icons, the balance dots, buttons, description check line, description chips, segmented controls, toggles, sliders, song chips, instrument tiles, suggestion cards, the progress ring, the phase list and banners
   (screen readers hear whether chips, toggles and segments are on); effects step down by themselves when the

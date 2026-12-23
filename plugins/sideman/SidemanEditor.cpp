@@ -28,15 +28,15 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
     , header(owner.core(), owner.setup())
     , listen(owner.model(), owner.setup())
     , describe(owner.model(), owner.core())
-    , generate(owner.model(), owner.core(), owner.setup())
-    , takes(owner.model(), owner.parameters())
+    , generate(owner.model(), owner.core(), owner.setup(), toast)
+    , takes(owner.model(), owner.parameters(), toast)
     , welcome(owner.setup())
 {
     setLookAndFeel(&look);
     for (auto* region : std::initializer_list<juce::Component*>{&header, &listen, &describe, &generate, &takes})
         addAndMakeVisible(region);
     addChildComponent(welcome); // over Listen and Describe while the engine's files are missing
-    addChildComponent(toast);
+    addChildComponent(toast);   // above the regions and the welcome card
     setup.changes().addChangeListener(this);
     setResizable(true, true);
     setResizeLimits(layout::windowMinimumWidth, layout::windowMinimumHeight, layout::windowMaximumWidth,

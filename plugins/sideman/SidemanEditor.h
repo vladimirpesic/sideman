@@ -49,12 +49,12 @@ private:
     ui::SidemanLookAndFeel look;
     SidemanCore& core;
     ModelSetup& setup;
+    ui::Toast toast; // before the regions that show toasts
     HeaderBar header;
     ListenRegion listen;
     DescribeRegion describe;
     GenerateRegion generate;
     TakesRegion takes;
     WelcomeCard welcome;
-    ui::Toast toast;
 };
 } // namespace sideman

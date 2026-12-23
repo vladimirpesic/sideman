@@ -84,6 +84,11 @@ void TakeStore::remove(const std::string& id)
         takes.erase(found);
 }
 
+void TakeStore::insert(TakeInfo take, std::size_t index)
+{
+    takes.insert(takes.begin() + static_cast<std::ptrdiff_t>(std::min(index, takes.size())), std::move(take));
+}
+
 void TakeStore::restore(std::vector<TakeInfo> saved)
 {
     takes = std::move(saved);

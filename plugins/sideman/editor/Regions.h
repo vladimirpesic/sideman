@@ -232,7 +232,7 @@ class GenerateRegion final
     , private juce::Timer
 {
 public:
-    GenerateRegion(Session& songSession, SidemanCore& sidemanCore, ModelSetup& modelSetup);
+    GenerateRegion(Session& songSession, SidemanCore& sidemanCore, ModelSetup& modelSetup, ui::Toast& toasts);
     ~GenerateRegion() override;
 
     GenerateRegion(const GenerateRegion&) = delete;
@@ -260,6 +260,8 @@ private:
     Session& session;
     SidemanCore& core;
     ModelSetup& setup;
+    ui::Toast& toast;
+    bool cancelShown = false;
     ui::SegmentedControl quality;
     ui::SegmentedControl takes;
     ui::SegmentedControl length; // without a song, when the host has no usable selection or loop
@@ -282,7 +284,7 @@ class TakesRegion final
     , private juce::ChangeListener
 {
 public:
-    TakesRegion(Session& songSession, juce::AudioProcessorValueTreeState& state);
+    TakesRegion(Session& songSession, juce::AudioProcessorValueTreeState& state, ui::Toast& toasts);
     ~TakesRegion() override;
 
     TakesRegion(const TakesRegion&) = delete;
@@ -298,12 +300,23 @@ private:
 
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     void rebuild();
+    // A card's actions (`number` is the take's number in the tray).
+    void deleteTake(const std::string& id, int number);
+    void copyDescription(const std::string& id);
+    void placeTake(const std::string& id, int number);
+    void showDetails(const std::string& id, int number, juce::Component& card);
+    void showInFolder(const std::string& id);
     void exportTake(const std::string& id);
+    void saveTake(const std::string& id, const juce::File& target);
+    void showBanner(const juce::String& message);
 
     Session& session;
     juce::AudioProcessorValueTreeState& parameters;
+    ui::Toast& toast;
     ui::SegmentedControl monitor;
     ui::ValueSlider level;
+    ui::SidemanButton place;
+    std::unique_ptr<ui::Banner> banner;
     std::vector<std::unique_ptr<Card>> cards;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;

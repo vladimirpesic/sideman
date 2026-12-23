@@ -25,6 +25,7 @@ struct TakeInfo
     double bpm = 120.0;  // the tempo it was generated at
     std::string timeSignature;
     std::string keyscale; // empty when generated without a key
+    std::string created;  // when it was made (ISO 8601, UTC); empty for takes saved before it was recorded
 
     bool operator==(const TakeInfo&) const = default;
 };
@@ -49,6 +50,8 @@ public:
     // Adds a take whose file exists, hashing it; a take without an id gets one. Error "take_missing".
     Result<TakeInfo> add(TakeInfo take);
     void remove(const std::string& id);
+    // Puts a removed take back at `index` (Undo), as it was.
+    void insert(TakeInfo take, std::size_t index);
     void restore(std::vector<TakeInfo> saved);
 
     [[nodiscard]] const TakeInfo* find(const std::string& id) const;

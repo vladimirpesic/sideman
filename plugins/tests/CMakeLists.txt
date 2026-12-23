@@ -137,6 +137,7 @@ if(SIDEMAN_BUILD_PLUGINS)
     target_link_libraries(SidemanReaperProbe
         PRIVATE
             sideman-reaper
+            juce::juce_audio_formats
             juce::juce_audio_processors
         PUBLIC
             juce::juce_recommended_config_flags)

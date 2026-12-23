@@ -188,14 +188,41 @@ inline constexpr const char* lengthFromLoop =
 inline constexpr const char* reasonEmpty = "Describe the part, or pick a suggestion."; // ui.generate.reasonEmpty
 inline constexpr const char* reasonEngineNotReady = "Waiting for the sound engine…"; // ui.generate.reasonEngineNotReady
 inline constexpr const char* reasonNoEngineFiles =
-    "Download the sound engine to start.";                           // ui.generate.reasonNoEngineFiles
-inline constexpr const char* takesEmpty = "Your takes appear here."; // ui.takes.empty
-inline constexpr const char* take = "Take {n}";                      // ui.takes.take
-inline constexpr const char* withSong = "With song";                 // ui.takes.withSong
-inline constexpr const char* alone = "Alone";                        // ui.takes.alone
-inline constexpr const char* takeLevel = "Take level";               // ui.takes.level
-inline constexpr const char* exportAudio = "Export audio…";          // ui.takes.menuExportAudio
-inline constexpr const char* deleteTake = "Delete";                  // ui.takes.menuDelete
+    "Download the sound engine to start.";                                 // ui.generate.reasonNoEngineFiles
+inline constexpr const char* takesEmpty = "Your takes appear here.";       // ui.takes.empty
+inline constexpr const char* take = "Take {n}";                            // ui.takes.take
+inline constexpr const char* withSong = "With song";                       // ui.takes.withSong
+inline constexpr const char* alone = "Alone";                              // ui.takes.alone
+inline constexpr const char* takeLevel = "Take level";                     // ui.takes.level
+inline constexpr const char* exportAudio = "Export audio…";                // ui.takes.menuExportAudio
+inline constexpr const char* deleteTake = "Delete";                        // ui.takes.menuDelete
+inline constexpr const char* playFromStart = "Play from the take's start"; // ui.takes.playFromStart
+inline constexpr const char* playFromStartBody =
+    "Moves REAPER's play cursor to where this take starts and plays it with your song."; // tip.takes.playFromStart
+inline constexpr const char* place = "Place on track";                                   // ui.takes.place
+inline constexpr const char* placeBody = "Puts the take on this track at the right position."; // tip.takes.place
+inline constexpr const char* placeTip = "Undo in REAPER with Ctrl/Cmd+Z.";
+inline constexpr const char* dragHint = "Drag a take onto any track to place it."; // ui.takes.dragHint
+inline constexpr const char* audioMissing = "Audio missing";                       // ui.takes.audioMissing
+inline constexpr const char* menuCopy = "Copy description";                        // ui.takes.menuCopy
+inline constexpr const char* menuDetails = "Details";                              // ui.takes.menuDetails
+inline constexpr const char* menuShow = "Show in folder";                          // ui.takes.menuShow
+inline constexpr const char* menuRemove = "Remove";                                // ui.takes.menuRemove
+inline constexpr const char* detailsTitle = "Take {n} · {Instrument}";             // ui.takes.detailsTitle
+inline constexpr const char* detailsDescription = "Description: {description}";    // ui.takes.detailsDescription
+inline constexpr const char* detailsQuality = "Quality: {quality}";                // ui.takes.detailsQuality
+inline constexpr const char* detailsSeed = "Performance: #{seed}";                 // ui.takes.detailsSeed
+inline constexpr const char* detailsMadeAt = "Made at {bpm} BPM, {metre}, {key}";  // ui.takes.detailsMadeAt
+inline constexpr const char* detailsWhen = "Made {date and time}";                 // ui.takes.detailsWhen
+inline constexpr const char* keyNone = "no key";
+inline constexpr const char* undo = "Undo";                             // ui.common.undo
+inline constexpr const char* takeDeleted = "Take {n} deleted.";         // msg.takes.deleted
+inline constexpr const char* descriptionCopied = "Description copied."; // msg.takes.copied
+inline constexpr const char* takePlaced =
+    "Take {n} placed on this track. Undo in REAPER with Ctrl/Cmd+Z."; // msg.takes.placed
+inline constexpr const char* exportSaved = "Saved {file name}.";      // msg.export.saved
+inline constexpr const char* generationCancelled =
+    "Generation cancelled. Finished takes are kept."; // msg.generate.cancelled
 } // namespace editor
 
 // Errors shown in banners (UX_SPEC §9.4).
@@ -242,6 +269,14 @@ inline constexpr const char* downloadAgain = "Download again";
 inline constexpr const char* unknown =
     "Something went wrong in the sound engine, and Sideman saved the details for support. Try again; if it keeps "
     "happening, copy the diagnostics."; // err.unknown
+inline constexpr const char* placeFailed =
+    "Sideman couldn't place the take: REAPER didn't accept the new item. Check that the project's media folder can be "
+    "written to, then try again."; // err.placeFailed
+inline constexpr const char* takeAudioMissing =
+    "Audio missing: Sideman can't find this take's file. It may have been moved or deleted."; // err.takeAudioMissing
+inline constexpr const char* exportFailed =
+    "Sideman couldn't save {file name}: {reason}. Choose another folder, then try again."; // err.exportFailed
+inline constexpr const char* exportReason = "the folder can't be written to";
 } // namespace errors
 
 // Instrument names (UX_SPEC §1.1): the request's track, the tile label, the full name and the part phrase.

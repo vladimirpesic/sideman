@@ -81,6 +81,16 @@ public:
         double startSeconds = 0.0; // where the takes go in the project
         double bpm = 120.0;
         TimeSignature signature;
+        std::string description; // as the user wrote it
+        bool cancelled = false;  // the last generation was cancelled (for the toast), until the next one starts
+    };
+
+    // A deleted take and where it was, for Undo.
+    struct RemovedTake
+    {
+        TakeInfo take;
+        std::size_t index = 0;
+        bool wasActive = false;
     };
 
     // Where a part generated without a song goes: the time selection (REAPER) or the host's loop when it is 10 s to
@@ -183,11 +193,25 @@ public:
     [[nodiscard]] const std::string& activeTake() const noexcept { return active; }
 
     void setActiveTake(const std::string& id);
-    void deleteTake(const std::string& id);
+    // Returns what Undo needs to put the take back.
+    std::optional<RemovedTake> deleteTake(const std::string& id);
+    void restoreTake(const RemovedTake& removed);
+    // REAPER: Place on track (UX_SPEC §6.10) and ▶ Play from the take's start (§6.9).
+    [[nodiscard]] bool canPlace() const;
+    [[nodiscard]] bool canPlayFrom() const;
+    Result<void> placeTake(const std::string& id);
+    Result<void> playFromTake(const std::string& id);
+    // The take's file name for drags and exports: "Sideman {Instrument} {bpm}bpm {key} take{n}" (UX_SPEC §6.10).
+    [[nodiscard]] std::string exportName(const std::string& id) const;
+    // Whether the take's audio is still there (a project opened on another computer may miss it).
+    [[nodiscard]] bool takeAudioPresent(const std::string& id) const;
+    // Where exports go (<app data>/exports, plan §8.9).
+    [[nodiscard]] juce::File exportsFolder() const;
     // The project is being saved: takes still in the cache move into the kept takes (plan §8.9).
     void keepTakes();
-    // A copy of the take in the exports folder (for drag-out and Export audio…).
-    Result<juce::File> exportTake(const std::string& id) const;
+    // The take as a WAV at the host's rate, 24-bit: in the exports folder under exportName() (drag-out), or at `target`
+    // (Export audio…). Errors "take_missing", "write_failed" with the file's name.
+    Result<juce::File> exportTake(const std::string& id, const juce::File& target = {});
 
 private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;

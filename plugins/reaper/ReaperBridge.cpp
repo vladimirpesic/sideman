@@ -1,5 +1,6 @@
 #include "reaper/ReaperBridge.h"
 
+#include <juce_core/juce_core.h>
 #include <pluginterfaces/base/funknown.h>
 
 #include <algorithm>
@@ -25,6 +26,7 @@ struct MediaTrack;
 struct MediaItem;
 struct MediaItemTake;
 struct AudioAccessor;
+struct PCM_source;
 
 constexpr int projectParent = 3;
 constexpr int trackParent = 1;
@@ -91,14 +93,21 @@ struct ReaperBridge::Api
     // Undo.
     void (*Undo_BeginBlock2)(ReaProject*) = nullptr;
     void (*Undo_EndBlock2)(ReaProject*, const char*, int) = nullptr;
-    // Placing (used by Place on track and Place notes, P7.6 and P8.7; resolved here for the feature report).
-    void* AddMediaItemToTrack = nullptr;
-    void* PCM_Source_CreateFromFile = nullptr;
+    // Placing (Place on track, P7.6).
+    MediaItem* (*AddMediaItemToTrack)(MediaTrack*) = nullptr;
+    MediaItemTake* (*AddTakeToMediaItem)(MediaItem*) = nullptr;
+    PCM_source* (*PCM_Source_CreateFromFile)(const char*) = nullptr;
+    bool (*SetMediaItemTake_Source)(MediaItemTake*, PCM_source*) = nullptr;
+    bool (*SetMediaItemInfo_Value)(MediaItem*, const char*, double) = nullptr;
+    bool (*GetSetMediaItemTakeInfo_String)(MediaItemTake*, const char*, char*, bool) = nullptr;
+    void (*UpdateArrange)() = nullptr;
+    // Placing notes (P8.7; resolved here for the feature report).
     void* CreateNewMIDIItemInProj = nullptr;
     void* MIDI_InsertNote = nullptr;
     void* InsertTrackAtIndex = nullptr;
-    void* OnPlayButtonEx = nullptr;
-    void* SetEditCurPos2 = nullptr;
+    // Transport (▶ Play from the take's start).
+    void (*OnPlayButtonEx)(ReaProject*) = nullptr;
+    void (*SetEditCurPos2)(ReaProject*, double, bool, bool) = nullptr;
 
     ReaperFeatures features;
 
@@ -154,13 +163,18 @@ struct ReaperBridge::Api
         resolve(MIDI_GetProjTimeFromPPQPos, "MIDI_GetProjTimeFromPPQPos");
         resolve(Undo_BeginBlock2, "Undo_BeginBlock2");
         resolve(Undo_EndBlock2, "Undo_EndBlock2");
-        resolveRaw(AddMediaItemToTrack, "AddMediaItemToTrack");
-        resolveRaw(PCM_Source_CreateFromFile, "PCM_Source_CreateFromFile");
+        resolve(AddMediaItemToTrack, "AddMediaItemToTrack");
+        resolve(AddTakeToMediaItem, "AddTakeToMediaItem");
+        resolve(PCM_Source_CreateFromFile, "PCM_Source_CreateFromFile");
+        resolve(SetMediaItemTake_Source, "SetMediaItemTake_Source");
+        resolve(SetMediaItemInfo_Value, "SetMediaItemInfo_Value");
+        resolve(GetSetMediaItemTakeInfo_String, "GetSetMediaItemTakeInfo_String");
+        resolve(UpdateArrange, "UpdateArrange");
         resolveRaw(CreateNewMIDIItemInProj, "CreateNewMIDIItemInProj");
         resolveRaw(MIDI_InsertNote, "MIDI_InsertNote");
         resolveRaw(InsertTrackAtIndex, "InsertTrackAtIndex");
-        resolveRaw(OnPlayButtonEx, "OnPlayButtonEx");
-        resolveRaw(SetEditCurPos2, "SetEditCurPos2");
+        resolve(OnPlayButtonEx, "OnPlayButtonEx");
+        resolve(SetEditCurPos2, "SetEditCurPos2");
 
         features.project = CountTracks != nullptr && GetTrack != nullptr && GetSetMediaTrackInfo_String != nullptr
                            && GetMediaTrackInfo_Value != nullptr && GetProjectPathEx != nullptr;
@@ -173,8 +187,10 @@ struct ReaperBridge::Api
         features.tempoMap = CountTempoTimeSigMarkers != nullptr && GetTempoTimeSigMarker != nullptr
                             && TimeMap_GetTimeSigAtTime != nullptr;
         features.undo = Undo_BeginBlock2 != nullptr && Undo_EndBlock2 != nullptr;
-        features.place =
-            features.project && features.undo && AddMediaItemToTrack != nullptr && PCM_Source_CreateFromFile != nullptr;
+        features.place = features.project && features.undo && AddMediaItemToTrack != nullptr
+                         && AddTakeToMediaItem != nullptr && PCM_Source_CreateFromFile != nullptr
+                         && SetMediaItemTake_Source != nullptr && SetMediaItemInfo_Value != nullptr
+                         && GetSetMediaItemTakeInfo_String != nullptr && UpdateArrange != nullptr;
         features.placeNotes = features.project && features.undo && CreateNewMIDIItemInProj != nullptr
                               && MIDI_InsertNote != nullptr && InsertTrackAtIndex != nullptr;
         features.transport = OnPlayButtonEx != nullptr && SetEditCurPos2 != nullptr;
@@ -444,6 +460,62 @@ Result<void> ReaperBridge::setTrackName(const ReaperTrack& track, const std::str
     text.push_back('\0');
     if (!api->GetSetMediaTrackInfo_String(static_cast<MediaTrack*>(track.handle), "P_NAME", text.data(), true))
         return makeError("reaper_failed", "REAPER did not rename the track.");
+    return {};
+}
+
+Result<std::string> ReaperBridge::placeOnOwnTrack(const std::string& file, const std::string& itemName,
+                                                  double startSeconds, double lengthSeconds) const
+{
+    if (const auto ready = usable(api->features.place); !ready.ok())
+        return ready.error();
+    auto* track = api->ownTrack();
+    if (track == nullptr)
+        return makeError("reaper_failed", "REAPER did not name Sideman's track.");
+    // The take's audio goes into the project's media folder, so the project keeps working without Sideman.
+    const auto media = projectMediaPath();
+    if (!media.ok())
+        return media.error();
+    const juce::File folder{juce::String(media.value())};
+    const juce::File source{juce::String(file)};
+    if (!folder.createDirectory())
+        return makeError("write_failed", "Cannot create the project's media folder " + media.value());
+    const auto target =
+        folder.getNonexistentChildFile(juce::File::createLegalFileName(juce::String(itemName)), ".wav", false);
+    if (!source.copyFileTo(target))
+        return makeError("write_failed", "Cannot copy the take into " + media.value());
+    const auto path = target.getFullPathName().toStdString();
+    bool placed = false;
+    const auto edited = undoable("Sideman: place " + itemName,
+                                 [&]
+                                 {
+                                     auto* item = api->AddMediaItemToTrack(track);
+                                     auto* take = item != nullptr ? api->AddTakeToMediaItem(item) : nullptr;
+                                     auto* pcm =
+                                         take != nullptr ? api->PCM_Source_CreateFromFile(path.c_str()) : nullptr;
+                                     if (pcm == nullptr || !api->SetMediaItemTake_Source(take, pcm))
+                                         return;
+                                     api->SetMediaItemInfo_Value(item, "D_POSITION", startSeconds);
+                                     api->SetMediaItemInfo_Value(item, "D_LENGTH", lengthSeconds);
+                                     std::vector<char> name(itemName.begin(), itemName.end());
+                                     name.push_back('\0');
+                                     api->GetSetMediaItemTakeInfo_String(take, "P_NAME", name.data(), true);
+                                     placed = true;
+                                 });
+    if (!edited.ok())
+        return edited.error();
+    api->UpdateArrange();
+    if (!placed)
+        return makeError("reaper_failed", "REAPER did not accept the new item.");
+    return path;
+}
+
+Result<void> ReaperBridge::playFrom(double seconds) const
+{
+    if (const auto ready = usable(api->features.transport); !ready.ok())
+        return ready;
+    auto* project = api->project();
+    api->SetEditCurPos2(project, seconds, true, true);
+    api->OnPlayButtonEx(project);
     return {};
 }
 

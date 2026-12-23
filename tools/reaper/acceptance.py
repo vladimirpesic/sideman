@@ -116,6 +116,15 @@ local function finish(reported)
   f:write(' "notes": ' .. expected_notes() .. ',\n')
   f:write(' "bpm_at_11_s": ' .. number(bpm) .. ',\n "seconds_at_qn_24": ' .. number(reaper.TimeMap2_QNToTime(0, 24)) .. ',\n')
   f:write(' "media_path": ' .. quote(reaper.GetProjectPathEx(0, "")) .. ',\n')
+  local placed = {}
+  for i = 0, reaper.CountTrackMediaItems(sideman) - 1 do
+    local item = reaper.GetTrackMediaItem(sideman, i)
+    local source = reaper.GetMediaItemTake_Source(reaper.GetActiveTake(item))
+    placed[#placed + 1] = string.format('{"position": %s, "length": %s, "file": %s}',
+      number(reaper.GetMediaItemInfo_Value(item, "D_POSITION")), number(reaper.GetMediaItemInfo_Value(item, "D_LENGTH")),
+      quote(reaper.GetMediaSourceFileName(source, "")))
+  end
+  f:write(' "placed": [' .. table.concat(placed, ", ") .. '],\n')
   f:write(' "last_undo": ' .. quote(reaper.Undo_CanUndo2(0) or "") .. '\n}\n')
   f:close()
   reaper.Main_SaveProject(0, false) -- the project has a file, so this saves without asking, and quitting asks nothing
@@ -181,6 +190,13 @@ def compare(report: dict, expected: dict, checks: Checks, plugin_format: str) ->
                  and abs(tempo.get("seconds_at_qn_24", 0) - expected["seconds_at_qn_24"]) < 1e-6, json.dumps(tempo))
     checks.check("project media folder", report.get("media_path") == expected["media_path"],
                  f"{report.get('media_path')} vs {expected['media_path']}")
+    place = report.get("place", {})
+    placed = expected.get("placed", [])
+    checks.check("Place on track puts the take on Sideman's track at its start, copied into the media folder",
+                 place.get("ok") is True and len(placed) == 1 and abs(placed[0]["position"] - 2.0) < 1e-9
+                 and abs(placed[0]["length"] - 1.0) < 1e-9 and placed[0]["file"] == place.get("path")
+                 and pathlib.Path(placed[0]["file"]).parent == pathlib.Path(expected["media_path"]),
+                 json.dumps({"place": place, "placed": placed}))
     own = [t for t in expected["tracks"] if t["own"]]
     checks.check("edits in one named undo block",
                  report.get("undo") is True and bool(own) and own[0]["name"] == "Sideman probe"
