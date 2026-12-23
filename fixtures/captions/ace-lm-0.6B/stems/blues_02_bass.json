@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "blues_02",
+ "heard": {
+  "caption": "A clean, arpeggiated electric guitar riff with a touch of chorus effect establishes a melancholic and introspective mood. A second electric guitar joins in, layering a complementary arpeggiated line to create a textured, interwoven soundscape. The arrangement is supported by a simple, steady drum machine beat and a subtle bassline, creating a feeling of thoughtful momentum. The track ends abruptly with a digital cutoff.",
+  "bpm": 194,
+  "keyscale": "E major",
+  "timesignature": "4",
+  "duration": 16.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 96,
+  "keyscale": "E minor",
+  "time_signature": "4/4",
+  "duration_s": 15.0
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 29.7
+ },
+ "stem": "bass"
+}

@@ -1,0 +1,3978 @@
+{
+ "format": 1,
+ "dimensions": [
+  "sound",
+  "playing",
+  "feel",
+  "style",
+  "shape"
+ ],
+ "families": [
+  {
+   "id": "pop",
+   "label": "Pop"
+  },
+  {
+   "id": "rock",
+   "label": "Rock"
+  },
+  {
+   "id": "indie_alt",
+   "label": "Indie and alternative"
+  },
+  {
+   "id": "funk_soul_rnb",
+   "label": "Funk, soul and R&B"
+  },
+  {
+   "id": "hiphop_trap",
+   "label": "Hip-hop and trap"
+  },
+  {
+   "id": "electronic",
+   "label": "Electronic"
+  },
+  {
+   "id": "ambient_cinematic",
+   "label": "Ambient and cinematic"
+  },
+  {
+   "id": "jazz",
+   "label": "Jazz"
+  },
+  {
+   "id": "blues",
+   "label": "Blues"
+  },
+  {
+   "id": "latin",
+   "label": "Latin"
+  },
+  {
+   "id": "folk_acoustic",
+   "label": "Folk and acoustic"
+  },
+  {
+   "id": "metal",
+   "label": "Metal"
+  }
+ ],
+ "instruments": [
+  {
+   "id": "drums",
+   "label": "Drums",
+   "words": [
+    "drums",
+    "drum",
+    "drum kit",
+    "kit",
+    "drum machine",
+    "beat",
+    "beats",
+    "snare",
+    "kick",
+    "hi-hat",
+    "hi-hats",
+    "hihat",
+    "cymbals",
+    "cymbal",
+    "ride",
+    "toms",
+    "808 kit",
+    "breakbeat"
+   ]
+  },
+  {
+   "id": "bass",
+   "label": "Bass",
+   "words": [
+    "bass",
+    "bassline",
+    "bass line",
+    "bass guitar",
+    "electric bass",
+    "upright bass",
+    "double bass",
+    "synth bass",
+    "808 sub",
+    "sub bass",
+    "sub-bass",
+    "808"
+   ]
+  },
+  {
+   "id": "guitar",
+   "label": "Guitar",
+   "words": [
+    "guitar",
+    "guitars",
+    "electric guitar",
+    "acoustic guitar",
+    "rhythm guitar",
+    "lead guitar",
+    "strumming"
+   ]
+  },
+  {
+   "id": "keyboard",
+   "label": "Keys",
+   "words": [
+    "piano",
+    "keys",
+    "keyboard",
+    "electric piano",
+    "rhodes",
+    "organ",
+    "clavinet",
+    "grand piano",
+    "upright piano",
+    "harpsichord"
+   ]
+  },
+  {
+   "id": "strings",
+   "label": "Strings",
+   "words": [
+    "strings",
+    "string section",
+    "violin",
+    "violins",
+    "viola",
+    "violas",
+    "cello",
+    "cellos",
+    "string quartet",
+    "orchestra",
+    "orchestral strings"
+   ]
+  },
+  {
+   "id": "synth",
+   "label": "Synth",
+   "words": [
+    "synth",
+    "synths",
+    "synthesizer",
+    "synthesizers",
+    "pad",
+    "pads",
+    "synth pad",
+    "lead synth",
+    "synth lead",
+    "arpeggiator",
+    "pluck",
+    "plucks"
+   ]
+  },
+  {
+   "id": "brass",
+   "label": "Brass",
+   "words": [
+    "brass",
+    "horns",
+    "horn section",
+    "trumpet",
+    "trumpets",
+    "trombone",
+    "trombones",
+    "tuba",
+    "flugelhorn",
+    "french horn"
+   ]
+  },
+  {
+   "id": "woodwinds",
+   "label": "Woodwinds",
+   "words": [
+    "saxophone",
+    "sax",
+    "tenor saxophone",
+    "alto saxophone",
+    "flute",
+    "flutes",
+    "clarinet",
+    "oboe",
+    "bassoon",
+    "woodwinds"
+   ]
+  },
+  {
+   "id": "percussion",
+   "label": "Percussion",
+   "words": [
+    "percussion",
+    "congas",
+    "conga",
+    "bongos",
+    "bongo",
+    "shaker",
+    "shakers",
+    "tambourine",
+    "cowbell",
+    "cajon",
+    "cajón",
+    "timbales",
+    "claps",
+    "hand claps",
+    "handclaps"
+   ]
+  },
+  {
+   "id": "fx",
+   "label": "FX",
+   "words": [
+    "fx",
+    "effects",
+    "riser",
+    "risers",
+    "impacts",
+    "impact",
+    "sweeps",
+    "sweep",
+    "sound design",
+    "vinyl crackle"
+   ]
+  }
+ ],
+ "terms": [
+  {
+   "text": "warm",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "warmer",
+    "warm-toned",
+    "warmth"
+   ]
+  },
+  {
+   "text": "bright",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "brighter",
+    "brilliant",
+    "sparkling",
+    "shimmering"
+   ]
+  },
+  {
+   "text": "dark",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "darker",
+    "murky"
+   ]
+  },
+  {
+   "text": "round",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "rounded"
+   ]
+  },
+  {
+   "text": "punchy",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "punch"
+   ]
+  },
+  {
+   "text": "crisp",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "crispy"
+   ]
+  },
+  {
+   "text": "airy",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "breathy"
+   ]
+  },
+  {
+   "text": "lush",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "rich",
+    "plush"
+   ]
+  },
+  {
+   "text": "gritty",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "grit",
+    "raspy"
+   ]
+  },
+  {
+   "text": "glassy",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "glass-like"
+   ]
+  },
+  {
+   "text": "clean",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "clean-sounding",
+    "pristine"
+   ]
+  },
+  {
+   "text": "distorted",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "distortion",
+    "overdriven",
+    "fuzzy",
+    "fuzz"
+   ]
+  },
+  {
+   "text": "crunchy",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "crunch"
+   ]
+  },
+  {
+   "text": "mellow",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "soft-toned"
+   ]
+  },
+  {
+   "text": "vintage",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "retro",
+    "old-school"
+   ]
+  },
+  {
+   "text": "lo-fi",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "lofi",
+    "lo fi",
+    "dusty"
+   ]
+  },
+  {
+   "text": "dry",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "dry recording"
+   ]
+  },
+  {
+   "text": "roomy",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "room sound",
+    "ambient room"
+   ]
+  },
+  {
+   "text": "tight",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "fat",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "thick",
+    "full-bodied"
+   ]
+  },
+  {
+   "text": "thin",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "smoky",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "growly",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "growling"
+   ]
+  },
+  {
+   "text": "twangy",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "twang"
+   ]
+  },
+  {
+   "text": "bell-like",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "bell"
+   ]
+  },
+  {
+   "text": "intimate",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "close-miked"
+   ]
+  },
+  {
+   "text": "analog",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "analogue"
+   ]
+  },
+  {
+   "text": "digital",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "saturated",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "tape-saturated"
+   ]
+  },
+  {
+   "text": "reverb-drenched",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "reverberant",
+    "washed-out",
+    "washy"
+   ]
+  },
+  {
+   "text": "gated reverb",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "gated"
+   ]
+  },
+  {
+   "text": "jangly",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": [
+    "jangle"
+   ]
+  },
+  {
+   "text": "woody",
+   "dimension": "sound",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "fingerstyle electric bass",
+   "dimension": "sound",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "fingerstyle bass",
+    "finger-played bass"
+   ]
+  },
+  {
+   "text": "upright bass",
+   "dimension": "sound",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "double bass",
+    "acoustic bass"
+   ]
+  },
+  {
+   "text": "synth bass",
+   "dimension": "sound",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "synthesizer bass"
+   ]
+  },
+  {
+   "text": "808 sub",
+   "dimension": "sound",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "808 bass",
+    "sub bass",
+    "sub-bass"
+   ]
+  },
+  {
+   "text": "picked bass",
+   "dimension": "sound",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "pick bass"
+   ]
+  },
+  {
+   "text": "acoustic kit",
+   "dimension": "sound",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "acoustic drums",
+    "live drums"
+   ]
+  },
+  {
+   "text": "808 kit",
+   "dimension": "sound",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "808 drums",
+    "trap drums"
+   ]
+  },
+  {
+   "text": "drum machine",
+   "dimension": "sound",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "programmed drums"
+   ]
+  },
+  {
+   "text": "brushes",
+   "dimension": "sound",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "brushed snare"
+   ]
+  },
+  {
+   "text": "tight snare",
+   "dimension": "sound",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "snappy snare"
+   ]
+  },
+  {
+   "text": "clean electric guitar",
+   "dimension": "sound",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": [
+    "clean guitar"
+   ]
+  },
+  {
+   "text": "steel-string acoustic",
+   "dimension": "sound",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": [
+    "acoustic guitar",
+    "steel-string guitar"
+   ]
+  },
+  {
+   "text": "nylon-string guitar",
+   "dimension": "sound",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": [
+    "classical guitar",
+    "nylon guitar",
+    "nylon-string"
+   ]
+  },
+  {
+   "text": "electric guitar",
+   "dimension": "sound",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "grand piano",
+   "dimension": "sound",
+   "instruments": [
+    "keyboard"
+   ],
+   "synonyms": [
+    "acoustic piano",
+    "piano"
+   ]
+  },
+  {
+   "text": "electric piano",
+   "dimension": "sound",
+   "instruments": [
+    "keyboard"
+   ],
+   "synonyms": [
+    "rhodes",
+    "wurlitzer",
+    "e-piano"
+   ]
+  },
+  {
+   "text": "organ",
+   "dimension": "sound",
+   "instruments": [
+    "keyboard"
+   ],
+   "synonyms": [
+    "hammond",
+    "hammond organ"
+   ]
+  },
+  {
+   "text": "clavinet",
+   "dimension": "sound",
+   "instruments": [
+    "keyboard"
+   ],
+   "synonyms": [
+    "clav"
+   ]
+  },
+  {
+   "text": "upright piano",
+   "dimension": "sound",
+   "instruments": [
+    "keyboard"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "string section",
+   "dimension": "sound",
+   "instruments": [
+    "strings"
+   ],
+   "synonyms": [
+    "strings",
+    "orchestral strings"
+   ]
+  },
+  {
+   "text": "solo cello",
+   "dimension": "sound",
+   "instruments": [
+    "strings"
+   ],
+   "synonyms": [
+    "cello"
+   ]
+  },
+  {
+   "text": "string quartet",
+   "dimension": "sound",
+   "instruments": [
+    "strings"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "analog pad",
+   "dimension": "sound",
+   "instruments": [
+    "synth"
+   ],
+   "synonyms": [
+    "synth pad",
+    "pad"
+   ]
+  },
+  {
+   "text": "saw lead",
+   "dimension": "sound",
+   "instruments": [
+    "synth"
+   ],
+   "synonyms": [
+    "sawtooth lead",
+    "lead synth"
+   ]
+  },
+  {
+   "text": "pluck",
+   "dimension": "sound",
+   "instruments": [
+    "synth"
+   ],
+   "synonyms": [
+    "plucky synth",
+    "plucked synth"
+   ]
+  },
+  {
+   "text": "horn section",
+   "dimension": "sound",
+   "instruments": [
+    "brass"
+   ],
+   "synonyms": [
+    "horns"
+   ]
+  },
+  {
+   "text": "trumpet",
+   "dimension": "sound",
+   "instruments": [
+    "brass"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "trombone",
+   "dimension": "sound",
+   "instruments": [
+    "brass"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "muted trumpet",
+   "dimension": "sound",
+   "instruments": [
+    "brass"
+   ],
+   "synonyms": [
+    "harmon mute"
+   ]
+  },
+  {
+   "text": "tenor saxophone",
+   "dimension": "sound",
+   "instruments": [
+    "woodwinds"
+   ],
+   "synonyms": [
+    "tenor sax"
+   ]
+  },
+  {
+   "text": "alto saxophone",
+   "dimension": "sound",
+   "instruments": [
+    "woodwinds"
+   ],
+   "synonyms": [
+    "alto sax"
+   ]
+  },
+  {
+   "text": "flute",
+   "dimension": "sound",
+   "instruments": [
+    "woodwinds"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "clarinet",
+   "dimension": "sound",
+   "instruments": [
+    "woodwinds"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "congas",
+   "dimension": "sound",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": [
+    "conga"
+   ]
+  },
+  {
+   "text": "bongos",
+   "dimension": "sound",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": [
+    "bongo"
+   ]
+  },
+  {
+   "text": "shaker",
+   "dimension": "sound",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": [
+    "shakers"
+   ]
+  },
+  {
+   "text": "tambourine",
+   "dimension": "sound",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "cowbell",
+   "dimension": "sound",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "cajón",
+   "dimension": "sound",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": [
+    "cajon"
+   ]
+  },
+  {
+   "text": "risers",
+   "dimension": "sound",
+   "instruments": [
+    "fx"
+   ],
+   "synonyms": [
+    "riser",
+    "uplifter"
+   ]
+  },
+  {
+   "text": "impacts",
+   "dimension": "sound",
+   "instruments": [
+    "fx"
+   ],
+   "synonyms": [
+    "impact",
+    "hits"
+   ]
+  },
+  {
+   "text": "ambient textures",
+   "dimension": "sound",
+   "instruments": [
+    "fx"
+   ],
+   "synonyms": [
+    "textures",
+    "atmospheres"
+   ]
+  },
+  {
+   "text": "vinyl crackle",
+   "dimension": "sound",
+   "instruments": [
+    "fx"
+   ],
+   "synonyms": [
+    "crackle"
+   ]
+  },
+  {
+   "text": "reverse swells",
+   "dimension": "sound",
+   "instruments": [
+    "fx"
+   ],
+   "synonyms": [
+    "reverse cymbal",
+    "reversed swells"
+   ]
+  },
+  {
+   "text": "noise sweeps",
+   "dimension": "sound",
+   "instruments": [
+    "fx"
+   ],
+   "synonyms": [
+    "white noise sweep"
+   ]
+  },
+  {
+   "text": "fretless bass",
+   "dimension": "sound",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "fretless"
+   ]
+  },
+  {
+   "text": "hollow-body guitar",
+   "dimension": "sound",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": [
+    "jazz guitar",
+    "archtop guitar"
+   ]
+  },
+  {
+   "text": "fiddle",
+   "dimension": "sound",
+   "instruments": [
+    "strings"
+   ],
+   "synonyms": [
+    "fiddles"
+   ]
+  },
+  {
+   "text": "square lead",
+   "dimension": "sound",
+   "instruments": [
+    "synth"
+   ],
+   "synonyms": [
+    "square wave lead"
+   ]
+  },
+  {
+   "text": "supersaw",
+   "dimension": "sound",
+   "instruments": [
+    "synth"
+   ],
+   "synonyms": [
+    "supersaws"
+   ]
+  },
+  {
+   "text": "french horn",
+   "dimension": "sound",
+   "instruments": [
+    "brass"
+   ],
+   "synonyms": [
+    "french horns"
+   ]
+  },
+  {
+   "text": "tuba",
+   "dimension": "sound",
+   "instruments": [
+    "brass"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "oboe",
+   "dimension": "sound",
+   "instruments": [
+    "woodwinds"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "tin whistle",
+   "dimension": "sound",
+   "instruments": [
+    "woodwinds"
+   ],
+   "synonyms": [
+    "penny whistle"
+   ]
+  },
+  {
+   "text": "hand claps",
+   "dimension": "sound",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": [
+    "claps",
+    "handclaps"
+   ]
+  },
+  {
+   "text": "frame drum",
+   "dimension": "sound",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": [
+    "frame drums"
+   ]
+  },
+  {
+   "text": "wind chimes",
+   "dimension": "sound",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": [
+    "chimes"
+   ]
+  },
+  {
+   "text": "timbales",
+   "dimension": "sound",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "surdo",
+   "dimension": "sound",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": [
+    "surdos"
+   ]
+  },
+  {
+   "text": "vinyl scratches",
+   "dimension": "sound",
+   "instruments": [
+    "fx"
+   ],
+   "synonyms": [
+    "scratches",
+    "turntable scratches"
+   ]
+  },
+  {
+   "text": "locked to the kick",
+   "dimension": "playing",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "locked with the kick",
+    "tight with the kick drum"
+   ]
+  },
+  {
+   "text": "walking",
+   "dimension": "playing",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "walking bass",
+    "walking bassline"
+   ]
+  },
+  {
+   "text": "root notes",
+   "dimension": "playing",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "roots"
+   ]
+  },
+  {
+   "text": "slap",
+   "dimension": "playing",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "slap bass",
+    "slapped"
+   ]
+  },
+  {
+   "text": "melodic fills",
+   "dimension": "playing",
+   "instruments": [
+    "bass",
+    "guitar",
+    "keyboard",
+    "percussion"
+   ],
+   "synonyms": [
+    "fills"
+   ]
+  },
+  {
+   "text": "octave jumps",
+   "dimension": "playing",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "octaves",
+    "octave-jumping"
+   ]
+  },
+  {
+   "text": "backbeat",
+   "dimension": "playing",
+   "instruments": [
+    "drums",
+    "percussion"
+   ],
+   "synonyms": [
+    "back beat"
+   ]
+  },
+  {
+   "text": "four-on-the-floor",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "four on the floor",
+    "4-on-the-floor"
+   ]
+  },
+  {
+   "text": "ghost notes",
+   "dimension": "playing",
+   "instruments": [
+    "drums",
+    "bass"
+   ],
+   "synonyms": [
+    "ghosted notes"
+   ]
+  },
+  {
+   "text": "ride cymbal",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "ride"
+   ]
+  },
+  {
+   "text": "hi-hat 16ths",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "sixteenth-note hi-hats",
+    "16th hi-hats"
+   ]
+  },
+  {
+   "text": "fills into choruses",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "drum fills"
+   ]
+  },
+  {
+   "text": "muted funk chops",
+   "dimension": "playing",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": [
+    "funk chops",
+    "chicken scratch",
+    "muted strums"
+   ]
+  },
+  {
+   "text": "strummed",
+   "dimension": "playing",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": [
+    "strumming",
+    "strums"
+   ]
+  },
+  {
+   "text": "arpeggiated",
+   "dimension": "playing",
+   "instruments": [
+    "guitar",
+    "synth",
+    "keyboard"
+   ],
+   "synonyms": [
+    "arpeggio",
+    "arpeggios"
+   ]
+  },
+  {
+   "text": "power chords",
+   "dimension": "playing",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "riff",
+   "dimension": "playing",
+   "instruments": [],
+   "synonyms": [
+    "riffs",
+    "riffing"
+   ]
+  },
+  {
+   "text": "lead lines",
+   "dimension": "playing",
+   "instruments": [
+    "guitar",
+    "synth",
+    "woodwinds",
+    "brass"
+   ],
+   "synonyms": [
+    "lead line",
+    "leads"
+   ]
+  },
+  {
+   "text": "fingerpicked",
+   "dimension": "playing",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": [
+    "fingerpicking",
+    "finger-picked"
+   ]
+  },
+  {
+   "text": "comping",
+   "dimension": "playing",
+   "instruments": [
+    "keyboard",
+    "guitar"
+   ],
+   "synonyms": [
+    "comps"
+   ]
+  },
+  {
+   "text": "block chords",
+   "dimension": "playing",
+   "instruments": [
+    "keyboard"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "stabs",
+   "dimension": "playing",
+   "instruments": [
+    "keyboard",
+    "brass",
+    "synth",
+    "strings",
+    "woodwinds"
+   ],
+   "synonyms": [
+    "stab"
+   ]
+  },
+  {
+   "text": "sustained chords",
+   "dimension": "playing",
+   "instruments": [
+    "keyboard",
+    "synth",
+    "strings",
+    "guitar"
+   ],
+   "synonyms": [
+    "held chords",
+    "long chords"
+   ]
+  },
+  {
+   "text": "legato swells",
+   "dimension": "playing",
+   "instruments": [
+    "strings",
+    "brass",
+    "woodwinds",
+    "synth"
+   ],
+   "synonyms": [
+    "swells",
+    "legato"
+   ]
+  },
+  {
+   "text": "pizzicato",
+   "dimension": "playing",
+   "instruments": [
+    "strings"
+   ],
+   "synonyms": [
+    "plucked strings"
+   ]
+  },
+  {
+   "text": "staccato",
+   "dimension": "playing",
+   "instruments": [
+    "strings",
+    "brass"
+   ],
+   "synonyms": [
+    "short notes"
+   ]
+  },
+  {
+   "text": "tremolo",
+   "dimension": "playing",
+   "instruments": [
+    "strings"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "counter-melody",
+   "dimension": "playing",
+   "instruments": [
+    "strings",
+    "woodwinds"
+   ],
+   "synonyms": [
+    "countermelody"
+   ]
+  },
+  {
+   "text": "sequenced 16ths",
+   "dimension": "playing",
+   "instruments": [
+    "synth",
+    "bass"
+   ],
+   "synonyms": [
+    "sequenced sixteenths",
+    "sequenced"
+   ]
+  },
+  {
+   "text": "filter sweeps",
+   "dimension": "playing",
+   "instruments": [
+    "synth",
+    "fx"
+   ],
+   "synonyms": [
+    "filter sweep"
+   ]
+  },
+  {
+   "text": "unison lines",
+   "dimension": "playing",
+   "instruments": [
+    "brass",
+    "woodwinds"
+   ],
+   "synonyms": [
+    "unison"
+   ]
+  },
+  {
+   "text": "call and response",
+   "dimension": "playing",
+   "instruments": [
+    "brass",
+    "woodwinds",
+    "guitar"
+   ],
+   "synonyms": [
+    "call-and-response"
+   ]
+  },
+  {
+   "text": "melodic lead",
+   "dimension": "playing",
+   "instruments": [
+    "woodwinds",
+    "synth",
+    "brass",
+    "strings"
+   ],
+   "synonyms": [
+    "melody",
+    "melodic line",
+    "lead melody"
+   ]
+  },
+  {
+   "text": "long tones",
+   "dimension": "playing",
+   "instruments": [
+    "woodwinds",
+    "brass",
+    "bass",
+    "strings",
+    "synth"
+   ],
+   "synonyms": [
+    "long notes",
+    "sustained notes"
+   ]
+  },
+  {
+   "text": "runs",
+   "dimension": "playing",
+   "instruments": [],
+   "synonyms": [
+    "scale runs"
+   ]
+  },
+  {
+   "text": "answering phrases",
+   "dimension": "playing",
+   "instruments": [
+    "woodwinds",
+    "brass"
+   ],
+   "synonyms": [
+    "answering"
+   ]
+  },
+  {
+   "text": "steady shaker 16ths",
+   "dimension": "playing",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": [
+    "shaker 16ths"
+   ]
+  },
+  {
+   "text": "conga pattern",
+   "dimension": "playing",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": [
+    "conga groove"
+   ]
+  },
+  {
+   "text": "tambourine on 2 and 4",
+   "dimension": "playing",
+   "instruments": [
+    "percussion"
+   ],
+   "synonyms": [
+    "tambourine on the backbeat"
+   ]
+  },
+  {
+   "text": "interlocking pattern",
+   "dimension": "playing",
+   "instruments": [],
+   "synonyms": [
+    "interlocking"
+   ]
+  },
+  {
+   "text": "builds into sections",
+   "dimension": "playing",
+   "instruments": [
+    "fx"
+   ],
+   "synonyms": [
+    "builds",
+    "build-ups",
+    "into sections"
+   ]
+  },
+  {
+   "text": "sparse hits",
+   "dimension": "playing",
+   "instruments": [
+    "fx",
+    "drums",
+    "percussion"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "atmospheric bed",
+   "dimension": "playing",
+   "instruments": [
+    "fx"
+   ],
+   "synonyms": [
+    "bed"
+   ]
+  },
+  {
+   "text": "minimal",
+   "dimension": "playing",
+   "instruments": [],
+   "synonyms": [
+    "minimalist"
+   ]
+  },
+  {
+   "text": "busy",
+   "dimension": "playing",
+   "instruments": [],
+   "synonyms": [
+    "dense"
+   ]
+  },
+  {
+   "text": "sparse",
+   "dimension": "playing",
+   "instruments": [],
+   "synonyms": [
+    "spacious"
+   ]
+  },
+  {
+   "text": "rhythmic",
+   "dimension": "playing",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "melodic",
+   "dimension": "playing",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "floor tom pattern",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "floor toms"
+   ]
+  },
+  {
+   "text": "open hi-hats",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "open hi-hat"
+   ]
+  },
+  {
+   "text": "hi-hat rolls",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "rolling hi-hats",
+    "trap hi-hats"
+   ]
+  },
+  {
+   "text": "breakbeat",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "breakbeats",
+    "breaks"
+   ]
+  },
+  {
+   "text": "tom rolls",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "tom fills"
+   ]
+  },
+  {
+   "text": "rim clicks",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "cross-stick",
+    "rimshots"
+   ]
+  },
+  {
+   "text": "one drop",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "one-drop"
+   ]
+  },
+  {
+   "text": "train beat",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "double kick",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "double bass drum",
+    "double pedal"
+   ]
+  },
+  {
+   "text": "blast beats",
+   "dimension": "playing",
+   "instruments": [
+    "drums"
+   ],
+   "synonyms": [
+    "blast beat"
+   ]
+  },
+  {
+   "text": "slides",
+   "dimension": "playing",
+   "instruments": [
+    "bass",
+    "guitar"
+   ],
+   "synonyms": [
+    "sliding notes",
+    "glides"
+   ]
+  },
+  {
+   "text": "tumbao",
+   "dimension": "playing",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "root-fifth pattern",
+   "dimension": "playing",
+   "instruments": [
+    "bass"
+   ],
+   "synonyms": [
+    "root and fifth"
+   ]
+  },
+  {
+   "text": "gallop rhythm",
+   "dimension": "playing",
+   "instruments": [
+    "bass",
+    "guitar"
+   ],
+   "synonyms": [
+    "galloping"
+   ]
+  },
+  {
+   "text": "tremolo picking",
+   "dimension": "playing",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": [
+    "tremolo-picked"
+   ]
+  },
+  {
+   "text": "volume swells",
+   "dimension": "playing",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": [
+    "violin swells"
+   ]
+  },
+  {
+   "text": "chord melody",
+   "dimension": "playing",
+   "instruments": [
+    "guitar",
+    "keyboard"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "slide guitar",
+   "dimension": "playing",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": [
+    "bottleneck"
+   ]
+  },
+  {
+   "text": "rasgueado",
+   "dimension": "playing",
+   "instruments": [
+    "guitar"
+   ],
+   "synonyms": [
+    "rasgueo"
+   ]
+  },
+  {
+   "text": "offbeat chops",
+   "dimension": "playing",
+   "instruments": [
+    "guitar",
+    "keyboard"
+   ],
+   "synonyms": [
+    "skank",
+    "offbeat skank",
+    "organ bubble"
+   ]
+  },
+  {
+   "text": "palm-muted",
+   "dimension": "playing",
+   "instruments": [
+    "guitar",
+    "bass"
+   ],
+   "synonyms": [
+    "palm muting",
+    "palm-muted riff"
+   ]
+  },
+  {
+   "text": "montuno",
+   "dimension": "playing",
+   "instruments": [
+    "keyboard"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "ostinato",
+   "dimension": "playing",
+   "instruments": [],
+   "synonyms": [
+    "ostinatos"
+   ]
+  },
+  {
+   "text": "portamento",
+   "dimension": "playing",
+   "instruments": [
+    "synth"
+   ],
+   "synonyms": [
+    "gliding lead"
+   ]
+  },
+  {
+   "text": "wobble",
+   "dimension": "playing",
+   "instruments": [
+    "synth",
+    "bass"
+   ],
+   "synonyms": [
+    "wobbly"
+   ]
+  },
+  {
+   "text": "boogie-woogie",
+   "dimension": "playing",
+   "instruments": [
+    "keyboard"
+   ],
+   "synonyms": [
+    "boogie"
+   ]
+  },
+  {
+   "text": "laid-back",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "laid back",
+    "relaxed",
+    "behind the beat"
+   ]
+  },
+  {
+   "text": "driving",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "propulsive",
+    "pushing"
+   ]
+  },
+  {
+   "text": "half-time feel",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "half-time",
+    "halftime"
+   ]
+  },
+  {
+   "text": "shuffle",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "shuffled",
+    "swung shuffle"
+   ]
+  },
+  {
+   "text": "swing",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "swinging",
+    "swung"
+   ]
+  },
+  {
+   "text": "steady",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "steady pulse"
+   ]
+  },
+  {
+   "text": "groovy",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "groove",
+    "grooving",
+    "in the pocket",
+    "pocket"
+   ]
+  },
+  {
+   "text": "bouncy",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "bouncing"
+   ]
+  },
+  {
+   "text": "gentle",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "soft",
+    "delicate"
+   ]
+  },
+  {
+   "text": "tight",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "loose",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "dreamy",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "hazy"
+   ]
+  },
+  {
+   "text": "pulsing",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "pulsating"
+   ]
+  },
+  {
+   "text": "evolving",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "hypnotic",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "trance-like"
+   ]
+  },
+  {
+   "text": "slow-building",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "building",
+    "slow build"
+   ]
+  },
+  {
+   "text": "soaring",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "tense",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "tension",
+    "suspenseful"
+   ]
+  },
+  {
+   "text": "triumphant",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "victorious"
+   ]
+  },
+  {
+   "text": "soulful",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "playful",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "whimsical"
+   ]
+  },
+  {
+   "text": "energetic",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "high-energy",
+    "lively"
+   ]
+  },
+  {
+   "text": "aggressive",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "hard-hitting",
+    "fierce"
+   ]
+  },
+  {
+   "text": "calm",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "peaceful",
+    "serene"
+   ]
+  },
+  {
+   "text": "steady eighths",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "driving eighths",
+    "eighth notes"
+   ]
+  },
+  {
+   "text": "relaxed",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "syncopated",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "syncopation",
+    "off-beat"
+   ]
+  },
+  {
+   "text": "punchy",
+   "dimension": "feel",
+   "instruments": [
+    "brass"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "airy",
+   "dimension": "feel",
+   "instruments": [
+    "fx"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "70s",
+   "dimension": "style",
+   "instruments": [],
+   "synonyms": [
+    "seventies",
+    "1970s"
+   ]
+  },
+  {
+   "text": "80s",
+   "dimension": "style",
+   "instruments": [],
+   "synonyms": [
+    "eighties",
+    "1980s"
+   ]
+  },
+  {
+   "text": "90s",
+   "dimension": "style",
+   "instruments": [],
+   "synonyms": [
+    "nineties",
+    "1990s"
+   ]
+  },
+  {
+   "text": "60s",
+   "dimension": "style",
+   "instruments": [],
+   "synonyms": [
+    "sixties",
+    "1960s"
+   ]
+  },
+  {
+   "text": "live recording",
+   "dimension": "style",
+   "instruments": [],
+   "synonyms": [
+    "live"
+   ]
+  },
+  {
+   "text": "studio-polished",
+   "dimension": "style",
+   "instruments": [],
+   "synonyms": [
+    "polished",
+    "glossy production"
+   ]
+  },
+  {
+   "text": "modern",
+   "dimension": "style",
+   "instruments": [],
+   "synonyms": [
+    "contemporary"
+   ]
+  },
+  {
+   "text": "lo-fi",
+   "dimension": "style",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "cinematic",
+   "dimension": "style",
+   "instruments": [],
+   "synonyms": [
+    "film score",
+    "soundtrack"
+   ]
+  },
+  {
+   "text": "vintage",
+   "dimension": "style",
+   "instruments": [],
+   "synonyms": []
+  },
+  {
+   "text": "sparse at first, fuller later",
+   "dimension": "shape",
+   "instruments": [],
+   "synonyms": [
+    "starts sparse, gets fuller",
+    "builds up"
+   ]
+  },
+  {
+   "text": "starts quiet, gets louder",
+   "dimension": "shape",
+   "instruments": [],
+   "synonyms": [
+    "crescendo"
+   ]
+  },
+  {
+   "text": "drops out in the middle",
+   "dimension": "shape",
+   "instruments": [],
+   "synonyms": [
+    "breakdown"
+   ]
+  },
+  {
+   "text": "variations each time",
+   "dimension": "shape",
+   "instruments": [],
+   "synonyms": [
+    "varied"
+   ]
+  }
+ ],
+ "genres": [
+  {
+   "text": "pop",
+   "families": [
+    "pop"
+   ],
+   "synonyms": [
+    "j-pop",
+    "k-pop",
+    "synth-pop",
+    "electropop",
+    "dance-pop",
+    "pop rock"
+   ]
+  },
+  {
+   "text": "rock",
+   "families": [
+    "rock"
+   ],
+   "synonyms": [
+    "hard rock",
+    "classic rock",
+    "garage rock",
+    "rock and roll",
+    "rockabilly",
+    "surf rock",
+    "surf"
+   ]
+  },
+  {
+   "text": "punk",
+   "families": [
+    "rock"
+   ],
+   "synonyms": [
+    "punk rock",
+    "pop-punk"
+   ]
+  },
+  {
+   "text": "grunge",
+   "families": [
+    "rock",
+    "indie_alt"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "indie",
+   "families": [
+    "indie_alt"
+   ],
+   "synonyms": [
+    "indie rock",
+    "indie pop",
+    "alternative",
+    "alt-rock",
+    "shoegaze",
+    "post-rock"
+   ]
+  },
+  {
+   "text": "funk",
+   "families": [
+    "funk_soul_rnb"
+   ],
+   "synonyms": [
+    "funky",
+    "disco-funk"
+   ]
+  },
+  {
+   "text": "soul",
+   "families": [
+    "funk_soul_rnb"
+   ],
+   "synonyms": [
+    "neo-soul",
+    "motown"
+   ]
+  },
+  {
+   "text": "r&b",
+   "families": [
+    "funk_soul_rnb"
+   ],
+   "synonyms": [
+    "rnb",
+    "rhythm and blues"
+   ]
+  },
+  {
+   "text": "disco",
+   "families": [
+    "funk_soul_rnb",
+    "electronic"
+   ],
+   "synonyms": [
+    "italo-disco",
+    "nu-disco"
+   ]
+  },
+  {
+   "text": "gospel",
+   "families": [
+    "funk_soul_rnb"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "hip-hop",
+   "families": [
+    "hiphop_trap"
+   ],
+   "synonyms": [
+    "hip hop",
+    "boom bap",
+    "rap beat"
+   ]
+  },
+  {
+   "text": "trap",
+   "families": [
+    "hiphop_trap"
+   ],
+   "synonyms": [
+    "drill"
+   ]
+  },
+  {
+   "text": "lo-fi hip-hop",
+   "families": [
+    "hiphop_trap"
+   ],
+   "synonyms": [
+    "lofi hip hop",
+    "chillhop"
+   ]
+  },
+  {
+   "text": "electronic",
+   "families": [
+    "electronic"
+   ],
+   "synonyms": [
+    "edm",
+    "electronica",
+    "dance"
+   ]
+  },
+  {
+   "text": "house",
+   "families": [
+    "electronic"
+   ],
+   "synonyms": [
+    "deep house",
+    "tech house"
+   ]
+  },
+  {
+   "text": "techno",
+   "families": [
+    "electronic"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "synthwave",
+   "families": [
+    "electronic"
+   ],
+   "synonyms": [
+    "retrowave",
+    "outrun"
+   ]
+  },
+  {
+   "text": "drum and bass",
+   "families": [
+    "electronic"
+   ],
+   "synonyms": [
+    "dnb",
+    "jungle"
+   ]
+  },
+  {
+   "text": "dubstep",
+   "families": [
+    "electronic"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "trance",
+   "families": [
+    "electronic"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "chiptune",
+   "families": [
+    "electronic"
+   ],
+   "synonyms": [
+    "8-bit",
+    "video game"
+   ]
+  },
+  {
+   "text": "ambient",
+   "families": [
+    "ambient_cinematic"
+   ],
+   "synonyms": [
+    "atmospheric",
+    "drone"
+   ]
+  },
+  {
+   "text": "cinematic",
+   "families": [
+    "ambient_cinematic"
+   ],
+   "synonyms": [
+    "orchestral",
+    "film score",
+    "soundtrack",
+    "epic"
+   ]
+  },
+  {
+   "text": "new age",
+   "families": [
+    "ambient_cinematic"
+   ],
+   "synonyms": []
+  },
+  {
+   "text": "jazz",
+   "families": [
+    "jazz"
+   ],
+   "synonyms": [
+    "bebop",
+    "swing jazz",
+    "jazz fusion",
+    "smooth jazz",
+    "big band"
+   ]
+  },
+  {
+   "text": "blues",
+   "families": [
+    "blues"
+   ],
+   "synonyms": [
+    "delta blues",
+    "chicago blues",
+    "blues rock"
+   ]
+  },
+  {
+   "text": "latin",
+   "families": [
+    "latin"
+   ],
+   "synonyms": [
+    "salsa",
+    "bossa nova",
+    "samba",
+    "reggaeton",
+    "cumbia",
+    "flamenco",
+    "tango",
+    "afro-latin"
+   ]
+  },
+  {
+   "text": "reggae",
+   "families": [
+    "latin"
+   ],
+   "synonyms": [
+    "ska",
+    "dub"
+   ]
+  },
+  {
+   "text": "afrobeat",
+   "families": [
+    "latin"
+   ],
+   "synonyms": [
+    "afrobeats",
+    "afro"
+   ]
+  },
+  {
+   "text": "folk",
+   "families": [
+    "folk_acoustic"
+   ],
+   "synonyms": [
+    "singer-songwriter",
+    "americana",
+    "bluegrass",
+    "celtic"
+   ]
+  },
+  {
+   "text": "country",
+   "families": [
+    "folk_acoustic"
+   ],
+   "synonyms": [
+    "western"
+   ]
+  },
+  {
+   "text": "acoustic",
+   "families": [
+    "folk_acoustic"
+   ],
+   "synonyms": [
+    "unplugged"
+   ]
+  },
+  {
+   "text": "metal",
+   "families": [
+    "metal"
+   ],
+   "synonyms": [
+    "heavy metal",
+    "thrash",
+    "djent",
+    "metalcore",
+    "doom"
+   ]
+  },
+  {
+   "text": "classical",
+   "families": [
+    "ambient_cinematic"
+   ],
+   "synonyms": [
+    "baroque",
+    "chamber",
+    "chamber music"
+   ]
+  },
+  {
+   "text": "world",
+   "families": [
+    "latin",
+    "folk_acoustic"
+   ],
+   "synonyms": [
+    "middle eastern",
+    "arabic",
+    "asian"
+   ]
+  }
+ ],
+ "moods": [
+  {
+   "text": "happy",
+   "synonyms": [
+    "joyful",
+    "cheerful",
+    "uplifting",
+    "upbeat"
+   ]
+  },
+  {
+   "text": "melancholic",
+   "synonyms": [
+    "sad",
+    "wistful",
+    "melancholy",
+    "somber",
+    "sombre"
+   ]
+  },
+  {
+   "text": "nostalgic",
+   "synonyms": [
+    "nostalgia",
+    "retro"
+   ]
+  },
+  {
+   "text": "dreamy",
+   "synonyms": [
+    "ethereal",
+    "hazy"
+   ]
+  },
+  {
+   "text": "dark",
+   "synonyms": [
+    "ominous",
+    "sinister",
+    "brooding"
+   ]
+  },
+  {
+   "text": "calm",
+   "synonyms": [
+    "peaceful",
+    "serene",
+    "tranquil"
+   ]
+  },
+  {
+   "text": "energetic",
+   "synonyms": [
+    "high-energy",
+    "exciting",
+    "lively"
+   ]
+  },
+  {
+   "text": "romantic",
+   "synonyms": [
+    "tender",
+    "sensual"
+   ]
+  },
+  {
+   "text": "epic",
+   "synonyms": [
+    "grand",
+    "majestic",
+    "heroic"
+   ]
+  },
+  {
+   "text": "tense",
+   "synonyms": [
+    "suspenseful",
+    "anxious"
+   ]
+  },
+  {
+   "text": "groovy",
+   "synonyms": [
+    "funky"
+   ]
+  },
+  {
+   "text": "playful",
+   "synonyms": [
+    "whimsical",
+    "quirky"
+   ]
+  },
+  {
+   "text": "aggressive",
+   "synonyms": [
+    "angry",
+    "intense",
+    "fierce"
+   ]
+  },
+  {
+   "text": "mysterious",
+   "synonyms": [
+    "enigmatic"
+   ]
+  },
+  {
+   "text": "hopeful",
+   "synonyms": [
+    "optimistic",
+    "inspiring"
+   ]
+  }
+ ],
+ "energy": [
+  {
+   "level": "low",
+   "words": [
+    "calm",
+    "gentle",
+    "soft",
+    "mellow",
+    "relaxed",
+    "quiet",
+    "ambient",
+    "peaceful",
+    "slow"
+   ]
+  },
+  {
+   "level": "medium",
+   "words": [
+    "steady",
+    "moderate",
+    "mid-tempo",
+    "groovy",
+    "laid-back"
+   ]
+  },
+  {
+   "level": "high",
+   "words": [
+    "energetic",
+    "driving",
+    "explosive",
+    "high-energy",
+    "intense",
+    "fast",
+    "frantic",
+    "aggressive",
+    "powerful",
+    "blistering"
+   ]
+  }
+ ],
+ "relations": [
+  "locked to the {other}",
+  "following the {other}",
+  "answering the {other}",
+  "under the {other}",
+  "with the {other}",
+  "around the {other}",
+  "doubling the {other}",
+  "behind the {other}"
+ ],
+ "opposites": [
+  [
+   "sparse",
+   "busy"
+  ],
+  [
+   "dark",
+   "bright"
+  ],
+  [
+   "soft",
+   "aggressive"
+  ],
+  [
+   "clean",
+   "distorted"
+  ],
+  [
+   "dry",
+   "reverb-drenched"
+  ],
+  [
+   "laid-back",
+   "driving"
+  ],
+  [
+   "tight",
+   "loose"
+  ],
+  [
+   "calm",
+   "energetic"
+  ],
+  [
+   "minimal",
+   "busy"
+  ],
+  [
+   "mellow",
+   "aggressive"
+  ],
+  [
+   "warm",
+   "glassy"
+  ],
+  [
+   "vintage",
+   "modern"
+  ]
+ ],
+ "vocal_words": [
+  "vocals",
+  "vocal",
+  "voice",
+  "voices",
+  "singing",
+  "singer",
+  "sung",
+  "sings",
+  "rap",
+  "rapping",
+  "rapper",
+  "lyrics",
+  "lyric",
+  "choir",
+  "chorus vocals",
+  "humming",
+  "hummed",
+  "acapella",
+  "a cappella",
+  "verse lyrics",
+  "spoken word"
+ ],
+ "chips": [
+  {
+   "instrument": "drums",
+   "sound": [
+    "acoustic kit",
+    "tight snare",
+    "roomy",
+    "punchy",
+    "vintage",
+    "brushes",
+    "808 kit",
+    "drum machine",
+    "warm",
+    "bright",
+    "dark",
+    "round"
+   ],
+   "playing": [
+    "backbeat",
+    "four-on-the-floor",
+    "ghost notes",
+    "ride cymbal",
+    "hi-hat 16ths",
+    "fills into choruses",
+    "sparse hits",
+    "floor tom pattern",
+    "open hi-hats",
+    "hi-hat rolls",
+    "breakbeat",
+    "tom rolls"
+   ],
+   "feel": [
+    "laid-back",
+    "driving",
+    "half-time feel",
+    "shuffle",
+    "steady",
+    "swing",
+    "groovy",
+    "bouncy",
+    "gentle",
+    "tight",
+    "loose",
+    "dreamy"
+   ],
+   "style": [
+    "70s funk",
+    "boom bap",
+    "modern pop",
+    "live recording",
+    "lo-fi",
+    "70s",
+    "80s",
+    "90s",
+    "60s",
+    "studio-polished",
+    "modern",
+    "cinematic"
+   ],
+   "ghost_text": "Describe the drums: sound, playing, feel and style, e.g. tight acoustic kit, ghost notes on the snare, laid-back pocket, 70s soul, live recording",
+   "example": "tight acoustic kit, ghost notes on the snare, laid-back pocket, 70s soul, live recording"
+  },
+  {
+   "instrument": "bass",
+   "sound": [
+    "fingerstyle electric bass",
+    "upright bass",
+    "synth bass",
+    "808 sub",
+    "warm",
+    "round",
+    "growly",
+    "picked bass",
+    "fretless bass",
+    "bright",
+    "dark",
+    "punchy"
+   ],
+   "playing": [
+    "locked to the kick",
+    "walking",
+    "root notes",
+    "slap",
+    "melodic fills",
+    "octave jumps",
+    "ghost notes",
+    "sequenced 16ths",
+    "long tones",
+    "slides",
+    "tumbao",
+    "root-fifth pattern"
+   ],
+   "feel": [
+    "laid-back",
+    "driving",
+    "syncopated",
+    "steady eighths",
+    "half-time feel",
+    "shuffle",
+    "swing",
+    "steady",
+    "groovy",
+    "bouncy",
+    "gentle",
+    "tight"
+   ],
+   "style": [
+    "70s soul",
+    "Motown",
+    "modern R&B",
+    "punk",
+    "studio-polished",
+    "70s",
+    "80s",
+    "90s",
+    "60s",
+    "live recording",
+    "modern",
+    "lo-fi"
+   ],
+   "ghost_text": "Describe the bass: sound, playing, feel and style, e.g. warm fingerstyle electric bass, locked to the kick, laid-back, 70s soul",
+   "example": "warm fingerstyle electric bass, locked to the kick, laid-back, 70s soul"
+  },
+  {
+   "instrument": "guitar",
+   "sound": [
+    "clean electric guitar",
+    "crunchy",
+    "distorted",
+    "steel-string acoustic",
+    "nylon-string",
+    "twangy",
+    "electric guitar",
+    "hollow-body guitar",
+    "warm",
+    "bright",
+    "dark",
+    "round"
+   ],
+   "playing": [
+    "muted funk chops",
+    "strummed",
+    "arpeggiated",
+    "power chords",
+    "riff",
+    "lead lines",
+    "fingerpicked",
+    "melodic fills",
+    "comping",
+    "sustained chords",
+    "call and response",
+    "slides"
+   ],
+   "feel": [
+    "tight",
+    "loose",
+    "driving",
+    "dreamy",
+    "laid-back",
+    "half-time feel",
+    "shuffle",
+    "swing",
+    "steady",
+    "groovy",
+    "bouncy",
+    "gentle"
+   ],
+   "style": [
+    "disco",
+    "90s grunge",
+    "indie rock",
+    "surf",
+    "country",
+    "70s",
+    "80s",
+    "90s",
+    "60s",
+    "live recording",
+    "studio-polished",
+    "modern"
+   ],
+   "ghost_text": "Describe the guitar: sound, playing, feel and style, e.g. clean electric guitar, muted funk chops, tight, disco",
+   "example": "clean electric guitar, muted funk chops, tight, disco"
+  },
+  {
+   "instrument": "keyboard",
+   "sound": [
+    "grand piano",
+    "electric piano",
+    "organ",
+    "clavinet",
+    "upright piano",
+    "warm",
+    "bright",
+    "dark",
+    "round",
+    "punchy",
+    "crisp",
+    "airy"
+   ],
+   "playing": [
+    "comping",
+    "block chords",
+    "arpeggios",
+    "stabs",
+    "sustained chords",
+    "melodic fills",
+    "chord melody",
+    "offbeat chops",
+    "montuno",
+    "boogie-woogie",
+    "riff",
+    "runs"
+   ],
+   "feel": [
+    "gentle",
+    "bouncy",
+    "driving",
+    "laid-back",
+    "half-time feel",
+    "shuffle",
+    "swing",
+    "steady",
+    "groovy",
+    "tight",
+    "loose",
+    "dreamy"
+   ],
+   "style": [
+    "gospel",
+    "jazz",
+    "70s soft rock",
+    "neo-soul",
+    "lo-fi",
+    "70s",
+    "80s",
+    "90s",
+    "60s",
+    "live recording",
+    "studio-polished",
+    "modern"
+   ],
+   "ghost_text": "Describe the keys: sound, playing, feel and style, e.g. warm electric piano, gentle comping, laid-back, neo-soul",
+   "example": "warm electric piano, gentle comping, laid-back, neo-soul"
+  },
+  {
+   "instrument": "strings",
+   "sound": [
+    "string section",
+    "solo cello",
+    "string quartet",
+    "lush",
+    "intimate",
+    "fiddle",
+    "warm",
+    "bright",
+    "dark",
+    "round",
+    "punchy",
+    "crisp"
+   ],
+   "playing": [
+    "legato swells",
+    "pizzicato",
+    "staccato",
+    "tremolo",
+    "counter-melody",
+    "stabs",
+    "sustained chords",
+    "melodic lead",
+    "long tones",
+    "riff",
+    "runs",
+    "interlocking pattern"
+   ],
+   "feel": [
+    "slow-building",
+    "soaring",
+    "tense",
+    "laid-back",
+    "driving",
+    "half-time feel",
+    "shuffle",
+    "swing",
+    "steady",
+    "groovy",
+    "bouncy",
+    "gentle"
+   ],
+   "style": [
+    "cinematic",
+    "disco strings",
+    "chamber",
+    "orchestral",
+    "70s",
+    "80s",
+    "90s",
+    "60s",
+    "live recording",
+    "studio-polished",
+    "modern",
+    "lo-fi"
+   ],
+   "ghost_text": "Describe the strings: sound, playing, feel and style, e.g. lush string section, long legato swells, slow-building, cinematic",
+   "example": "lush string section, long legato swells, slow-building, cinematic"
+  },
+  {
+   "instrument": "synth",
+   "sound": [
+    "analog pad",
+    "saw lead",
+    "pluck",
+    "bell-like",
+    "warm",
+    "glassy",
+    "gritty",
+    "square lead",
+    "supersaw",
+    "bright",
+    "dark",
+    "round"
+   ],
+   "playing": [
+    "arpeggiated",
+    "sustained chords",
+    "sequenced 16ths",
+    "filter sweeps",
+    "lead lines",
+    "stabs",
+    "legato swells",
+    "melodic lead",
+    "long tones",
+    "portamento",
+    "wobble",
+    "riff"
+   ],
+   "feel": [
+    "pulsing",
+    "evolving",
+    "hypnotic",
+    "laid-back",
+    "driving",
+    "half-time feel",
+    "shuffle",
+    "swing",
+    "steady",
+    "groovy",
+    "bouncy",
+    "gentle"
+   ],
+   "style": [
+    "80s synth-pop",
+    "synthwave",
+    "house",
+    "ambient",
+    "70s",
+    "80s",
+    "90s",
+    "60s",
+    "live recording",
+    "studio-polished",
+    "modern",
+    "lo-fi"
+   ],
+   "ghost_text": "Describe the synth: sound, playing, feel and style, e.g. warm analog pad, slow filter sweeps, evolving, 80s synthwave",
+   "example": "warm analog pad, slow filter sweeps, evolving, 80s synthwave"
+  },
+  {
+   "instrument": "brass",
+   "sound": [
+    "horn section",
+    "trumpet",
+    "trombone",
+    "muted trumpet",
+    "bright",
+    "mellow",
+    "french horn",
+    "tuba",
+    "warm",
+    "dark",
+    "round",
+    "punchy"
+   ],
+   "playing": [
+    "stabs",
+    "swells",
+    "unison lines",
+    "call and response",
+    "lead lines",
+    "staccato",
+    "melodic lead",
+    "long tones",
+    "answering phrases",
+    "riff",
+    "runs",
+    "interlocking pattern"
+   ],
+   "feel": [
+    "punchy",
+    "tight",
+    "triumphant",
+    "laid-back",
+    "driving",
+    "half-time feel",
+    "shuffle",
+    "swing",
+    "steady",
+    "groovy",
+    "bouncy",
+    "gentle"
+   ],
+   "style": [
+    "funk horns",
+    "big band",
+    "ska",
+    "soul",
+    "70s",
+    "80s",
+    "90s",
+    "60s",
+    "live recording",
+    "studio-polished",
+    "modern",
+    "lo-fi"
+   ],
+   "ghost_text": "Describe the brass: sound, playing, feel and style, e.g. bright horn section, short punchy stabs, tight, 70s funk",
+   "example": "bright horn section, short punchy stabs, tight, 70s funk"
+  },
+  {
+   "instrument": "woodwinds",
+   "sound": [
+    "tenor saxophone",
+    "alto saxophone",
+    "flute",
+    "clarinet",
+    "breathy",
+    "smoky",
+    "oboe",
+    "tin whistle",
+    "warm",
+    "bright",
+    "dark",
+    "round"
+   ],
+   "playing": [
+    "melodic lead",
+    "riffs",
+    "long tones",
+    "runs",
+    "answering phrases",
+    "lead lines",
+    "stabs",
+    "legato swells",
+    "counter-melody",
+    "unison lines",
+    "call and response",
+    "interlocking pattern"
+   ],
+   "feel": [
+    "relaxed",
+    "soulful",
+    "playful",
+    "driving",
+    "half-time feel",
+    "shuffle",
+    "swing",
+    "steady",
+    "groovy",
+    "bouncy",
+    "gentle",
+    "tight"
+   ],
+   "style": [
+    "smooth jazz",
+    "soul",
+    "bossa nova",
+    "folk",
+    "70s",
+    "80s",
+    "90s",
+    "60s",
+    "live recording",
+    "studio-polished",
+    "modern",
+    "lo-fi"
+   ],
+   "ghost_text": "Describe the woodwinds: sound, playing, feel and style, e.g. smoky tenor saxophone, soulful melodic lines, relaxed, late-night jazz",
+   "example": "smoky tenor saxophone, soulful melodic lines, relaxed, late-night jazz"
+  },
+  {
+   "instrument": "percussion",
+   "sound": [
+    "congas",
+    "bongos",
+    "shaker",
+    "tambourine",
+    "cowbell",
+    "cajón",
+    "hand claps",
+    "frame drum",
+    "wind chimes",
+    "timbales",
+    "surdo",
+    "warm"
+   ],
+   "playing": [
+    "steady shaker 16ths",
+    "conga pattern",
+    "tambourine on 2 and 4",
+    "fills",
+    "backbeat",
+    "sparse hits",
+    "riff",
+    "runs",
+    "interlocking pattern",
+    "minimal",
+    "busy",
+    "sparse"
+   ],
+   "feel": [
+    "groovy",
+    "driving",
+    "loose",
+    "laid-back",
+    "half-time feel",
+    "shuffle",
+    "swing",
+    "steady",
+    "bouncy",
+    "gentle",
+    "tight",
+    "dreamy"
+   ],
+   "style": [
+    "latin",
+    "afrobeat",
+    "disco",
+    "acoustic folk",
+    "70s",
+    "80s",
+    "90s",
+    "60s",
+    "live recording",
+    "studio-polished",
+    "modern",
+    "lo-fi"
+   ],
+   "ghost_text": "Describe the percussion: sound, playing, feel and style, e.g. congas and shaker, interlocking pattern, groovy, afro-latin",
+   "example": "congas and shaker, interlocking pattern, groovy, afro-latin"
+  },
+  {
+   "instrument": "fx",
+   "sound": [
+    "risers",
+    "impacts",
+    "ambient textures",
+    "vinyl crackle",
+    "reverse swells",
+    "noise sweeps",
+    "vinyl scratches",
+    "warm",
+    "bright",
+    "dark",
+    "round",
+    "punchy"
+   ],
+   "playing": [
+    "builds into sections",
+    "sparse hits",
+    "atmospheric bed",
+    "filter sweeps",
+    "riff",
+    "runs",
+    "interlocking pattern",
+    "minimal",
+    "busy",
+    "sparse",
+    "rhythmic",
+    "melodic"
+   ],
+   "feel": [
+    "tense",
+    "dreamy",
+    "airy",
+    "laid-back",
+    "driving",
+    "half-time feel",
+    "shuffle",
+    "swing",
+    "steady",
+    "groovy",
+    "bouncy",
+    "gentle"
+   ],
+   "style": [
+    "cinematic",
+    "EDM",
+    "lo-fi",
+    "ambient",
+    "70s",
+    "80s",
+    "90s",
+    "60s",
+    "live recording",
+    "studio-polished",
+    "modern",
+    "vintage"
+   ],
+   "ghost_text": "Describe the effects: sound, playing, feel and style, e.g. airy ambient textures, reverse swells into sections, dreamy, cinematic",
+   "example": "airy ambient textures, reverse swells into sections, dreamy, cinematic"
+  }
+ ],
+ "tooltips": [
+  {
+   "phrase": "ghost notes",
+   "tooltip": "Quiet in-between hits that add groove."
+  },
+  {
+   "phrase": "backbeat",
+   "tooltip": "Snare on beats 2 and 4."
+  },
+  {
+   "phrase": "four-on-the-floor",
+   "tooltip": "A kick drum on every beat."
+  },
+  {
+   "phrase": "half-time feel",
+   "tooltip": "The beat feels half as fast while the tempo stays the same."
+  },
+  {
+   "phrase": "shuffle",
+   "tooltip": "A swung, skipping rhythm."
+  },
+  {
+   "phrase": "boom bap",
+   "tooltip": "Hard-hitting, sample-style hip-hop drums of the 90s."
+  },
+  {
+   "phrase": "brushes",
+   "tooltip": "Soft, swishing strokes instead of sticks."
+  },
+  {
+   "phrase": "808 kit",
+   "tooltip": "The deep, booming electronic drums and bass of hip-hop and trap."
+  },
+  {
+   "phrase": "808 sub",
+   "tooltip": "The deep, booming electronic drums and bass of hip-hop and trap."
+  },
+  {
+   "phrase": "locked to the kick",
+   "tooltip": "Bass notes land together with the kick drum."
+  },
+  {
+   "phrase": "walking",
+   "tooltip": "One note per beat, moving through the chords."
+  },
+  {
+   "phrase": "slap",
+   "tooltip": "Bright, percussive playing with the thumb and popped strings."
+  },
+  {
+   "phrase": "octave jumps",
+   "tooltip": "Notes that leap between a low and a high octave."
+  },
+  {
+   "phrase": "muted funk chops",
+   "tooltip": "Short, muted strums on the off-beats."
+  },
+  {
+   "phrase": "power chords",
+   "tooltip": "Two-note chords that sound big with distortion."
+  },
+  {
+   "phrase": "fingerpicked",
+   "tooltip": "Strings plucked one at a time with the fingers."
+  },
+  {
+   "phrase": "comping",
+   "tooltip": "Chords that support the song without taking the lead."
+  },
+  {
+   "phrase": "stabs",
+   "tooltip": "Short, punchy chords or hits."
+  },
+  {
+   "phrase": "clavinet",
+   "tooltip": "A funky, percussive electric keyboard."
+  },
+  {
+   "phrase": "pizzicato",
+   "tooltip": "Strings plucked instead of bowed."
+  },
+  {
+   "phrase": "legato swells",
+   "tooltip": "Smooth notes that grow and fade."
+  },
+  {
+   "phrase": "tremolo",
+   "tooltip": "Fast repeated bow strokes that shimmer."
+  },
+  {
+   "phrase": "counter-melody",
+   "tooltip": "A second tune that weaves around the main one."
+  },
+  {
+   "phrase": "arpeggiated",
+   "tooltip": "The notes of a chord played one after another."
+  },
+  {
+   "phrase": "sequenced 16ths",
+   "tooltip": "A repeating pattern of fast, even notes."
+  },
+  {
+   "phrase": "filter sweeps",
+   "tooltip": "The tone opens and closes gradually."
+  },
+  {
+   "phrase": "call and response",
+   "tooltip": "Phrases that answer another part."
+  },
+  {
+   "phrase": "unison lines",
+   "tooltip": "Several horns playing the same line together."
+  },
+  {
+   "phrase": "cajón",
+   "tooltip": "A box drum played with the hands."
+  },
+  {
+   "phrase": "interlocking pattern",
+   "tooltip": "Parts that fill each other's gaps."
+  },
+  {
+   "phrase": "risers",
+   "tooltip": "Rising sounds that build into the next section."
+  },
+  {
+   "phrase": "impacts",
+   "tooltip": "Big hits that mark a new section."
+  },
+  {
+   "phrase": "reverse swells",
+   "tooltip": "Sounds played backwards that swell into a hit."
+  },
+  {
+   "phrase": "hi-hat rolls",
+   "tooltip": "Fast rolls and stutters on the hi-hat."
+  },
+  {
+   "phrase": "rim clicks",
+   "tooltip": "The stick laid across the snare's rim for a soft click."
+  },
+  {
+   "phrase": "one drop",
+   "tooltip": "Kick and snare together on the third beat, the reggae way."
+  },
+  {
+   "phrase": "train beat",
+   "tooltip": "A driving snare pattern of steady sixteenths, the country way."
+  },
+  {
+   "phrase": "tumbao",
+   "tooltip": "The syncopated Afro-Cuban bass pattern that anticipates the beat."
+  },
+  {
+   "phrase": "rasgueado",
+   "tooltip": "A fast flamenco strum that fans the fingers across the strings."
+  },
+  {
+   "phrase": "offbeat chops",
+   "tooltip": "Short chords on the offbeats, the reggae way."
+  },
+  {
+   "phrase": "montuno",
+   "tooltip": "A repeating syncopated piano pattern of salsa."
+  },
+  {
+   "phrase": "ostinato",
+   "tooltip": "A short pattern repeated over and over."
+  }
+ ],
+ "gm_programs": [
+  {
+   "instrument": "bass",
+   "keywords": [
+    "fingerstyle",
+    "finger",
+    "electric bass"
+   ],
+   "program": 33
+  },
+  {
+   "instrument": "bass",
+   "keywords": [
+    "picked bass",
+    "pick"
+   ],
+   "program": 34
+  },
+  {
+   "instrument": "bass",
+   "keywords": [
+    "upright",
+    "double bass",
+    "acoustic bass",
+    "walking"
+   ],
+   "program": 32
+  },
+  {
+   "instrument": "bass",
+   "keywords": [
+    "fretless"
+   ],
+   "program": 35
+  },
+  {
+   "instrument": "bass",
+   "keywords": [
+    "slap"
+   ],
+   "program": 36
+  },
+  {
+   "instrument": "bass",
+   "keywords": [
+    "synth bass",
+    "808",
+    "sub",
+    "moog"
+   ],
+   "program": 38
+  },
+  {
+   "instrument": "guitar",
+   "keywords": [
+    "nylon",
+    "classical"
+   ],
+   "program": 24
+  },
+  {
+   "instrument": "guitar",
+   "keywords": [
+    "steel-string",
+    "acoustic"
+   ],
+   "program": 25
+  },
+  {
+   "instrument": "guitar",
+   "keywords": [
+    "jazz guitar",
+    "hollow"
+   ],
+   "program": 26
+  },
+  {
+   "instrument": "guitar",
+   "keywords": [
+    "clean"
+   ],
+   "program": 27
+  },
+  {
+   "instrument": "guitar",
+   "keywords": [
+    "muted",
+    "chops"
+   ],
+   "program": 28
+  },
+  {
+   "instrument": "guitar",
+   "keywords": [
+    "crunchy",
+    "overdriven",
+    "crunch"
+   ],
+   "program": 29
+  },
+  {
+   "instrument": "guitar",
+   "keywords": [
+    "distorted",
+    "heavy",
+    "metal",
+    "power chords"
+   ],
+   "program": 30
+  },
+  {
+   "instrument": "keyboard",
+   "keywords": [
+    "grand piano",
+    "piano",
+    "acoustic piano"
+   ],
+   "program": 0
+  },
+  {
+   "instrument": "keyboard",
+   "keywords": [
+    "bright piano",
+    "upright piano"
+   ],
+   "program": 1
+  },
+  {
+   "instrument": "keyboard",
+   "keywords": [
+    "electric piano",
+    "rhodes",
+    "e-piano"
+   ],
+   "program": 4
+  },
+  {
+   "instrument": "keyboard",
+   "keywords": [
+    "wurlitzer"
+   ],
+   "program": 5
+  },
+  {
+   "instrument": "keyboard",
+   "keywords": [
+    "harpsichord"
+   ],
+   "program": 6
+  },
+  {
+   "instrument": "keyboard",
+   "keywords": [
+    "clavinet",
+    "clav"
+   ],
+   "program": 7
+  },
+  {
+   "instrument": "keyboard",
+   "keywords": [
+    "organ",
+    "hammond"
+   ],
+   "program": 16
+  },
+  {
+   "instrument": "strings",
+   "keywords": [
+    "string section",
+    "strings",
+    "orchestral"
+   ],
+   "program": 48
+  },
+  {
+   "instrument": "strings",
+   "keywords": [
+    "pizzicato"
+   ],
+   "program": 45
+  },
+  {
+   "instrument": "strings",
+   "keywords": [
+    "tremolo"
+   ],
+   "program": 44
+  },
+  {
+   "instrument": "strings",
+   "keywords": [
+    "cello"
+   ],
+   "program": 42
+  },
+  {
+   "instrument": "strings",
+   "keywords": [
+    "violin"
+   ],
+   "program": 40
+  },
+  {
+   "instrument": "strings",
+   "keywords": [
+    "string quartet",
+    "chamber"
+   ],
+   "program": 48
+  },
+  {
+   "instrument": "synth",
+   "keywords": [
+    "saw lead",
+    "lead"
+   ],
+   "program": 81
+  },
+  {
+   "instrument": "synth",
+   "keywords": [
+    "square lead",
+    "chiptune"
+   ],
+   "program": 80
+  },
+  {
+   "instrument": "synth",
+   "keywords": [
+    "pad",
+    "analog pad",
+    "warm pad"
+   ],
+   "program": 89
+  },
+  {
+   "instrument": "synth",
+   "keywords": [
+    "pluck",
+    "bell-like",
+    "glassy"
+   ],
+   "program": 98
+  },
+  {
+   "instrument": "brass",
+   "keywords": [
+    "horn section",
+    "horns",
+    "brass section"
+   ],
+   "program": 61
+  },
+  {
+   "instrument": "brass",
+   "keywords": [
+    "trumpet"
+   ],
+   "program": 56
+  },
+  {
+   "instrument": "brass",
+   "keywords": [
+    "muted trumpet"
+   ],
+   "program": 59
+  },
+  {
+   "instrument": "brass",
+   "keywords": [
+    "trombone"
+   ],
+   "program": 57
+  },
+  {
+   "instrument": "brass",
+   "keywords": [
+    "french horn"
+   ],
+   "program": 60
+  },
+  {
+   "instrument": "woodwinds",
+   "keywords": [
+    "tenor saxophone",
+    "tenor sax"
+   ],
+   "program": 66
+  },
+  {
+   "instrument": "woodwinds",
+   "keywords": [
+    "alto saxophone",
+    "alto sax"
+   ],
+   "program": 65
+  },
+  {
+   "instrument": "woodwinds",
+   "keywords": [
+    "flute"
+   ],
+   "program": 73
+  },
+  {
+   "instrument": "woodwinds",
+   "keywords": [
+    "clarinet"
+   ],
+   "program": 71
+  },
+  {
+   "instrument": "woodwinds",
+   "keywords": [
+    "oboe"
+   ],
+   "program": 68
+  }
+ ],
+ "gm_defaults": [
+  {
+   "instrument": "bass",
+   "program": 33
+  },
+  {
+   "instrument": "guitar",
+   "program": 27
+  },
+  {
+   "instrument": "keyboard",
+   "program": 0
+  },
+  {
+   "instrument": "strings",
+   "program": 48
+  },
+  {
+   "instrument": "synth",
+   "program": 89
+  },
+  {
+   "instrument": "brass",
+   "program": 61
+  },
+  {
+   "instrument": "woodwinds",
+   "program": 66
+  }
+ ]
+}

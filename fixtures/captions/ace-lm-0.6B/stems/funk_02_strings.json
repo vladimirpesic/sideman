@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "funk_02",
+ "heard": {
+  "caption": "A dreamy, atmospheric synth pad swells into the mix, creating a spacious and ethereal soundscape. A breathy, reverb-drenched female vocal floats gently over the top, delivering a short, melodic phrase. The track has a modern, clean electronic production with a chillwave or ambient pop feel, characterized by its simple, uplifting chord progression and serene vocal performance.",
+  "bpm": 158,
+  "keyscale": "E♭ major",
+  "timesignature": "4",
+  "duration": 13.0,
+  "vocal_language": "en"
+ },
+ "truth": {
+  "bpm": 76,
+  "keyscale": "Bb major",
+  "time_signature": "4/4",
+  "duration_s": 12.631584
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 27.2
+ },
+ "stem": "strings"
+}

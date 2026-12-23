@@ -309,8 +309,13 @@ void Writer::Deleter::operator()(yyjson_mut_doc* doc) const noexcept
 }
 
 Writer::Writer()
+    : Writer(Root::object)
+{
+}
+
+Writer::Writer(Root kind)
     : document(yyjson_mut_doc_new(nullptr))
-    , rootValue(yyjson_mut_obj(document.get()))
+    , rootValue(kind == Root::array ? yyjson_mut_arr(document.get()) : yyjson_mut_obj(document.get()))
 {
     yyjson_mut_doc_set_root(document.get(), rootValue);
 }

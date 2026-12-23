@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "blues_02",
+ "heard": {
+  "caption": "A short, looping melodic phrase played on a bright, plucked synth with a timbre reminiscent of a digital kalimba or marimba. The clean, percussive notes form a gentle, repeating arpeggio, creating a calm, whimsical, and slightly magical atmosphere suitable for a notification sound or a short musical cue.",
+  "bpm": 194,
+  "keyscale": "C minor",
+  "timesignature": "2",
+  "duration": 16.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 96,
+  "keyscale": "E minor",
+  "time_signature": "4/4",
+  "duration_s": 15.0
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 28.1
+ },
+ "stem": "guitar"
+}

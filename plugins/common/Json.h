@@ -131,11 +131,18 @@ private:
     yyjson_mut_val* value;
 };
 
-// Builds a JSON document whose root is an object and serialises it compactly.
+// Builds a JSON document whose root is an object (or an array) and serialises it compactly.
 class Writer
 {
 public:
+    enum class Root
+    {
+        object,
+        array,
+    };
+
     Writer();
+    explicit Writer(Root kind);
 
     [[nodiscard]] Node root() const noexcept { return {document.get(), rootValue}; }
 

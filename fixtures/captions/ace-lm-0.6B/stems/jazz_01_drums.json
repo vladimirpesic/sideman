@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "jazz_01",
+ "heard": {
+  "caption": "A dry, staccato pizzicato string loop, likely from a sampled cello or viola, plays a tense and repetitive melodic phrase. The sound is highly rhythmic and percussive, with a slightly lo-fi or sampled quality. The loop continues continuously without variation before cutting off abruptly into silence.",
+  "bpm": 158,
+  "keyscale": "C# major",
+  "timesignature": "2",
+  "duration": 19.0,
+  "vocal_language": "th"
+ },
+ "truth": {
+  "bpm": 160,
+  "keyscale": "F major",
+  "time_signature": "4/4",
+  "duration_s": 18.0
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 39.2
+ },
+ "stem": "drums"
+}

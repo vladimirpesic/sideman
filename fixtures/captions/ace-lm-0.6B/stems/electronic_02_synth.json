@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "electronic_02",
+ "heard": {
+  "caption": "A short, looping instrumental piece featuring a clean, digital piano. The melody is simple and repetitive, playing arpeggiated chords that create a gentle, slightly melancholic, and contemplative atmosphere. The sound is clear with a touch of light reverb, making it suitable as a background loop for a lo-fi or ambient track.",
+  "bpm": 130,
+  "keyscale": "B# minor",
+  "timesignature": "2",
+  "duration": 15.0,
+  "vocal_language": "it"
+ },
+ "truth": {
+  "bpm": 130,
+  "keyscale": "D minor",
+  "time_signature": "4/4",
+  "duration_s": 14.769216
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 31.4
+ },
+ "stem": "synth"
+}

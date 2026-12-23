@@ -28,7 +28,9 @@ FORBIDDEN = re.compile(
     re.IGNORECASE,
 )
 USER_VISIBLE_KEYS = {"title", "caption", "label", "text", "alternatives", "message", "hint", "ghost_text", "tooltip",
-                     "tip", "examples", "works_well", "avoid", "display_name", "name", "description_user"}
+                     "tip", "examples", "works_well", "avoid", "display_name", "name", "description_user",
+                     # the vocabulary's chip menus and their example (shown in the editor's menus, plan §6.8)
+                     "sound", "playing", "feel", "style", "example", "phrase", "vague", "specific"}
 USER_DOCUMENTS = ("docs/USER_GUIDE.md", "docs/DAW_SETUP.md", "docs/TROUBLESHOOTING.md")
 STRING_LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 

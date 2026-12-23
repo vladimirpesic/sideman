@@ -29,6 +29,14 @@ endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/models/manifest.json")
 configure_file(src/models/EmbeddedManifest.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedManifest.cpp" @ONLY)
 
+# The prompt library (plan §6.3: vocabulary, templates, guidance) and its schemas are built into the engine.
+include("${PROJECT_SOURCE_DIR}/cmake/EmbedText.cmake")
+file(GLOB sideman_prompt_files CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/prompts/*.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/prompts/schema/*.json")
+list(SORT sideman_prompt_files)
+sideman_embed_text_files("${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedTexts.cpp" ${sideman_prompt_files})
+
 add_library(sideman-engine-core STATIC
     src/ace/AceAdapter.cpp
     src/app/Backends.cpp
@@ -50,6 +58,7 @@ add_library(sideman-engine-core STATIC
     src/http/JobRoutes.cpp
     src/http/JsonSchema.cpp
     src/http/ModelRoutes.cpp
+    src/http/PromptRoutes.cpp
     src/http/Schemas.cpp
     src/http/SystemRoutes.cpp
     src/jobs/AudioJobs.cpp
@@ -60,6 +69,10 @@ add_library(sideman-engine-core STATIC
     src/models/ModelDownloads.cpp
     src/models/ModelManager.cpp
     src/models/Sha256.cpp
+    src/prompts/EmbeddedTexts.cpp
+    src/prompts/Suggestions.cpp
+    src/prompts/Templates.cpp
+    src/prompts/Vocabulary.cpp
     src/storage/CacheStore.cpp
     src/storage/PathGuard.cpp
     src/system/Hardware.cpp
@@ -67,7 +80,8 @@ add_library(sideman-engine-core STATIC
     src/system/Tiers.cpp
     src/system/Timings.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/generated/SchemaTexts.cpp"
-    "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedManifest.cpp")
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedManifest.cpp"
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedTexts.cpp")
 
 target_include_directories(sideman-engine-core PUBLIC src)
 # acestep.cpp's headers (src/, and its root and binary directory for "mp3/…" and version.h, ADR-024) are third-party

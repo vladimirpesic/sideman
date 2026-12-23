@@ -7,11 +7,13 @@ it was recorded, and the song's known values from truth.json for comparison. The
 these descriptions; later the engine's analysis is compared with them.
 
 Usage: record_captions.py --understand BUILD/ace-understand [--arranger SET] [--performer SET] [--models DIR]
-                          [--device CPU] [--seed N] [SONG ...]
+                          [--device CPU] [--seed N] [--stems] [SONG ...]
   --arranger   Arranger set of engine/models/manifest.json (default ace-lm-0.6B; ace-lm-1.7B for the graphics-card tiers)
   --performer  Performer set (default ace-dit-base-Q8_0)
   --models     folder with the model files (default: SIDEMAN_MODELS_DIR, else Sideman's models folder, plan §8.9);
                needs ace-core and the two sets (tools/models/fetch_models.py)
+  --stems      record every stem of the songs instead of their mixes, into fixtures/captions/<arranger>/stems/
+               <song>_<instrument>.json (what the model hears in one instrument: the vocabulary's corpus, P5.1)
   SONG         song ids to record (default: every song in fixtures/songs)
 Exit status: 0 when every song was recorded, 1 when one failed, 2 on usage errors.
 Standard library only (plan F-14).
@@ -71,15 +73,15 @@ def acestep_commit() -> str:
     return result.stdout.strip() if result.returncode == 0 else "unknown"
 
 
-def record(song: pathlib.Path, understand: pathlib.Path, models: pathlib.Path, choice: dict, device: str,
+def record(audio: pathlib.Path, understand: pathlib.Path, models: pathlib.Path, choice: dict, device: str,
            seed: int) -> dict:
-    """Runs ace-understand on the song's mix with the chosen model files and returns its result."""
+    """Runs ace-understand on an audio file (a song's mix or stem) with the chosen model files and returns its result."""
     with tempfile.TemporaryDirectory(prefix="sideman-captions-") as temporary:
         request = pathlib.Path(temporary) / "request.json"
         output = pathlib.Path(temporary) / "understood.json"
         request.write_text(json.dumps({"lm_seed": seed, "seed": seed, "lm_model": choice["lm_model"],
                                        "synth_model": choice["synth_model"]}), encoding="utf-8")
-        command = [str(understand), "--models", str(models), "--src-audio", str(song / "mix.wav"),
+        command = [str(understand), "--models", str(models), "--src-audio", str(audio),
                    "--request", str(request), "--device", device, "-o", str(output)]
         started = time.monotonic()
         result = subprocess.run(command, capture_output=True, text=True, check=False)
@@ -90,9 +92,10 @@ def record(song: pathlib.Path, understand: pathlib.Path, models: pathlib.Path, c
         return understood
 
 
-def caption_file(song: pathlib.Path, understood: dict, choice: dict, device: str, seed: int) -> dict:
+def caption_file(song: pathlib.Path, understood: dict, choice: dict, device: str, seed: int,
+                 stem: str | None = None) -> dict:
     truth = json.loads((song / "truth.json").read_text(encoding="utf-8"))
-    return {
+    content = {
         "format": 1,
         "song": truth["id"],
         "heard": {
@@ -120,6 +123,9 @@ def caption_file(song: pathlib.Path, understood: dict, choice: dict, device: str
             "seconds": understood.get("_seconds"),
         },
     }
+    if stem:
+        content["stem"] = stem  # the one instrument heard
+    return content
 
 
 def main(argv: list[str]) -> int:
@@ -130,6 +136,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--models", type=pathlib.Path, default=None, help="folder with the model files")
     parser.add_argument("--device", default="CPU", help="compute device (default CPU, reproducible)")
     parser.add_argument("--seed", type=int, default=42, help="seed for the model's sampling")
+    parser.add_argument("--stems", action="store_true", help="record every stem instead of the mixes")
     parser.add_argument("songs", nargs="*", help="song ids (default: all)")
     args = parser.parse_args(argv)
 
@@ -158,23 +165,30 @@ def main(argv: list[str]) -> int:
         print(f"{TOOL}: unknown songs: {', '.join(missing)}", file=sys.stderr)
         return 2
 
-    target = CAPTIONS / args.arranger
+    target = CAPTIONS / args.arranger / ("stems" if args.stems else "")
     target.mkdir(parents=True, exist_ok=True)
-    failures = 0
+    jobs = []
     for song in songs:
+        if args.stems:
+            jobs += [(song, stem.stem, stem) for stem in sorted((song / "stems").glob("*.wav"))]
+        else:
+            jobs.append((song, None, song / "mix.wav"))
+    failures = 0
+    for song, stem, audio in jobs:
+        name = f"{song.name}_{stem}" if stem else song.name
         try:
-            understood = record(song, args.understand, models, choice, args.device, args.seed)
+            understood = record(audio, args.understand, models, choice, args.device, args.seed)
         except (RuntimeError, ValueError, OSError) as error:
             failures += 1
-            print(f"{TOOL}: {song.name}: {error}", file=sys.stderr)
+            print(f"{TOOL}: {name}: {error}", file=sys.stderr)
             continue
-        content = caption_file(song, understood, choice, args.device, args.seed)
-        (target / f"{song.name}.json").write_text(json.dumps(content, indent=1, ensure_ascii=False) + "\n",
-                                                  encoding="utf-8", newline="\n")
+        content = caption_file(song, understood, choice, args.device, args.seed, stem)
+        (target / f"{name}.json").write_text(json.dumps(content, indent=1, ensure_ascii=False) + "\n",
+                                             encoding="utf-8", newline="\n")
         heard = content["heard"]
-        print(f"{TOOL}: {song.name}: {heard['bpm']} BPM, {heard['timesignature']}, {heard['keyscale']} "
+        print(f"{TOOL}: {name}: {heard['bpm']} BPM, {heard['timesignature']}, {heard['keyscale']} "
               f"({content['recorded_with']['seconds']} s): {heard['caption'][:80]}", flush=True)
-    print(f"{TOOL}: {len(songs) - failures} of {len(songs)} songs recorded in {target.relative_to(ROOT)}")
+    print(f"{TOOL}: {len(jobs) - failures} of {len(jobs)} recorded in {target.relative_to(ROOT)}")
     return 1 if failures else 0
 
 

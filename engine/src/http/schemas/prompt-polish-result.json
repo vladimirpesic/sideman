@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "prompt-polish-result.json",
+  "title": "Result of a prompt.polish job (plan §6.3 layer 3, §6.4, task P5.4)",
+  "description": "caption is the rewritten description as the editor takes it (one line, at most 400 characters); the plugin shows it as a change the user can accept or undo.",
+  "type": "object",
+  "properties": {
+    "caption": { "type": "string", "minLength": 1, "maxLength": 400 }
+  },
+  "required": ["caption"],
+  "additionalProperties": false
+}

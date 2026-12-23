@@ -13,8 +13,11 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
         unit/LoudnessTests.cpp
         unit/ModelTests.cpp
         unit/StorageTests.cpp
+        unit/SuggestionTests.cpp
         unit/SystemTests.cpp
+        unit/TemplateTests.cpp
         unit/TimingTests.cpp
+        unit/VocabularyTests.cpp
     LIBRARIES
         sideman-engine-core
         ggml
@@ -83,6 +86,7 @@ sideman_add_catch2_tests(sideman-engine-integration-tests
         integration/CacheCleanupTests.cpp
         integration/EngineProcessTests.cpp
         integration/ModelDownloadTests.cpp
+        integration/PromptRouteTests.cpp
     LIBRARIES
         sideman-engine-core
         sideman-common

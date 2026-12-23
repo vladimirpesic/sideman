@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "jazz_01",
+ "heard": {
+  "caption": "A short, looping instrumental piece with a distinct chiptune or video game music aesthetic. The track is built around a simple, plucky synth melody playing a catchy, repetitive figure. This is supported by a basic synth bassline and a straightforward, lo-fi drum machine pattern. The production is clean and direct, with a playful and nostalgic character, ending abruptly after a few bars.",
+  "bpm": 158,
+  "keyscale": "C# minor",
+  "timesignature": "2",
+  "duration": 19.0,
+  "vocal_language": "it"
+ },
+ "truth": {
+  "bpm": 160,
+  "keyscale": "F major",
+  "time_signature": "4/4",
+  "duration_s": 18.0
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 37.9
+ },
+ "stem": "keyboard"
+}

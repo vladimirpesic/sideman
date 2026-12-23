@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "pop_02",
+ "heard": {
+  "caption": "A short, looping melodic phrase played on a clean, digital synthesizer with a bell-like, music box quality. The simple, arpeggiated melody creates a nostalgic and slightly melancholic atmosphere, reminiscent of a classic video game theme or a lullaby. The track is purely instrumental and ends abruptly.",
+  "bpm": 188,
+  "keyscale": "D minor",
+  "timesignature": "2",
+  "duration": 15.0,
+  "vocal_language": "ar"
+ },
+ "truth": {
+  "bpm": 92,
+  "keyscale": "A major",
+  "time_signature": "4/4",
+  "duration_s": 14.347828
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 22.5
+ },
+ "stem": "keyboard"
+}

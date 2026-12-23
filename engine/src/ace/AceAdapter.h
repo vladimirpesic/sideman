@@ -144,9 +144,10 @@ public:
     Result<AceUnderstanding> understand(const AceModelFiles& files, const std::vector<float>& stereo, std::int64_t seed,
                                         AceSteering& steering);
 
-    // Rewrites a description with the arranger's format mode (plan §6.3; P5.4 verifies the mode).
-    Result<std::string> polish(const AceModelFiles& files, const std::string& caption, std::int64_t seed,
-                               AceSteering& steering);
+    // Rewrites a description with the arranger's format mode (plan §6.3, ADR-052): text only, no audio codes. The
+    // song's length, when known, is given so that the arranger does not invent one.
+    Result<std::string> polish(const AceModelFiles& files, const std::string& caption,
+                               std::optional<double> songSeconds, std::int64_t seed, AceSteering& steering);
 
     // Audio codes per seed for a song without a song.
     Result<std::vector<std::string>> arrange(const AceModelFiles& files, const AceArrangeRequest& request,

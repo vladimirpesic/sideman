@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "pop_02",
+ "heard": {
+  "caption": "A short, atmospheric instrumental piece built around a crystalline, arpeggiated synth melody that evokes the sound of a music box or kalimba. This central motif is supported by soft, ambient synth pads that create a spacious and slightly melancholic soundscape. The production is clean and drenched in reverb, giving the track a dreamy, introspective quality reminiscent of a video game soundtrack or a lo-fi electronic loop. The piece maintains a steady, gentle dynamic throughout its brief duration.",
+  "bpm": 100,
+  "keyscale": "F# major",
+  "timesignature": "3",
+  "duration": 15.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 92,
+  "keyscale": "A major",
+  "time_signature": "4/4",
+  "duration_s": 14.347828
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 25.2
+ },
+ "stem": "strings"
+}

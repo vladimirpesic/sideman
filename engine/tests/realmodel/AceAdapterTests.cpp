@@ -298,9 +298,11 @@ TEST_CASE("Polish rewrites a description, and idle models are unloaded", "[realm
     AceAdapter adapter(300ms);
     adapter.configure("CPU", 0);
     RecordingSteering steering;
-    const auto polished = adapter.polish(files("ace-dit-base-Q4_K_M"), "funky bass", 9, steering);
+    const auto polished = adapter.polish(files("ace-dit-base-Q4_K_M"), "funky bass", std::nullopt, 9, steering);
     REQUIRE(polished.ok());
+    INFO("polished: " << polished.value());
     CHECK_FALSE(polished.value().empty());
+    CHECK(polished.value() != "funky bass"); // the format pass rewrites the description (ADR-052)
     CHECK(steering.passedThrough(AcePhase::polishing));
     const auto deadline = std::chrono::steady_clock::now() + 10s;
     while (adapter.modelsLoaded() && std::chrono::steady_clock::now() < deadline)

@@ -102,6 +102,10 @@ TEST_CASE("Audio jobs refuse paths outside the allowed folders and invalid param
     expectJobError(post(generateParams(quoted(song.getSiblingFile("missing.wav")))), 400, "file_not_found");
     expectJobError(post(generateParams(quoted(song), R"(,"takes":4)")), 400, "invalid_params");
     expectJobError(post(generateParams(quoted(song), R"(,"track":"vocals")")), 400, "invalid_params");
+    expectJobError(post(R"({"type":"prompt.polish","params":{"caption":"warm bass","instrument":"vocals"}})"), 400,
+                   "invalid_params");
+    expectJobError(post(R"({"type":"prompt.polish","params":{"caption":"","instrument":"bass"}})"), 400,
+                   "invalid_params");
     expectJobError(post(R"({"type":"audio.analyze","params":{"song_path":)" + quoted(song) + R"(,"notes_path":)"
                         + quoted(outside) + "}}"),
                    400, "path_outside_allowed");
@@ -128,6 +132,7 @@ TEST_CASE("Without the model files a song is analysed without listening, and not
     REQUIRE(schema.ok());
     CHECK_FALSE(schema.value()->validate(result).has_value());
     CHECK(result["caption"].isNull());
+    CHECK(result["tags"]["genres"].size() == 0); // nothing heard, nothing read
     // The key phase needs no model files (plan §8.11), and its result was published before the job ended.
     CHECK(result["key"]["keyscale"].asString() == "A major");
     CHECK(result["key"]["source"].asString() == "audio+notes");
@@ -137,6 +142,10 @@ TEST_CASE("Without the model files a song is analysed without listening, and not
     const auto generation = finished(engine, submitted(engine, generateParams(quoted(song))));
     CHECK(generation.root()["state"].asString() == "failed");
     CHECK(generation.root()["error"]["code"].asString() == "model_missing");
+    const auto polish = finished(
+        engine, submitted(engine, R"({"type":"prompt.polish","params":{"caption":"funky bass","instrument":"bass"}})"));
+    CHECK(polish.root()["state"].asString() == "failed");
+    CHECK(polish.root()["error"]["code"].asString() == "model_missing");
 }
 
 namespace

@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "rock_02",
+ "heard": {
+  "caption": "A clean, mid-tempo electronic drum machine loop establishes a steady groove with a prominent kick, snare, and hi-hat pattern. A subtle synth riser effect enters, building tension and anticipation towards a climactic hit. The loop concludes with a final, definitive clap and cymbal crash, creating a sense of dramatic finality.",
+  "bpm": 103,
+  "keyscale": null,
+  "timesignature": "4",
+  "duration": 19.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 104,
+  "keyscale": "D major",
+  "time_signature": "4/4",
+  "duration_s": 18.461536
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 27.2
+ },
+ "stem": "drums"
+}

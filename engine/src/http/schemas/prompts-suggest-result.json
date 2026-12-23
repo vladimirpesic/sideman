@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "prompts-suggest-result.json",
+  "title": "POST /v1/prompts/suggest response (plan §6.4, task P5.3)",
+  "description": "Suggestions, best first, in a deterministic order. caption is the template filled with its chips as returned; each chip shows text (in caption when active) and offers its other texts as alternatives; dimension is the description dimension the chip covers.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "template_id": { "type": "string", "minLength": 1 },
+      "title": { "type": "string", "minLength": 1, "maxLength": 28 },
+      "caption": { "type": "string", "minLength": 1 },
+      "chips": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 6,
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "enum": ["variant", "tone", "playing", "feel", "energy", "genre", "style"] },
+            "label": { "type": "string", "minLength": 1 },
+            "dimension": { "enum": ["sound", "playing", "feel", "style"] },
+            "text": { "type": "string", "minLength": 1 },
+            "active": { "type": "boolean" },
+            "alternatives": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          },
+          "required": ["id", "label", "dimension", "text", "active", "alternatives"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": ["template_id", "title", "caption", "chips"],
+    "additionalProperties": false
+  }
+}

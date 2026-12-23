@@ -1111,3 +1111,122 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   the labelled recordings of §10.3 (at least 30) to set `τ` (≥ 90 % exact among reported) and run T3a; (3) listen to
   five songs reported as "Key ?" or with another key (P4.6 acceptance). P5.6 measures the request policy for unsure
   keys and key changes.
+
+## ADR-049: Vocabulary
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Task:** P5.1
+- **Context:** Plan §6.3, §6.8 and §6.9 read descriptions and captions through `engine/prompts/vocabulary.json`: every
+  term tagged with its dimension and instruments, synonyms, relation phrases, opposite pairs, the chip vocabulary of
+  Appendix J.2 and the `gm_programs` table of §8.10.4, tested on at least 100 recorded captions.
+- **Decision:**
+  - **Files:** `engine/prompts/vocabulary.json` with `engine/prompts/schema/vocabulary.schema.json`. The prompt
+    library and its schemas are built into the engine (`cmake/EmbedText.cmake` writes them as string literals of at
+    most 12 000 bytes, under MSVC's limit) and read once (`Vocabulary::embedded()`).
+  - **Content:** 208 terms (sound, playing, feel, style, shape) with their instruments, synonyms and a tooltip for
+    the unusual ones; the ten instruments' words; 35 genres in the 12 families; 15 moods; three energy levels; eight
+    relation patterns ("locked to the {other}", "answering the {other}", …); 12 opposite pairs; vocal words; the chip
+    menus and ghost text of each instrument (J.2); General MIDI programs by keyword with a default per pitched
+    instrument.
+  - **Reading** (`engine/src/prompts/Vocabulary`): whole words, case ignored, longest phrase first. Relation phrases
+    are found first; their words are neither instrument mentions nor vocals. A term inside a longer term is that
+    term's word. An instrument word inside a term of the part ("sweeps" in "filter sweeps" for a synth, "808" in
+    "808 kit") or inside a genre ("drum and bass") is no mention of that instrument, unless the term names only it.
+    Terms of other instruments do not count for a part. A genre covers the style dimension and a relation phrase the
+    playing dimension (§6.8).
+  - Words that name no instrument in particular are descriptions, not instrument words: "groove", "riff",
+    "textures", "atmospheres", "noise". Two words change dimension with the part, as UX_SPEC §7.2 lists them:
+    "punchy" horns are a feel, "airy" effects a feel.
+  - **Menus:** each instrument's four menus start with the seed phrases of UX_SPEC §7.2 and continue with the
+    vocabulary's terms of that dimension for the instrument (its own first), 12 phrases each (the spec asks 8–16).
+    Every menu phrase reads as a term of its own dimension and names no other instrument; the ghost texts are those
+    of §7.3. Tooltips are a phrase → text map: the 33 phrases of §7.2 word for word, and Sideman's own for phrases the
+    menus and templates add ("rim clicks", "one drop", "tumbao", …), which the owner reviews with the UI copy.
+  - **Corpus:** the recorded captions of the 24 fixture mixes (both arranger sizes) and of their 81 stems
+    (`tools/fixtures/record_captions.py --stems`, the smaller arranger), 129 captions. At least 95 % of captions must
+    give an instrument and a genre, mood or energy; at least 95 % of stem captions must name an instrument (80 of 81
+    do), and the drum stems must be heard as drums (14 of 16). A stem's caption names its own instrument for only 31
+    of the 81 stems: the model hears most of the fixtures' rendered melodic stems as a plucked synth, a chiptune
+    lead or a digital piano, and the vocabulary reads what the caption says.
+- **Consequences:** ranking (P5.3) and the description check (P5.5) use this reader; the templates are checked
+  against it (P5.2). New template or guidance words are added here first.
+
+## ADR-050: Template library
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Task:** P5.2
+- **Context:** Plan §6.3 layer 1 and Appendix C: 250–350 templates, 10 instruments × about 12 families × 2–4 roles,
+  in the model's comma-separated style, all four dimensions covered, no tempo, key, metre or vocal words, slots and
+  3–6 chips with alternatives, each chip tagged with its dimension.
+- **Decision:**
+  - **Library:** 282 templates in `engine/prompts/templates.json` (schema `template.schema.json`). Every instrument
+    has 20–35 templates in 11 or 12 families (no synth or effects templates for blues, no woodwinds or percussion for
+    metal).
+  - **Slots and chips:** a caption is comma-separated phrases; a `{slot}` stands for its chip's text. Slot names are
+    their vocabulary categories, Appendix C's `variant`, `tone`, `feel`, `energy` and `genre` plus `playing` and
+    `style`; a chip's id is its slot. An inactive chip leaves out the phrase holding its slot. A chip has a label, its
+    dimension, its text, 1–8 alternatives and `default_active`. A style chip starts inactive when the template also
+    has a genre chip and five chips: the genre covers the style, and fewer words leave the generator more freedom
+    (§6.7).
+  - **Roles** for ranking (P5.3): `foundation`, `accompaniment`, `lead`, `texture`, `fills`. `bpm_range` is given
+    where a part depends on the tempo (half-time feels, house, drum and bass, ballads).
+  - **Checks:** the engine refuses a library (`invalid_templates`) that fails the schema or has duplicate ids, a slot
+    without its chip or a chip without its slot, a chip tagged with another dimension than its category's, repeated
+    chip texts, or a malformed slot. Tests (T1) check that every chip text and alternative is a phrase of its
+    category for the template's instrument (variant: the instrument's own sound words; genre: a genre of the
+    template's families; style: an era or production word); that every caption a template can give (as it comes,
+    with each alternative, with each chip left out, all chips on) is whole, at most 400 characters, and names only
+    its own instrument and no vocals; that each template as it comes covers all four dimensions; and that no two
+    templates give the same caption. Zero description-check hints on every template is tested with P5.5.
+- **Consequences:** P5.7 rates the templates by listening (median ≥ 3.5) and rewrites or drops the ones that fail;
+  the template words added to the vocabulary for this library (for example "one drop", "train beat", "montuno",
+  "hand claps") stay with it.
+
+## ADR-051: Ranking and filling
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Task:** P5.3
+- **Context:** Plan §6.3 layer 2 ranks templates by family match, mood and energy compatibility, complementarity and
+  tempo suitability from the analysis mapped through the vocabulary; §6.4 adds the tags to `audio.analyze` and
+  `POST /v1/prompts/suggest` (≤ 50 ms, deterministic order).
+- **Decision:**
+  - **Tags** are read from the caption through the vocabulary: genres with their families, moods, energy and the
+    instruments heard. They are part of the `audio.analyze` result and kept in the analysis folder
+    (`analysis.json`), also for an analysis made without listening (no tags, no encoding; a generation that names it
+    without a `song_path` gets `analysis_not_found` saying why).
+  - **Route:** `POST /v1/prompts/suggest` (`prompts-suggest.json` → `prompts-suggest-result.json`) answers from the
+    built-in vocabulary and templates, which the engine reads when it starts; the response is the plan's array of
+    `{template_id, title, caption, chips}`, each chip with its `text`, `dimension`, `active` and the other texts as
+    `alternatives`. `count` defaults to 6; an unknown `analysis_id` is `400 analysis_not_found`.
+  - **Score** (`engine/src/prompts/Suggestions`): family match +3; one of the song's own genres among the genre chip's
+    texts +0.5; energy +1 when equal, +0.25 one level apart, −1 when opposite; +0.5 per shared mood (at most two); +1
+    per relation phrase to an instrument the song has ("locked to the kick" over drums), −0.5 to one it lacks
+    ("doubling the guitar" without a guitar); a part the song lacks gains +0.5 for its foundation role, a part the
+    song already has gains +0.5 for accompaniment, texture and fills and loses 0.5 for foundation and lead; −2 when
+    the host tempo is outside the template's `bpm_range` (inside: no bonus, so a tempo-specific part is not preferred
+    over parts for any tempo); −1 for a metre outside `metres`. Ties keep the library's order, which also orders the
+    suggestions for an instrument alone.
+  - **Filling:** the genre chip takes the first of its texts that names one of the song's genres, the feel chip the
+    first that matches the song's energy or one of its moods.
+- **Consequences:** the weights are first estimates; P5.7 checks them with the listening ratings. Suggestions take
+  under a millisecond in release builds (budget 50 ms).
+
+## ADR-052: Polish
+
+- **Date:** 2026-12-23 · **Status:** accepted (whether *Polish* ships: owner, with P5.6/P5.7) · **Task:** P5.4
+- **Context:** Plan §6.3 layer 3: *Polish* rewrites a description with the arranger's text-only `format` mode, which
+  the model's documentation describes as expanding a short caption; *verify* that it returns the caption without
+  audio codes; the result is shown as a change the user can accept or undo and re-checked (P5.5).
+- **Verification** (acestep.cpp `dea01b4`, `src/pipeline-lm.cpp`):
+  - The format mode never writes audio codes (`skip_codes`); a polish takes seconds on the CPU (T3 bound 60 s).
+  - With the caption lock that keeps descriptions verbatim for generation (`use_cot_caption=false`, §6.7) the format
+    pass skips the caption and returns it unchanged, so the first adapter's *Polish* echoed its input. *Polish*
+    therefore unlocks the caption for its own pass only.
+  - The rewritten text is prose about a whole song. "funky bass" became "An energetic and virtuosic funk-rock
+    instrumental. The track is driven by a tight, groovy rhythm section featuring a punchy slap bass and a crisp
+    acoustic drum kit. A clean-toned electric guitar takes center stage, …".
+- **Decision:** the `prompt.polish` job (light worker, phase `polishing`; params `{caption, instrument,
+  analysis_id?}` → `{caption}`) loads only the arranger, gives it the song's length when the analysis is named,
+  uses a new seed each time, and returns the text as the editor takes it (one line, no closing full stop, at most
+  400 characters cut after the last whole phrase); an empty rewrite fails with `polish_failed`. Without the
+  arranger's files it fails with `model_missing`.
+- **Consequences / for the owner:** as the model writes it, a polished description names other parts, which the
+  description check (P5.5) reports as hints on the offered text. Choices for P5.6/P5.7: keep *Polish* with those
+  hints, frame the input as a single part before the pass, or leave *Polish* out.

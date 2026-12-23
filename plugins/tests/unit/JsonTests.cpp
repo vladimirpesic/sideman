@@ -37,6 +37,15 @@ TEST_CASE("Writer output parses back to the same values", "[json]")
     CHECK(value["nested"]["inner"].asString() == "value");
 }
 
+TEST_CASE("A writer can build an array", "[json]")
+{
+    const Writer writer(Writer::Root::array);
+    writer.root().appendObject().set("id", "first");
+    writer.root().append("second");
+    CHECK(writer.toString() == R"([{"id":"first"},"second"])");
+    CHECK(Writer().toString() == "{}");
+}
+
 TEST_CASE("Absent members and wrong types give empty results", "[json]")
 {
     const auto parsed = Document::parse(R"({"number": 1.5, "text": "x", "list": [1]})");

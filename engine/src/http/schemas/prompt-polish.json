@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "prompt-polish.json",
+  "title": "Params of a prompt.polish job (plan §6.3 layer 3, §6.4, task P5.4)",
+  "description": "The description to rewrite in the model's preferred phrasing, the instrument it describes, and optionally the song's analysis, whose length is then given to the arranger so that it does not invent one.",
+  "type": "object",
+  "properties": {
+    "caption": { "type": "string", "minLength": 1, "maxLength": 400 },
+    "instrument": { "enum": ["drums", "bass", "guitar", "keyboard", "strings", "synth", "brass", "woodwinds", "percussion", "fx"] },
+    "analysis_id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+  },
+  "required": ["caption", "instrument"],
+  "additionalProperties": false
+}

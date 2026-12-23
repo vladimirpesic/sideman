@@ -14,6 +14,8 @@
 #include "jobs/GenerationRequest.h"
 #include "jobs/Scheduler.h"
 #include "models/ModelManager.h"
+#include "prompts/Suggestions.h"
+#include "prompts/Vocabulary.h"
 #include "storage/CacheStore.h"
 #include "storage/PathGuard.h"
 #include "system/Settings.h"
@@ -175,10 +177,8 @@ struct StoredAnalysis
     int latentFrames = 0;
 };
 
-Result<void> saveAnalysis(const juce::File& folder, const AceUnderstanding& heard, double durationSeconds)
+Result<void> saveLatents(const juce::File& folder, const AceUnderstanding& heard)
 {
-    if (!folder.createDirectory())
-        return makeError("write_failed", "Cannot create " + folder.getFullPathName().toStdString());
     const juce::TemporaryFile temporary(folder.getChildFile("latents.f32"));
     {
         juce::FileOutputStream out(temporary.getFile());
@@ -190,12 +190,33 @@ Result<void> saveAnalysis(const juce::File& folder, const AceUnderstanding& hear
     }
     if (!temporary.overwriteTargetFileWithTemporary())
         return makeError("write_failed", "Cannot write the song's encoding.");
+    return {};
+}
+
+// Keeps what an analysis found for later requests: the song's encoding when the arranger listened (reused by
+// generations), and the caption with its tags (used by suggestions, plan §6.4).
+Result<void> saveAnalysis(const juce::File& folder, const AceUnderstanding* heard, double durationSeconds,
+                          const SongTags& tags)
+{
+    if (!folder.createDirectory())
+        return makeError("write_failed", "Cannot create " + folder.getFullPathName().toStdString());
+    if (heard != nullptr)
+    {
+        if (const auto saved = saveLatents(folder, *heard); !saved.ok())
+            return saved;
+    }
     const json::Writer writer;
-    writer.root()
-        .set("format", 1)
-        .set("latent_frames", heard.latentFrames)
+    auto root = writer.root();
+    root.set("format", 1)
+        .set("latent_frames", heard != nullptr ? heard->latentFrames : 0)
         .set("duration_s", durationSeconds)
         .set("byte_order", "little");
+    if (heard != nullptr)
+        root.set("caption", heard->caption);
+    else
+        root.setNull("caption");
+    const auto tagsDocument = json::Document::parse(tagsJson(tags));
+    root.set("tags", tagsDocument.value().root());
     return writeFileAtomically(folder.getChildFile("analysis.json"), writer.toString());
 }
 
@@ -207,6 +228,9 @@ Result<StoredAnalysis> loadAnalysis(const juce::File& folder)
         return notFound;
     StoredAnalysis stored;
     stored.latentFrames = static_cast<int>(document.value().root()["latent_frames"].asInt64().value_or(0));
+    if (stored.latentFrames == 0)
+        return makeError("analysis_not_found",
+                         "The song was analysed without the sound engine's files, so its analysis holds no encoding.");
     juce::MemoryBlock block;
     const auto expected = static_cast<std::size_t>(stored.latentFrames) * latentChannels * sizeof(float);
     if (stored.latentFrames <= 0 || !folder.getChildFile("latents.f32").loadFileAsData(block)
@@ -304,7 +328,12 @@ Result<std::string> runAnalyze(AudioServices& services, const json::Value& param
             return files.error();
         // Without the sound engine's files the job ends without listening (plan §6.4).
         services.log->info("Analysis without listening: " + files.error().message);
-        root.setNull("caption");
+        const SongTags nothingHeard;
+        if (const auto saved =
+                saveAnalysis(services.cache->analysisFolder(analysisId), nullptr, song.value().seconds(), nothingHeard);
+            !saved.ok())
+            return saved.error();
+        root.setNull("caption").set("tags", json::Document::parse(tagsJson(nothingHeard)).value().root());
         return writer.toString();
     }
     if (const auto configured = configureAdapter(services, choice.value()); !configured.ok())
@@ -325,11 +354,15 @@ Result<std::string> runAnalyze(AudioServices& services, const json::Value& param
     // What the arranger heard of tempo, key and metre is logged, never used (plan §4, §6.4).
     services.log->info("Listening heard " + std::to_string(heard.value().bpm) + " BPM, key \"" + heard.value().keyscale
                        + "\", metre " + heard.value().timeSignature);
+    const auto& vocabulary = Vocabulary::embedded();
+    if (!vocabulary.ok())
+        return vocabulary.error();
+    const auto tags = tagsOf(vocabulary.value().read(heard.value().caption));
     if (const auto saved =
-            saveAnalysis(services.cache->analysisFolder(analysisId), heard.value(), song.value().seconds());
+            saveAnalysis(services.cache->analysisFolder(analysisId), &heard.value(), song.value().seconds(), tags);
         !saved.ok())
         return saved.error();
-    root.set("caption", heard.value().caption);
+    root.set("caption", heard.value().caption).set("tags", json::Document::parse(tagsJson(tags)).value().root());
     return writer.toString();
 }
 
@@ -699,6 +732,51 @@ Result<JobType> jobType(const char* name, Worker worker, const char* schemaName,
                    .run = std::move(run),
                    .check = std::move(check)};
 }
+
+// --- prompt.polish ------------------------------------------------------------------------------------------------
+
+// The song's length from its analysis, if the job names one that the cache still holds.
+std::optional<double> analysedSeconds(const AudioServices& services, const json::Value& params)
+{
+    const auto analysisId = params["analysis_id"].asString();
+    if (!analysisId)
+        return std::nullopt;
+    const auto file = services.cache->analysisFolder(*analysisId).getChildFile("analysis.json");
+    const auto document = json::Document::parse(file.loadFileAsString().toStdString());
+    if (!document.ok())
+        return std::nullopt;
+    services.cache->touch(file);
+    return document.value().root()["duration_s"].asNumber();
+}
+
+// Rewrites a description with the arranger's format pass (plan §6.3 layer 3, ADR-052): text only, no audio codes.
+Result<std::string> runPolish(AudioServices& services, const json::Value& params, JobContext& context)
+{
+    const auto choice = currentChoice(services, context);
+    if (!choice.ok())
+        return choice.error();
+    context.setProgress("preparing", 0, 0);
+    auto arranger = setFile(services, choice.value().arranger, "", context);
+    if (!arranger.ok())
+        return arranger.error();
+    if (const auto configured = configureAdapter(services, choice.value()); !configured.ok())
+        return configured.error();
+    AceModelFiles files;
+    files.arranger = arranger.value();
+    std::random_device random;
+    JobSteering steering(context);
+    const auto polished = services.ace->polish(files, params["caption"].asString().value_or(""),
+                                               analysedSeconds(services, params), random(), steering);
+    if (!polished.ok())
+        return polished.error();
+    const auto caption = tidyPolishedCaption(polished.value());
+    if (caption.empty())
+        return makeError("polish_failed", "The description could not be rewritten. Try again or edit it yourself.");
+    const json::Writer writer;
+    writer.root().set("caption", caption);
+    return writer.toString();
+}
+
 } // namespace
 
 Result<void> registerAudioJobs(Scheduler& scheduler, AudioServices& services)
@@ -732,6 +810,15 @@ Result<void> registerAudioJobs(Scheduler& scheduler, AudioServices& services)
         [&services](const json::Value& params) { return checkPath(services, params, "take_path"); });
     if (!fitTempo.ok())
         return fitTempo.error();
-    return scheduler.registerType(std::move(fitTempo).value());
+    if (const auto added = scheduler.registerType(std::move(fitTempo).value()); !added.ok())
+        return added;
+
+    auto polish = jobType(
+        "prompt.polish", Worker::light, "prompt-polish.json",
+        [&services](json::Value params, JobContext& context) { return runPolish(services, params, context); },
+        [](const json::Value& /*params*/) -> Result<void> { return {}; });
+    if (!polish.ok())
+        return polish.error();
+    return scheduler.registerType(std::move(polish).value());
 }
 } // namespace sideman::engine

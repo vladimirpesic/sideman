@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "indie_01",
+ "heard": {
+  "caption": "An intense, high-energy orchestral piece driven by a powerful, galloping string ostinato and thunderous cinematic percussion. A heroic brass fanfare soars over the top, delivering a bold, memorable melody. The production is massive and epic, with a wide stereo image and a sense of grand scale, suitable for an action movie trailer or a dramatic battle scene.",
+  "bpm": 125,
+  "keyscale": "G minor",
+  "timesignature": "2",
+  "duration": 16.0,
+  "vocal_language": "sa"
+ },
+ "truth": {
+  "bpm": 124,
+  "keyscale": "F# minor",
+  "time_signature": "4/4",
+  "duration_s": 15.483872
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 30.2
+ },
+ "stem": "bass"
+}

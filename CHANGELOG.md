@@ -84,6 +84,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the audio (with drums and percussion set aside) and, after *Grab from project*, the MIDI notes; it reports how sure
   it is, the tuning, the next likely keys and where the song changes key; `audio.analyze` publishes the key first.
   `sideman-engine --estimate-key` and `tools/analysis/evaluate_keys.py` evaluate it.
+- Vocabulary (P5.1): the words Sideman recognises in descriptions and in what it hears, by sound, playing, feel,
+  style and shape, with the instruments they belong to, synonyms, phrases that tie a part to another instrument
+  ("locked to the kick"), opposite pairs, the chip menus and example text of every instrument, and the sounds used
+  for notes; checked on everything the sound engine heard in the fixture songs and their single instruments.
+- Template library (P5.2): 282 ready descriptions for the ten instruments across the twelve genre families, each with
+  chips that offer alternatives for its sound, playing, feel, genre and style.
+- Suggestions (P5.3): `audio.analyze` reports the song's genres, moods, energy and the instruments heard;
+  `POST /v1/prompts/suggest` ranks the templates for the chosen instrument by the song's style, mood and energy, the
+  parts it already has and the host tempo, and fills the genre and feel chips from the song.
+- Polish (P5.4): the `prompt.polish` job rewrites a description in the sound engine's own phrasing, as text only.
 
 ### Changed
 

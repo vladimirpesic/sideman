@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "template.schema.json",
+  "title": "engine/prompts/templates.json: the description templates Sideman suggests (plan §6.3, Appendix C, task P5.2)",
+  "description": "Each template describes one part for one instrument in the families it suits. caption is comma-separated phrases; a {slot} marker stands for its chip's text, and an inactive chip removes the phrase holding its slot. slots name each slot's vocabulary category: variant (the instrument's own sound words), tone (sound), playing, feel, energy (feel words with an energy level), genre (a genre of the template's families) or style (era and production). Every slot has the chip of the same id; a chip's text and each alternative are phrases of that category, and the chip is tagged with the dimension it covers. role says what the part does in the song (used for ranking); bpm_range and metres limit where it is suggested first; notes are for curation only and never shown. Uniqueness (ids, captions, alternatives) and the slot–chip pairing are checked by the engine when it reads the file.",
+  "type": "object",
+  "$defs": {
+    "instrument": { "enum": ["drums", "bass", "guitar", "keyboard", "strings", "synth", "brass", "woodwinds", "percussion", "fx"] },
+    "family": { "enum": ["pop", "rock", "indie_alt", "funk_soul_rnb", "hiphop_trap", "electronic", "ambient_cinematic", "jazz", "blues", "latin", "folk_acoustic", "metal"] },
+    "category": { "enum": ["variant", "tone", "playing", "feel", "energy", "genre", "style"] },
+    "phrase": { "type": "string", "minLength": 2, "maxLength": 48, "pattern": "^[^,{}]+$" },
+    "chip": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/category" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "dimension": { "enum": ["sound", "playing", "feel", "style"] },
+        "text": { "$ref": "#/$defs/phrase" },
+        "alternatives": { "type": "array", "items": { "$ref": "#/$defs/phrase" }, "minItems": 1, "maxItems": 8 },
+        "default_active": { "type": "boolean" }
+      },
+      "required": ["id", "label", "dimension", "text", "alternatives", "default_active"],
+      "additionalProperties": false
+    },
+    "template": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z]+\\.[a-z_]+\\.[a-z0-9_]+$" },
+        "instrument": { "$ref": "#/$defs/instrument" },
+        "families": { "type": "array", "items": { "$ref": "#/$defs/family" }, "minItems": 1 },
+        "role": { "enum": ["foundation", "accompaniment", "lead", "texture", "fills"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 28 },
+        "caption": { "type": "string", "minLength": 10, "maxLength": 300 },
+        "slots": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/category" }
+        },
+        "chips": { "type": "array", "items": { "$ref": "#/$defs/chip" }, "minItems": 3, "maxItems": 6 },
+        "bpm_range": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 30, "maximum": 300 },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "metres": { "type": "array", "items": { "enum": ["2", "3", "4", "6"] }, "minItems": 1 },
+        "notes": { "type": "string" }
+      },
+      "required": ["id", "instrument", "families", "role", "title", "caption", "slots", "chips"],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "format": { "const": 1 },
+    "templates": { "type": "array", "items": { "$ref": "#/$defs/template" }, "minItems": 250, "maxItems": 350 }
+  },
+  "required": ["format", "templates"],
+  "additionalProperties": false
+}

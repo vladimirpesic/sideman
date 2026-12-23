@@ -18,6 +18,7 @@ class Server;
 
 namespace sideman::engine
 {
+class CacheStore;
 class ModelManager;
 class Scheduler;
 struct SystemServices;
@@ -34,6 +35,7 @@ public:
         Scheduler* jobs = nullptr;           // the job routes (plan §8.6), when set
         SystemServices* system = nullptr;    // GET /v1/system and GET/PUT /v1/settings, when set
         ModelManager* models = nullptr;      // GET /v1/models and POST /v1/models/download (needs jobs), when set
+        const CacheStore* prompts = nullptr; // the prompt routes (plan §6.4; analyses from this cache), when set
     };
 
     // Long-polls hold a thread for up to 30 s, so the pool leaves room for several waiting plugin instances next to

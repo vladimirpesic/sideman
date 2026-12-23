@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "audio-analyze-result.json",
   "title": "Result of an audio.analyze job (plan §6.4, Appendix D)",
-  "description": "analysis_id names the song's encoding kept in the cache for later generations (audio.generate analysis_id). key is Sideman's own estimate (plan §8.11; also published as the partial result {key} as soon as its phase ends); its definition is that of key-estimate.json. caption is what the arranger heard, or null when the model sets are not downloaded (the job then ends after the key phase).",
+  "description": "analysis_id names the song's encoding kept in the cache for later generations (audio.generate analysis_id). key is Sideman's own estimate (plan §8.11; also published as the partial result {key} as soon as its phase ends); its definition is that of key-estimate.json. caption is what the arranger heard, or null when the model sets are not downloaded (the job then ends after the key phase); tags are read from the caption through the vocabulary (empty without a caption): genres with their families, moods, energy and the instruments heard. The analysis is kept under analysis_id for suggestions (POST /v1/prompts/suggest) and, when the arranger listened, generations.",
   "type": "object",
   "properties": {
     "analysis_id": {
@@ -21,13 +21,85 @@
         "string",
         "null"
       ]
+    },
+    "tags": {
+      "type": "object",
+      "properties": {
+        "genres": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "families": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "pop",
+              "rock",
+              "indie_alt",
+              "funk_soul_rnb",
+              "hiphop_trap",
+              "electronic",
+              "ambient_cinematic",
+              "jazz",
+              "blues",
+              "latin",
+              "folk_acoustic",
+              "metal"
+            ]
+          }
+        },
+        "moods": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "energy": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            null
+          ]
+        },
+        "instruments_heard": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "drums",
+              "bass",
+              "guitar",
+              "keyboard",
+              "strings",
+              "synth",
+              "brass",
+              "woodwinds",
+              "percussion",
+              "fx"
+            ]
+          }
+        }
+      },
+      "required": [
+        "genres",
+        "families",
+        "moods",
+        "energy",
+        "instruments_heard"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
     "analysis_id",
     "duration_s",
     "key",
-    "caption"
+    "caption",
+    "tags"
   ],
   "additionalProperties": false,
   "$defs": {

@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "hiphop_02",
+ "heard": {
+  "caption": "An energetic and driving electronic instrumental loop. A punchy, four-on-the-floor drum machine beat provides a solid foundation for a bright, plucky synth arpeggio that carries the main melodic hook. Underneath, a steady synth bass anchors the harmony while atmospheric synth pads fill out the background, creating a futuristic and uplifting soundscape suitable for a video game or tech presentation.",
+  "bpm": 143,
+  "keyscale": "G# minor",
+  "timesignature": "2",
+  "duration": 14.0,
+  "vocal_language": "th"
+ },
+ "truth": {
+  "bpm": 140,
+  "keyscale": "F minor",
+  "time_signature": "4/4",
+  "duration_s": 13.714272
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 27.6
+ },
+ "stem": "bass"
+}

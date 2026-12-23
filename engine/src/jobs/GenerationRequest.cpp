@@ -45,6 +45,35 @@ std::optional<int> positiveNumber(std::string_view digits)
 }
 } // namespace
 
+std::string tidyPolishedCaption(std::string_view text)
+{
+    std::string tidy;
+    bool pendingSpace = false;
+    for (const char c : text)
+    {
+        if (isSpace(c))
+        {
+            pendingSpace = !tidy.empty();
+            continue;
+        }
+        if (pendingSpace)
+            tidy.push_back(' ');
+        pendingSpace = false;
+        tidy.push_back(c);
+    }
+    while (!tidy.empty() && (tidy.back() == '.' || tidy.back() == ',' || tidy.back() == ' '))
+        tidy.pop_back();
+    if (tidy.size() <= maxCaptionLength)
+        return tidy;
+    auto cut = tidy.rfind(',', maxCaptionLength);
+    if (cut == std::string::npos || cut == 0)
+        cut = tidy.rfind(' ', maxCaptionLength);
+    tidy.resize(cut == std::string::npos || cut == 0 ? maxCaptionLength : cut);
+    while (!tidy.empty() && (tidy.back() == ',' || tidy.back() == ' '))
+        tidy.pop_back();
+    return tidy;
+}
+
 std::string normaliseCaption(std::string_view caption)
 {
     // Collapse every run of white space to one space.

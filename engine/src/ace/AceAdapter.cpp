@@ -331,8 +331,8 @@ Result<AceUnderstanding> AceAdapter::understand(const AceModelFiles& files, cons
     return result;
 }
 
-Result<std::string> AceAdapter::polish(const AceModelFiles& files, const std::string& caption, std::int64_t seed,
-                                       AceSteering& steering)
+Result<std::string> AceAdapter::polish(const AceModelFiles& files, const std::string& caption,
+                                       std::optional<double> songSeconds, std::int64_t seed, AceSteering& steering)
 {
     const auto arranger = pathOf(files.arranger);
     const TaskScope task(*this, steering, {arranger});
@@ -345,6 +345,11 @@ Result<std::string> AceAdapter::polish(const AceModelFiles& files, const std::st
     request.caption = caption;
     request.lm_seed = seed;
     request.seed = seed;
+    // The format pass rewrites the caption only when the caption is the arranger's to write; with the lock that keeps
+    // descriptions verbatim (§6.7) it returns the caption unchanged (acestep.cpp pipeline-lm.cpp, ADR-052).
+    request.use_cot_caption = true;
+    if (songSeconds)
+        request.duration = static_cast<float>(*songSeconds);
     AceRequest out;
     request_init(&out);
     StepCounter counter(steering, AcePhase::polishing, AcePhase::polishing, 0);

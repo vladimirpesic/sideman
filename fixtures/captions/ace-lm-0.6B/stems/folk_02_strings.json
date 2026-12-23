@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "folk_02",
+ "heard": {
+  "caption": "A short, looping chiptune piece with a distinct 8-bit video game aesthetic. A bright, square-wave synth carries a catchy, adventurous melody over a simple, walking bassline and arpeggiated chords. The production is clean and direct, characteristic of classic console game soundtracks, creating a nostalgic and playful mood.",
+  "bpm": 158,
+  "keyscale": "Bb minor",
+  "timesignature": "2",
+  "duration": 14.0,
+  "vocal_language": "it"
+ },
+ "truth": {
+  "bpm": 108,
+  "keyscale": "D major",
+  "time_signature": "3/4",
+  "duration_s": 13.333344
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 27.1
+ },
+ "stem": "strings"
+}

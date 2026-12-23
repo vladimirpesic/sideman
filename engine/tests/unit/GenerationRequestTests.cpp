@@ -83,6 +83,21 @@ TEST_CASE("The description is sent as written, tidied, and marked instrumental",
     CHECK(GenerationRequest::fromParams(tooLong.root(), 1, 240).error().code == "invalid_params");
 }
 
+TEST_CASE("A polished description is one line the editor takes", "[generate]")
+{
+    CHECK(tidyPolishedCaption("Warm fingerstyle bass,\n  locked to the kick.\n")
+          == "Warm fingerstyle bass, locked to the kick");
+    CHECK(tidyPolishedCaption("  ") == "");
+    std::string phrases;
+    while (phrases.size() < 450)
+        phrases += "warm round tone, ";
+    const auto cut = tidyPolishedCaption(phrases);
+    CHECK(cut.size() <= 400);
+    CHECK(cut.ends_with("warm round tone")); // cut after the last whole phrase
+    const auto words = tidyPolishedCaption(std::string(390, 'a') + " bbbbbbbbbbbbbbbbbbbb");
+    CHECK(words == std::string(390, 'a')); // no comma: after the last whole word
+}
+
 TEST_CASE("The host tempo is rounded and brought into 30 to 300 BPM", "[generate]")
 {
     const std::vector<std::pair<double, int>> cases{{96.4, 96},   {96.5, 97},   {29.9, 30},   {20.0, 40}, {12.0, 48},

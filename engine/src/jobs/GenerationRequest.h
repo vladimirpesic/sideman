@@ -51,7 +51,10 @@ struct GenerationRequest
 // §6.7 rules, exposed for their tests.
 std::string normaliseCaption(std::string_view caption); // trimmed, spaces collapsed, repeated phrases removed,
                                                         // ", instrumental" appended when absent
-int mapBpm(double hostBpm);                             // rounded, doubled below 30, halved above 300
+// A polished description as the editor takes it (plan §6.3 layer 3): one line, spaces collapsed, no closing full stop,
+// at most 400 characters, cut after the last whole phrase (or word) that fits.
+std::string tidyPolishedCaption(std::string_view text);
+int mapBpm(double hostBpm); // rounded, doubled below 30, halved above 300
 // "2/4" → "2" … ; nothing for a metre that is not N/D with positive numbers.
 std::optional<std::pair<std::string, bool>> mapTimeSignature(std::string_view metre);
 bool isKeyscale(std::string_view keyscale);    // "F# minor", "Bb major"

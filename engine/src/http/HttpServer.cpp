@@ -4,6 +4,7 @@
 #include "http/Auth.h"
 #include "http/JobRoutes.h"
 #include "http/ModelRoutes.h"
+#include "http/PromptRoutes.h"
 #include "http/SystemRoutes.h"
 
 #include <httplib.h>
@@ -130,6 +131,8 @@ HttpServer::HttpServer(std::string sessionToken, Routes routes)
         addSystemRoutes(*server, *handlers.system);
     if (handlers.models != nullptr && handlers.jobs != nullptr)
         addModelRoutes(*server, *handlers.models, *handlers.jobs);
+    if (handlers.prompts != nullptr)
+        addPromptRoutes(*server, *handlers.prompts);
 }
 
 HttpServer::~HttpServer()

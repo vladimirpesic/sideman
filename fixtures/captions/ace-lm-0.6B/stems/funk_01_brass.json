@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "funk_01",
+ "heard": {
+  "caption": "A short, repeating melodic loop played on a clean, plucked synthesizer with a slightly digital, almost chiptune-like quality. The simple, arpeggiated phrase has a contemplative and slightly melancholic mood, reminiscent of menu screen music or a video game theme. The production is minimal and direct, with a subtle stereo field and a light reverb giving the synth a sense of space.",
+  "bpm": 100,
+  "keyscale": "C minor",
+  "timesignature": "2",
+  "duration": 15.0,
+  "vocal_language": "unknown"
+ },
+ "truth": {
+  "bpm": 100,
+  "keyscale": "E minor",
+  "time_signature": "4/4",
+  "duration_s": 14.4
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 32.1
+ },
+ "stem": "brass"
+}

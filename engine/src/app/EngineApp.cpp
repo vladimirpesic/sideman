@@ -17,6 +17,8 @@
 #include "models/Manifest.h"
 #include "models/ModelDownloads.h"
 #include "models/ModelManager.h"
+#include "prompts/Templates.h"
+#include "prompts/Vocabulary.h"
 #include "storage/CacheStore.h"
 #include "storage/PathGuard.h"
 #include "system/Hardware.h"
@@ -144,6 +146,16 @@ void reportCrashMarker(const juce::File& discoveryFile, Log& log)
 }
 
 // Removes the discovery file if it still describes this engine.
+// The prompt library is read once, at start, so that the first suggestion is quick; a library that cannot be read is
+// reported here and by the prompt routes (500), while everything else keeps working.
+void loadPromptLibrary(Log& log)
+{
+    if (const auto& vocabulary = Vocabulary::embedded(); !vocabulary.ok())
+        log.error(vocabulary.error().message);
+    if (const auto& library = TemplateLibrary::embedded(); !library.ok())
+        log.error(library.error().message);
+}
+
 void removeOwnDiscoveryFile(const juce::File& file, const std::string& token)
 {
     const auto current = readDiscoveryFile(file);
@@ -252,6 +264,7 @@ int runEngine(const EngineOptions& options)
                         .settings = &settings,
                         .log = &log,
                         .hardware = probe};
+    loadPromptLibrary(log);
     Scheduler scheduler;
     if (const auto registered = registerJobTypes(scheduler, models, audio); !registered.ok())
     {
@@ -276,7 +289,8 @@ int runEngine(const EngineOptions& options)
                                          .shutdown = [&] { shutdownRequested = true; },
                                          .jobs = &scheduler,
                                          .system = &system,
-                                         .models = &models});
+                                         .models = &models,
+                                         .prompts = &cache});
 
     const auto port = server.bind();
     if (!port.ok())

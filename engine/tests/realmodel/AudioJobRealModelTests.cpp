@@ -16,6 +16,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <set>
@@ -209,4 +210,34 @@ TEST_CASE("A drum part over a song without its drums lands on its onsets", "[rea
     INFO("residual " << measured.delaySeconds << " s, strength " << measured.strength);
     CHECK(measured.strength >= 0.2);
     CHECK(std::abs(measured.delaySeconds) < 0.020);
+}
+
+TEST_CASE("The engine polishes a description into the model's phrasing", "[realmodel][jobs]")
+{
+    const auto models = developerModels(); // before the storage folders point at the test's temporary folder
+    ScopedTestStorage storage;
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
+    REQUIRE(locations.ok());
+    const EngineGuard guard{locations.value()};
+    const auto connection = makeLauncher(locations.value()).connect(neverStop);
+    REQUIRE(connection.ok());
+    const Engine engine{.port = connection.value().discovery.port, .token = connection.value().discovery.token};
+
+    // The format pass writes text only (no audio codes, ADR-052), so it takes seconds, not minutes.
+    std::set<std::string> phases;
+    const auto started = std::chrono::steady_clock::now();
+    const auto polished =
+        finish(engine,
+               submit(engine,
+                      R"({"type":"prompt.polish","params":{"caption":"funky bass, slap, tight","instrument":"bass"}})"),
+               phases);
+    const auto elapsed = std::chrono::steady_clock::now() - started;
+    expectResult(polished, "prompt-polish-result.json");
+    const auto caption = polished.root()["result"]["caption"].asString().value_or("");
+    INFO("polished: " << caption);
+    CHECK_FALSE(caption.empty());
+    CHECK(caption != "funky bass, slap, tight");
+    CHECK(phases.contains("polishing"));
+    CHECK(elapsed < std::chrono::seconds(60));
 }

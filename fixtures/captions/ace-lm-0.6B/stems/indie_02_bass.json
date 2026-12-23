@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "song": "indie_02",
+ "heard": {
+  "caption": "A clean, digital piano plays a repeating, slightly melancholic chord progression. The chords are played in a rhythmic, almost staccato manner, creating a pensive and introspective loop suitable for a hip-hop or lo-fi track intro. The sound is direct and unadorned, with a clear, resonant tone and no additional instrumentation or effects.",
+  "bpm": 167,
+  "keyscale": "A minor",
+  "timesignature": "2",
+  "duration": 18.0,
+  "vocal_language": "it"
+ },
+ "truth": {
+  "bpm": 84,
+  "keyscale": "G major",
+  "time_signature": "4/4",
+  "duration_s": 17.142864
+ },
+ "recorded_with": {
+  "tool": "ace-understand",
+  "acestep_cpp": "dea01b4",
+  "arranger": "ace-lm-0.6B",
+  "performer": "ace-dit-base-Q8_0",
+  "models": [
+   "Qwen3-Embedding-0.6B-Q8_0.gguf",
+   "acestep-5Hz-lm-0.6B-Q8_0.gguf",
+   "acestep-v15-base-Q8_0.gguf",
+   "vae-BF16.gguf"
+  ],
+  "device": "CPU",
+  "seed": 42,
+  "seconds": 29.7
+ },
+ "stem": "bass"
+}
