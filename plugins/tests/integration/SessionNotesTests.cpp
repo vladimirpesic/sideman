@@ -26,6 +26,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #if !defined(_WIN32)
 #include <csignal>
@@ -170,6 +171,46 @@ TEST_CASE("A take's notes are written out, exported as MIDI and a score, and kep
         CHECK(instance.saved.takes[1].notes == "failed");
         CHECK(instance.saved.takes[2].notes.empty());
     }
+    stopEngine(storage.locations());
+}
+
+TEST_CASE("Sixteen instances share one engine and every take's notes are written out", "[session][notes]")
+{
+    // Plan P10.2: sixteen plugin instances, one engine; the light worker takes their transcriptions in turn.
+    constexpr int instances = 16;
+    const sideman::test::ScopedTestStorage storage;
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const auto source = juce::File(SIDEMAN_TEST_FIXTURES_DIRECTORY).getChildFile("songs/funk_01/stems/bass.wav");
+    std::vector<std::unique_ptr<Instance>> all;
+    for (int i = 0; i < instances; ++i)
+    {
+        const auto take = storage.locations().cache.getChildFile("results/job-" + juce::String(i) + "/take1.wav");
+        REQUIRE(take.getParentDirectory().createDirectory());
+        REQUIRE(source.copyFileTo(take));
+        auto& instance = *all.emplace_back(std::make_unique<Instance>(storage.locations()));
+        instance.session.restore({.projectId = "project-" + std::to_string(i),
+                                  .songJson = std::nullopt,
+                                  .takes = {takeAt(take, "take-" + std::to_string(i), "bass")},
+                                  .activeTakeId = std::nullopt,
+                                  .embedTakes = false,
+                                  .embedded = {}});
+    }
+    const auto allWritten = [&all]
+    {
+        return std::ranges::all_of(all,
+                                   [](const std::unique_ptr<Instance>& instance)
+                                   {
+                                       const auto& takes = instance->session.takes();
+                                       return !takes.empty()
+                                              && instance->session.notesState(takes.front().id)
+                                                     != sideman::Session::NotesState::writing;
+                                   });
+    };
+    REQUIRE(runUntil(allWritten, 10min));
+    for (const auto& instance : all)
+        CHECK(instance->session.notesState(instance->session.takes().front().id)
+              == sideman::Session::NotesState::ready);
+    all.clear();
     stopEngine(storage.locations());
 }
 
