@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "models-delete.json",
+  "title": "Body of POST /v1/models/delete (plan §8.6, UX_SPEC §6.13)",
+  "description": "Deletes the files of one model set that no other ready set uses; refused while jobs run.",
+  "type": "object",
+  "properties": {
+    "set": { "type": "string", "minLength": 1 }
+  },
+  "required": ["set"],
+  "additionalProperties": false
+}

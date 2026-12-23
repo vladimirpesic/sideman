@@ -277,6 +277,53 @@ ModelStatus ModelManager::status(const ModelSet& set)
     return result;
 }
 
+Result<std::int64_t> ModelManager::removeSet(std::string_view setId)
+{
+    const auto target = std::ranges::find(sets.sets, setId, &ModelSet::id);
+    if (target == sets.sets.end())
+        return makeError("unknown_set", "There is no model set " + std::string(setId) + ".");
+    // Files another ready set needs stay.
+    std::set<std::string, std::less<>> kept;
+    for (const auto& other : sets.sets)
+    {
+        if (other.id == target->id)
+            continue;
+        if (const auto state = status(other); state == ModelStatus::ready || state == ModelStatus::verifying)
+        {
+            for (const auto& file : other.files)
+                kept.insert(file.name);
+        }
+    }
+    std::unique_lock lock(mutex);
+    if (activityFor(target->id))
+        return makeError("set_busy", "The model set is being downloaded.");
+    hashingDone.wait(lock,
+                     [&]
+                     {
+                         return std::ranges::none_of(
+                             target->files, [&](const ModelFile& file)
+                             { return hashing.contains(fileOf(file).getFullPathName().toStdString()); });
+                     });
+    std::int64_t freed = 0;
+    for (const auto& file : target->files)
+    {
+        if (kept.contains(file.name))
+            continue;
+        for (const auto& path : {fileOf(file), partOf(file)})
+        {
+            if (!path.existsAsFile())
+                continue;
+            const auto size = path.getSize();
+            if (!path.deleteFile())
+                return makeError("delete_failed", "Cannot delete " + path.getFullPathName().toStdString());
+            freed += size;
+        }
+        checks.erase(fileOf(file).getFullPathName().toStdString());
+    }
+    saveChecksLocked();
+    return freed;
+}
+
 std::int64_t ModelManager::bytesOnDisk(const ModelSet& set) const
 {
     std::int64_t total = 0;

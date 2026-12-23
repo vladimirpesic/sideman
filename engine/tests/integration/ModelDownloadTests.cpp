@@ -3,6 +3,7 @@
 // resumes again, verifies the file, and repairs it after it is truncated on disk. The free-space check runs against a
 // real, small RAM disk (Linux; see run_on_small_volume.sh).
 
+#include "audio/WavFile.h"
 #include "common/EngineLauncher.h"
 #include "common/Json.h"
 #include "common/StorageLocations.h"
@@ -182,6 +183,25 @@ std::int64_t downloadedBytes(const Connection& engine, const std::string& job)
 }
 } // namespace
 
+namespace
+{
+// A job that runs for a while: a three-minute take in the cache being transcribed.
+std::string longJob(const Connection& engine, const sideman::StorageLocations& locations)
+{
+    const auto take = locations.cache.getChildFile("results/delete-test/take1.wav");
+    REQUIRE(take.getParentDirectory().createDirectory());
+    sideman::engine::AudioBuffer audio{.sampleRate = 22'050, .channels = 1, .samples = {}};
+    audio.samples.assign(std::size_t{22'050} * 180, 0.1f);
+    REQUIRE(sideman::engine::writeWavFloat(take, audio).ok());
+    const auto created = jobRequest(engine.port, engine.token, "POST", "/v1/jobs",
+                                    R"({"type":"audio.transcribe","params":{"take_path":")"
+                                        + take.getFullPathName().replace("\\", "\\\\").toStdString()
+                                        + R"(","take_id":"t","instrument":"bass","bpm":120,"time_signature":"4/4"}})");
+    REQUIRE(created->status == 202);
+    return parseBody(created).root()["job_id"].asString().value_or("");
+}
+} // namespace
+
 TEST_CASE("GET /v1/models lists every set and POST /v1/models/download checks its request", "[engine][models]")
 {
     const ScopedTestStorage storage;
@@ -216,6 +236,41 @@ TEST_CASE("GET /v1/models lists every set and POST /v1/models/download checks it
     const auto ended = finishedJob(engine, job, 1min);
     CHECK(ended.root()["state"].asString() == "failed");
     CHECK(ended.root()["error"]["code"].asString() == "unknown_model_set");
+}
+
+TEST_CASE("POST /v1/models/delete removes a set's files, but not while a job runs", "[engine][models]")
+{
+    const ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto engine = connected(storage.locations());
+    const auto remove = [&](const std::string& body)
+    {
+        return jobRequest(engine.port, engine.token, "POST", "/v1/models/delete", body);
+    };
+    expectJobError(remove("not json"), 400, "invalid_request");
+    expectJobError(remove(R"({"set":"no-such-set"})"), 400, "unknown_set");
+
+    // A partial download of the arranger set.
+    const auto arranger = manifestFile("ace-lm-0.6B", 0); // a copy: the set id is a temporary
+    REQUIRE(storage.locations().models.createDirectory());
+    const auto part = storage.locations().models.getChildFile(juce::String(arranger.name + ".part"));
+    REQUIRE(part.replaceWithData(std::string(1000, 'x').data(), 1000));
+
+    // While a job runs (a three-minute take being transcribed), nothing is deleted.
+    const auto job = longJob(engine, storage.locations());
+    expectJobError(remove(R"({"set":"ace-lm-0.6B"})"), 409, "jobs_running");
+    CHECK(part.existsAsFile());
+    REQUIRE(jobRequest(engine.port, engine.token, "DELETE", "/v1/jobs/" + job));
+    static_cast<void>(finishedJob(engine, job, 1min));
+
+    const auto deleted = remove(R"({"set":"ace-lm-0.6B"})");
+    REQUIRE(deleted);
+    INFO(deleted->body);
+    REQUIRE(deleted->status == 200);
+    expectSchemaValid(deleted, "models-delete-result.json");
+    CHECK(parseBody(deleted).root()["freed_bytes"].asInt64() == 1000);
+    CHECK_FALSE(part.exists());
+    CHECK(setEntry(modelsReport(engine), "ace-lm-0.6B")["on_disk_bytes"].asInt64() == 0);
 }
 
 TEST_CASE("A real download is interrupted, resumed, paused, verified and repaired after truncation",

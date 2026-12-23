@@ -94,6 +94,11 @@ public:
     void setDownloadActivity(const std::string& jobId, const std::vector<std::string>& setIds, ModelStatus state);
     void endDownloadActivity(const std::string& jobId);
 
+    // Deletes the files of the set `setId` that no other ready set uses, with their partial downloads and check
+    // records (after any check of them ends); returns the bytes freed. Errors "unknown_set", "set_busy" while a
+    // download job works on it, "delete_failed".
+    Result<std::int64_t> removeSet(std::string_view setId);
+
     // Bytes of the manifest's files (and their partial downloads) present in the models folder.
     [[nodiscard]] std::int64_t bytesOnDisk(const ModelSet& set) const;
 

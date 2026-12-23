@@ -305,6 +305,7 @@ int runEngine(const EngineOptions& options)
                                          .jobs = &scheduler,
                                          .system = &system,
                                          .models = &models,
+                                         .unloadModels = [&ace] { ace.unloadModels(); },
                                          .prompts = &cache});
 
     const auto port = server.bind();

@@ -1808,3 +1808,15 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     join it with their tasks.
 - **Consequences:** a crash found at night fails the workflow with its input attached; the fix adds that input to the
   target's seeds.
+
+## ADR-067: Deleting a sound engine component
+
+- **Date:** 2026-12-23 · **Status:** proposed (the owner checks the new message) · **Task:** P7.7
+- **Context:** UX_SPEC §6.13 offers *Delete* for a ready component with a confirmation and the toast "{component}
+  deleted: {size} freed." Model files can be shared between sets, and loaded models hold their files.
+- **Decision:** `POST /v1/models/delete {set}` is refused while any job is queued or running (409 `jobs_running`).
+  Otherwise it unloads the models, then deletes the set's files and partial downloads, keeping any file another ready
+  set uses, and returns `freed_bytes`. The plugin confirms first, then shows the toast. While a part is being written
+  it says "Sideman can delete {component} once it has finished writing the part. Try again then." That message is not
+  in UX_SPEC; the owner checks it.
+- **Consequences:** deleting never breaks another component; the next take that needs the set downloads it again.

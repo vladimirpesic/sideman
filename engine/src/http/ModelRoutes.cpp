@@ -25,9 +25,56 @@ void replyError(httplib::Response& response, int status, const Error& error,
     response.status = status;
     response.set_content(errorBody(error.code, error.message, details), jsonType);
 }
+
+// The HTTP status of a failed delete.
+int deleteStatus(const std::string& code)
+{
+    if (code == "unknown_set")
+        return 400;
+    if (code == "set_busy")
+        return 409;
+    return 500;
+}
+
+void addDeleteRoute(httplib::Server& server, ModelManager& models, Scheduler& jobs, std::function<void()> unloadModels)
+{
+    server.Post(
+        "/v1/models/delete",
+        [&models, &jobs, unload = std::move(unloadModels)](const httplib::Request& request, httplib::Response& response)
+        {
+            const auto body = json::Document::parse(request.body);
+            const auto schema = embeddedSchema("models-delete.json");
+            if (!schema.ok())
+            {
+                replyError(response, 500, schema.error());
+                return;
+            }
+            if (!body.ok() || schema.value()->validate(body.value().root()))
+            {
+                replyError(response, 400, makeError("invalid_request", "The request body names no model set."));
+                return;
+            }
+            if (jobs.hasActiveJobs())
+            {
+                replyError(response, 409, makeError("jobs_running", "Model files are deleted only while no job runs."));
+                return;
+            }
+            if (unload)
+                unload();
+            const auto freed = models.removeSet(body.value().root()["set"].asString().value_or(""));
+            if (!freed.ok())
+            {
+                replyError(response, deleteStatus(freed.error().code), freed.error());
+                return;
+            }
+            const json::Writer writer;
+            writer.root().set("freed_bytes", freed.value());
+            response.set_content(writer.toString(), jsonType);
+        });
+}
 } // namespace
 
-void addModelRoutes(httplib::Server& server, ModelManager& models, Scheduler& jobs)
+void addModelRoutes(httplib::Server& server, ModelManager& models, Scheduler& jobs, std::function<void()> unloadModels)
 {
     server.Get("/v1/models", [&models](const httplib::Request& /*request*/, httplib::Response& response)
                { response.set_content(models.reportJson(), jsonType); });
@@ -73,5 +120,7 @@ void addModelRoutes(httplib::Server& server, ModelManager& models, Scheduler& jo
                     response.status = 202;
                     response.set_content(writer.toString(), jsonType);
                 });
+
+    addDeleteRoute(server, models, jobs, std::move(unloadModels));
 }
 } // namespace sideman::engine

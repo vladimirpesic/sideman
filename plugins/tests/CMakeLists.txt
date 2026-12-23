@@ -200,12 +200,15 @@ endif()
 # T3 real-model test of the plugin's session (plan §10.2): the plugin's Session, SidemanCore and TakePlayer with the
 # real engine and the real model files (ctest -L realmodel); only where this build makes the engine.
 if(SIDEMAN_BUILD_PLUGINS AND SIDEMAN_BUILD_ENGINE)
-    # T2 tests of the plugin's session with the real engine and no model files (notes, P8.7).
+    # T2 tests of the plugin's session and model setup with the real engine and no model files (notes, P8.7; deleting
+    # a component, P7.7).
     sideman_add_catch2_tests(sideman-plugin-integration-tests
         LABEL integration
         PREFIX plugin
         SOURCES
+            integration/ModelSetupDeleteTests.cpp
             integration/SessionNotesTests.cpp
+            ../sideman/ModelSetup.cpp
             ../sideman/Preferences.cpp
             ../sideman/Session.cpp
             ../sideman/SidemanCore.cpp

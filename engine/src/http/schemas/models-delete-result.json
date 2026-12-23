@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "models-delete-result.json",
+  "title": "Response of POST /v1/models/delete (plan §8.6)",
+  "description": "freed_bytes is what the deleted files and partial downloads took on disk.",
+  "type": "object",
+  "properties": {
+    "freed_bytes": { "type": "integer", "minimum": 0 }
+  },
+  "required": ["freed_bytes"],
+  "additionalProperties": false
+}

@@ -121,6 +121,9 @@ public:
     void downloadSketch(std::function<void()> then);
     // Settings: downloads or repairs one component.
     void downloadComponent(const std::string& id);
+    // Settings: deletes a ready component's files (POST /v1/models/delete), then reads the components again. `done`
+    // receives the bytes freed, or the error ("jobs_running" while a part is being written), on the message thread.
+    void deleteComponent(const std::string& id, std::function<void(Result<std::int64_t>)> done);
     void pause();
     void resume();
     // "Not now" on the welcome card.

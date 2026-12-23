@@ -130,7 +130,7 @@ HttpServer::HttpServer(std::string sessionToken, Routes routes)
     if (handlers.system != nullptr)
         addSystemRoutes(*server, *handlers.system);
     if (handlers.models != nullptr && handlers.jobs != nullptr)
-        addModelRoutes(*server, *handlers.models, *handlers.jobs);
+        addModelRoutes(*server, *handlers.models, *handlers.jobs, handlers.unloadModels);
     if (handlers.prompts != nullptr)
         addPromptRoutes(*server, *handlers.prompts);
 }

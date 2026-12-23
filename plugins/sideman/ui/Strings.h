@@ -574,7 +574,18 @@ inline constexpr const char* statusChecking = "Checking…";                    
 inline constexpr const char* statusDamaged = "Damaged";                         // ui.settings.statusDamaged
 inline constexpr const char* componentDownload = "Download ({size})";           // ui.settings.componentDownload
 inline constexpr const char* componentRepair = "Repair";                        // ui.settings.componentRepair
-inline constexpr const char* downloadBody = "Downloads it now ({size}).";       // tip.settings.download
+inline constexpr const char* componentDelete = "Delete";                        // ui.settings.componentDelete
+inline constexpr const char* deleteTitle = "Delete {component}";                // tip.settings.delete
+inline constexpr const char* deleteBody = "Frees {size}. Sideman downloads it again when it's needed.";
+inline constexpr const char* deleteConfirm =
+    "Delete {component} ({size})? Sideman downloads it again when it's needed.";      // ui.settings.deleteConfirm
+inline constexpr const char* componentDeleted = "{component} deleted: {size} freed."; // msg.settings.componentDeleted
+inline constexpr const char* deleteWhileWriting =
+    "Sideman can delete {component} once it has finished writing the part. Try again then.";
+inline constexpr const char* deleteFailed =
+    "Sideman couldn't delete {component}: its files are in use or the folder is read-only. Close other programs "
+    "using the sound engine folder, then try again.";                                     // err.componentDeleteFailed
+inline constexpr const char* downloadBody = "Downloads it now ({size}).";                 // tip.settings.download
 inline constexpr const char* repairBody = "Downloads a fresh copy of its damaged files."; // tip.settings.repair
 inline constexpr const char* total = "Total on disk: {size}";                             // ui.settings.total
 inline constexpr const char* device = "Device";                                           // ui.settings.device

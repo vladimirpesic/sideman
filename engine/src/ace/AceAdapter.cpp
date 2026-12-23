@@ -203,6 +203,12 @@ std::optional<std::string> AceAdapter::activeDevice() const
     return store != nullptr ? std::optional<std::string>(loadedDevice) : std::nullopt;
 }
 
+void AceAdapter::unloadModels()
+{
+    const std::scoped_lock task(taskMutex);
+    releaseStore();
+}
+
 void AceAdapter::releaseStore()
 {
     ModelStore* freed = nullptr;

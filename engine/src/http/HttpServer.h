@@ -34,7 +34,8 @@ public:
         std::function<void()> shutdown;      // POST /v1/shutdown (after the response is sent)
         Scheduler* jobs = nullptr;           // the job routes (plan §8.6), when set
         SystemServices* system = nullptr;    // GET /v1/system and GET/PUT /v1/settings, when set
-        ModelManager* models = nullptr;      // GET /v1/models and POST /v1/models/download (needs jobs), when set
+        ModelManager* models = nullptr;      // GET /v1/models, POST /v1/models/download and /delete (need jobs)
+        std::function<void()> unloadModels;  // before a model set is deleted, when set
         const CacheStore* prompts = nullptr; // the prompt routes (plan §6.4; analyses from this cache), when set
     };
 

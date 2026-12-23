@@ -375,7 +375,59 @@ private:
             button.setBounds(rowWidth - button.idealWidth(), y, button.idealWidth(), rowHeight);
             addAndMakeVisible(button);
         }
+        else if (component.status == "ready" && component.onDiskBytes > 0)
+        {
+            const auto size = ui::sizeText(component.onDiskBytes);
+            const auto name = juce::String(component.name);
+            auto& button = *componentButtons.emplace_back(
+                std::make_unique<ui::SidemanButton>(ui::SidemanButton::Kind::text, utf8(copy::componentDelete)));
+            button.setSmall(true);
+            button.setTooltip(utf8(copy::deleteTitle).replace("{component}", name) + "\n"
+                              + utf8(copy::deleteBody).replace("{size}", size));
+            button.onClick = [this, id = component.id, name, size]
+            {
+                confirmDelete(id, name, size);
+            };
+            button.setBounds(rowWidth - button.idealWidth(), y, button.idealWidth(), rowHeight);
+            addAndMakeVisible(button);
+        }
         y += rowHeight;
+    }
+
+    // Delete {component} ({size})? [Delete] [Cancel] (UX_SPEC §6.13), then the toast with the space freed.
+    void confirmDelete(const std::string& id, const juce::String& name, const juce::String& size)
+    {
+        const auto options =
+            juce::MessageBoxOptions()
+                .withIconType(juce::MessageBoxIconType::QuestionIcon)
+                .withTitle(utf8(copy::deleteTitle).replace("{component}", name))
+                .withMessage(utf8(copy::deleteConfirm).replace("{component}", name).replace("{size}", size))
+                .withButton(utf8(copy::componentDelete), 1)
+                .withButton(utf8(strings::editor::cancel), 0)
+                .withAssociatedComponent(this);
+        juce::AlertWindow::showAsync(options,
+                                     [this, id, name, safe = juce::Component::SafePointer<Body>(this)](int result)
+                                     {
+                                         if (safe.getComponent() == nullptr || result != 1)
+                                             return;
+                                         setup.deleteComponent(id, [this, name, safe](const Result<std::int64_t>& freed)
+                                                               { deleted(safe, name, freed); });
+                                     });
+    }
+
+    void deleted(const juce::Component::SafePointer<Body>& safe, const juce::String& name,
+                 const Result<std::int64_t>& freed)
+    {
+        if (safe.getComponent() == nullptr)
+            return;
+        if (freed.ok())
+            toast.show(utf8(copy::componentDeleted)
+                           .replace("{component}", name)
+                           .replace("{size}", ui::sizeText(freed.value())));
+        else if (freed.error().code == "jobs_running")
+            toast.show(utf8(copy::deleteWhileWriting).replace("{component}", name));
+        else
+            toast.show(utf8(copy::deleteFailed).replace("{component}", name));
     }
 
     // Device, Default quality and Memory budget from GET /v1/system and GET /v1/settings.

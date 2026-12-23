@@ -208,6 +208,27 @@ void ModelSetup::downloadComponent(const std::string& id)
     startDownload({id});
 }
 
+void ModelSetup::deleteComponent(const std::string& id, std::function<void(Result<std::int64_t>)> done)
+{
+    const json::Writer writer;
+    writer.root().set("set", id);
+    core.post("/v1/models/delete", writer.toString(),
+              [this, flag = alive, report = std::move(done)](Result<std::string> response)
+              {
+                  if (!*flag)
+                      return;
+                  if (!response.ok())
+                  {
+                      report(response.error());
+                      return;
+                  }
+                  const auto body = json::Document::parse(response.value());
+                  report(body.ok() ? Result<std::int64_t>(body.value().root()["freed_bytes"].asInt64().value_or(0))
+                                   : Result<std::int64_t>(makeError("invalid_response", "No freed size")));
+                  refresh();
+              });
+}
+
 void ModelSetup::startDownload(const std::vector<std::string>& sets)
 {
     failure.clear();

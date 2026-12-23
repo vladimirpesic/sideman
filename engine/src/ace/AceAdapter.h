@@ -164,6 +164,9 @@ public:
     // Runs the performer and the decoder: one take per seed.
     Result<AcePerformance> perform(const AceModelFiles& files, const AcePerformRequest& request, AceSteering& steering);
 
+    // Unloads every model now, after the running model task if there is one (before a model set is deleted).
+    void unloadModels();
+
     // True while models are loaded (for health's active device and tests of the idle unload).
     [[nodiscard]] bool modelsLoaded() const;
     [[nodiscard]] std::optional<std::string> activeDevice() const;

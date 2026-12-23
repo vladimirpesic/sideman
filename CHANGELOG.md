@@ -191,6 +191,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   (screen readers hear whether chips, toggles and segments are on); effects step down by themselves when the
   computer cannot draw them quickly enough; a component gallery for design review (a development tool, not part of
   the product).
+- Settings → Sound engine can delete a downloaded component (after a confirmation; files another component uses stay)
+  to free disk space; Sideman downloads it again when it's needed (P7.7, ADR-067).
 - Documentation (P11.1): a user guide, a DAW setup guide with the sidechain routing of each host and a troubleshooting
   page, installed with the plugin and opened from Settings → Help → *User guide* and from the Listen hint's *How to set
   it up*; architecture and API overviews for developers.
