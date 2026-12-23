@@ -1639,7 +1639,9 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     takes copied to `takes/`, so a stopped study (`--until`, `--max-runs`, an interrupt, a failure) continues where it
     stopped; an engine that stops is started again and the run retried once.
   - Measured on the owner's machine (CPU): a 14 s take at Good quality takes about 96 s, the dominance pass adds
-    about 55 s, and guidance above 1 doubles the performer's time (about 230 s with dominance).
+    about 55 s, guidance above 1 doubles the performer's time (about 230 s with dominance), and a run without a song
+    makes its two takes in about 300 s. The whole study takes about 32 hours: priority 1 about 14 h, priority 2 about
+    7 h, priority 3 about 2.5 h, without a song (priorities 4 and 5) about 8.5 h.
 - **Tests:** T1 (the study object accepted only with study mode, its values and the schema's bounds, the suffix left
   out; the energy share of a part at any level, in a mixture and elsewhere; the runner's runs, descriptions, keys,
   seeds, songs without the part, deadline and records), T2 (the plugin's engine refuses the study object when
