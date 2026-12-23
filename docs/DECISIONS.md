@@ -1268,3 +1268,35 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   chip state, at the template's tempo), on the guide's examples and on the ghost texts; the schemas; under 20 ms per
   check; the routes through the engine.
 - **Consequences:** P5.6 decides whether G8 stays; P7.4 shows the hints and menus from these responses.
+
+## ADR-054: Host position and tempo map
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Task:** P6.1
+- **Context:** Plan §8.5 stamps captures with the host position (start PPQ and seconds, tempo and metre at the start,
+  the tempo-change flag), plays takes locked to their start ("in REAPER recomputed through the tempo map"), and §8.10
+  numbers bars from the project (`start_bar`, `start_beat_offset`). P6.1: unified host position, conversions, REAPER
+  tempo map; tested on tempo maps recorded from fixture REAPER projects.
+- **Measured** (REAPER 7.86, `tools/reaper/record_tempo_maps.py`): a gradual tempo change is linear in time
+  (90→150 BPM over 16 s reaches 5.97781 quarter notes at 3.7 s, as ∫ of a tempo linear in time gives); REAPER moves a
+  time-signature marker to the next bar start (a 5/4 asked for at 14.0 s sits at 14.0625 s); bar positions count
+  beats in the time signature's note value.
+- **Decision** (`plugins/common`, part of `sideman-common`, no GUI types):
+  - `TempoMap`: markers as REAPER reports them (time, tempo, optional time signature, gradual), segments with
+    closed-form conversions (the inverse of a gradual segment in the form that stays exact as the slope approaches 0),
+    bars counted from 1 with each time signature starting a bar, the first tempo continued before the project start,
+    and `changesWithin` for the tempo-change flag. `TempoMap::constant` serves hosts without a tempo map.
+  - `HostPosition`: the fields of `juce::AudioPlayHead::PositionInfo` that the host gives, made by a header-only
+    `hostPositionFrom` so that the library needs no JUCE audio module.
+  - `HostContext`: the processor publishes the position every block into a triple buffer (one writer, one reader,
+    exchanged through one atomic: no lock, no allocation, also while rendering offline); the message thread reads the
+    latest. Conversions and bars use REAPER's project tempo map when ReaperBridge sets it (P6.2), else the host's bar
+    fields, else the current tempo and time signature from the project start. `sectionStart` gives a capture's
+    metadata.
+- **Tests (T1):** `fixtures/reaper/tempo_maps/` holds five projects (constant; a tempo step into 3/4; a gradual change;
+  6/8, 7/8, 5/4 and 12/8; steps and gradual changes mixed) and REAPER's conversions on a grid (quarter notes ↔
+  seconds, tempo, time signature, bar and beat). The tempo map reproduces all of them within 1 µs and 1e-6 quarter
+  notes. Also: JUCE's PositionInfo, the bar sources, the refused maps, and 200 000 positions published while the
+  reader reads (whole and in order; also under ThreadSanitizer).
+- **Consequences:** ReaperBridge (P6.2) reads the project's markers with `CountTempoTimeSigMarkers` /
+  `GetTempoTimeSigMarker` and passes them to `TempoMap::fromMarkers`. `record_tempo_maps.py` runs REAPER with a
+  temporary resource folder, so the user's configuration is not touched.

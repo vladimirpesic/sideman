@@ -98,6 +98,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   one-click fixes when a description names the tempo, key or time signature, vocals, other instruments, opposite
   words, a feel that fights the tempo, too little or too much, or a negation; `GET /v1/prompts/guide` serves the
   "How to describe a part" guide and the chip menus; polished descriptions are checked before they are offered.
+- Host position and tempo map (P6.1): the plugin follows the host's position on every audio block without blocking,
+  and converts between seconds, beats and bars as REAPER does, including gradual tempo changes and odd time
+  signatures; `tools/reaper/record_tempo_maps.py` records REAPER's own conversions for the tests.
 
 ### Changed
 

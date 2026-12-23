@@ -8,10 +8,14 @@ sideman_add_catch2_tests(sideman-common-tests
         unit/DiscoveryFileTests.cpp
         unit/EngineClientTests.cpp
         unit/EnginePackageTests.cpp
+        unit/HostContextTests.cpp
         unit/JsonTests.cpp
         unit/StorageLocationsTests.cpp
     LIBRARIES
-        sideman-common)
+        sideman-common
+        juce::juce_audio_basics)
+target_compile_definitions(sideman-common-tests PRIVATE
+    SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures")
 
 # T5 host-load test (plan §10.2): sideman-testhost loads the built plugin bundle like a DAW and checks it.
 if(SIDEMAN_BUILD_PLUGINS)

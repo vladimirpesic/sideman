@@ -1,5 +1,5 @@
 # sideman-common: code shared by the plugin and the engine (plan §9.2): storage locations, engine discovery,
-# engine launcher and client, JSON, results.
+# engine launcher and client, JSON, results, host position and tempo map.
 #
 # It is compiled against JUCE's headers only. JUCE module code is compiled into each final binary (engine, plugin,
 # tests) that links the modules, so linking this library never duplicates JUCE symbols.
@@ -9,8 +9,10 @@ add_library(sideman-common STATIC
     DiscoveryFile.cpp
     EngineClient.cpp
     EngineLauncher.cpp
+    HostContext.cpp
     Json.cpp
     StorageLocations.cpp
+    TempoMap.cpp
     Time.cpp)
 
 target_include_directories(sideman-common PUBLIC

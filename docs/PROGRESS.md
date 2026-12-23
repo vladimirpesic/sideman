@@ -33,9 +33,9 @@
 | P5.3 | Ranking and filling | done | ADR-051. Tags from the caption in `audio.analyze` and kept with the analysis; `POST /v1/prompts/suggest` (schemas, deterministic, prompt library read at start); scoring by family, mood and energy, complementarity, tempo; genre and feel chips filled from the song. T1 ranking expectations (funk song with drums and keys: bass locked to the kick first), ≤ 50 ms; T2 route |
 | P5.4 | Polish | done | ADR-052. `prompt.polish` job (format pass, no audio codes, caption unlocked for this pass only); T3 passes (rewrites "funky bass…" in seconds). The rewrite describes a whole song (other parts named): owner decides with P5.6/P5.7 whether *Polish* ships |
 | P5.5 | Description check and guide content | done | ADR-053. `guidance.json` + schema; rules G1–G8 with relation exemptions; `POST /v1/prompts/check`, `GET /v1/prompts/guide`; *Polish* result re-checked. T1: corpus of 236 labelled descriptions, zero hints on every template caption, guide examples and ghost texts, under 20 ms; T2 routes |
-| P5.6 | Generation settings study | todo | |
-| P5.7 | Evaluation round 1 | todo | |
-| P6.1 | HostContext | todo | |
+| P5.6 | Generation settings study | blocked | Needs the owner: listening ratings for every setting, the decisions of §6.11 and the owner-approved plan update. The engine side is ready (prompt routes, polish, check); the study runner `tools/prompts/evaluate.py` and the study-only request settings come with the study run (CPU about 1 min per 10 s take here, or a rented GPU machine) |
+| P5.7 | Evaluation round 1 | blocked | After P5.6: listening ratings of the 282 templates (median ≥ 3.5), `docs/prompts/EVALUATION.md` |
+| P6.1 | HostContext | done | ADR-054. `TempoMap` (gradual changes linear in time, as measured in REAPER), `HostPosition` from JUCE's PositionInfo, `HostContext` with a lock-free triple buffer from `processBlock`; T1 against REAPER's own conversions on five fixture projects (`tools/reaper/record_tempo_maps.py`) |
 | P6.2 | ReaperBridge | todo | |
 | P6.3 | EngineClient hardening | todo | |
 | P6.4 | TakeStore and StateCodec | todo | |

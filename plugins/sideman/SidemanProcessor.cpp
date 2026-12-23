@@ -78,6 +78,12 @@ bool SidemanProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 void SidemanProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& /*midi*/)
 {
     const juce::ScopedNoDenormals noDenormals;
+    // The host's position for the message thread (plan §8.5): a copy into a lock-free buffer, also while rendering.
+    if (auto* head = getPlayHead())
+    {
+        if (const auto position = head->getPosition())
+            hostContext.publish(hostPositionFrom(*position));
+    }
     // The main input arrives in the output channels (processing is in place); it passes through unchanged while the
     // song monitor is on. The sidechain channels after them are read only by song capture.
     if (songMonitor.load(std::memory_order_relaxed) < 0.5f)

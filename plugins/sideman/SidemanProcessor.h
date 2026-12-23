@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SidemanCore.h"
+#include "common/HostContext.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -73,6 +74,9 @@ public:
 
     [[nodiscard]] SidemanCore& core() noexcept { return sidemanCore; }
 
+    // The host's position, published by every audio block; read on the message thread only (one reader).
+    [[nodiscard]] HostContext& host() noexcept { return hostContext; }
+
     [[nodiscard]] juce::AudioProcessorValueTreeState& parameters() noexcept { return state; }
 
 private:
@@ -82,5 +86,6 @@ private:
     juce::AudioProcessorValueTreeState state;
     std::atomic<float>& songMonitor;
     SidemanCore sidemanCore;
+    HostContext hostContext;
 };
 } // namespace sideman
