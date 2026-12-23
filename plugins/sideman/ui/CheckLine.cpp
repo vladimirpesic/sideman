@@ -117,11 +117,14 @@ void CheckLine::setHints(std::vector<CheckHint> hints)
         const auto index = static_cast<int>(i);
         for (int f = 0; f < row.fixCount(); ++f)
         {
-            row.fix(f)->onClick = [this, index, f]
+            if (auto* button = row.fix(f))
             {
-                if (fixPressed)
-                    fixPressed(index, f);
-            };
+                button->onClick = [this, index, f]
+                {
+                    if (fixPressed)
+                        fixPressed(index, f);
+                };
+            }
         }
         row.dismissButton().onClick = [this, index]
         {
