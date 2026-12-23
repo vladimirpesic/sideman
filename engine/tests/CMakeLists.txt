@@ -6,6 +6,7 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
     PREFIX engine
     SOURCES
         unit/AudioTests.cpp
+        unit/DominanceTests.cpp
         unit/EngineUnitTests.cpp
         unit/GenerationRequestTests.cpp
         unit/GuidanceTests.cpp

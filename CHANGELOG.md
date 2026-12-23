@@ -112,8 +112,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Motion (P6.5, in progress): every animation follows the design's durations and easings, and *Reduce motion &
   effects* follows the operating system's setting by default.
 - Generation settings study (P5.6, in progress): the sound engine can be started for the study, which varies the
-  settings Sideman's descriptions are generated with and measures how strongly each take is the requested instrument;
-  the plugin never uses this.
+  settings Sideman's descriptions are generated with and measures how strongly each take is the requested instrument
+  (the plugin never uses this); `tools/prompts/evaluate.py` runs the study over fixture songs, resumably.
 - UI kit (P6.5, in progress): Sideman's own look in a dark and a light theme with the Inter typeface and Sideman's
   icons, the balance dots, buttons, description check line, description chips, segmented controls, toggles, sliders, song chips, instrument tiles, suggestion cards, the progress ring, the phase list and banners
   (screen readers hear whether chips, toggles and segments are on); effects step down by themselves when the

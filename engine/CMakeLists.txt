@@ -46,6 +46,7 @@ add_library(sideman-engine-core STATIC
     src/app/Log.cpp
     src/app/SessionToken.cpp
     src/app/StandardErrorCapture.cpp
+    src/audio/Dominance.cpp
     src/audio/KeyEstimator.cpp
     src/audio/Loudness.cpp
     src/audio/Onsets.cpp

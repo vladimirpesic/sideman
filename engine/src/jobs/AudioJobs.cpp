@@ -2,6 +2,7 @@
 
 #include "ace/AceAdapter.h"
 #include "app/Log.h"
+#include "audio/Dominance.h"
 #include "audio/KeyEstimator.h"
 #include "audio/Onsets.h"
 #include "audio/PostProcess.h"
@@ -574,8 +575,9 @@ Result<std::vector<AudioBuffer>> generateWithoutSong(const AudioServices& servic
     return takes;
 }
 
-// The share of a take's energy that the part, picked out of the take by the base performer, carries (plan §6.6: the
-// requested instrument is dominant): for the settings study (plan §6.11), with the study's extract steps.
+// The share of a take's energy that the part, picked out of the take by the base performer, accounts for (plan §6.6:
+// the requested instrument is dominant; energyShare): for the settings study (plan §6.11), with the study's extract
+// steps.
 Result<std::vector<std::optional<double>>> measureDominance(const AudioServices& services,
                                                             const GenerationRequest& request, const TierChoice& choice,
                                                             const std::vector<AudioBuffer>& takes, int steps,
@@ -600,20 +602,8 @@ Result<std::vector<std::optional<double>>> measureDominance(const AudioServices&
         timings.add("measuring",
                     picked.value().readingSeconds + (picked.value().secondsPerStep * steps)
                         + (picked.value().secondsPerTile * static_cast<double>(picked.value().tilesPerTake)));
-        const auto whole = takes[take].interleavedStereo();
-        const auto part = picked.value().takes.at(0).interleavedStereo();
-        const auto length = std::min(whole.size(), part.size());
-        double wholeEnergy = 0.0;
-        double partEnergy = 0.0;
-        for (std::size_t i = 0; i < length; ++i)
-        {
-            const auto w = static_cast<double>(whole[i]);
-            const auto p = static_cast<double>(part[i]);
-            wholeEnergy += w * w;
-            partEnergy += p * p;
-        }
-        dominance.push_back(wholeEnergy > 0.0 ? std::optional(std::clamp(partEnergy / wholeEnergy, 0.0, 1.0))
-                                              : std::nullopt);
+        // The picked-out part is decoded at its own level, so the share is measured independently of levels.
+        dominance.push_back(energyShare(takes[take], picked.value().takes.at(0)));
     }
     return dominance;
 }

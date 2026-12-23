@@ -1605,13 +1605,43 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     started without `--study` (as the plugin always starts it) refuses the object when the job is submitted (400
     `invalid_params`), so none of these settings can reach users' generations.
   - With `dominance_steps`, each take is passed through the base performer's `extract` task for its instrument, and
-    its dominance is the energy of the picked-out part over the take's energy (plan §6.6), clamped to 0–1, reported
-    with the phase `measuring`.
+    its dominance is the share of the take's energy that the picked-out part accounts for (plan §6.6), reported with
+    the phase `measuring`. The extract pass decodes the part at its own level (the first smoke run gave raw energy
+    ratios of 1 or more for most takes), so the share is measured independently of levels (`audio/Dominance`): both
+    signals' energies in 4096-sample frames and 32 log-spaced bands from 40 Hz to 16 kHz are scaled to sum to 1, and
+    the share is their overlap Σ min(p, q) (1 for the same spread of energy, the part's share of a mixture, near 0
+    for a part where the take has no energy).
   - The result carries a `study` object (schema `audio-generate-result.json`): the settings used, the captions the
     arranger used for each take (its rewrite when `use_cot_caption`), and each take's dominance (null without
     `dominance_steps`).
   - The arranger request gained `negativePrompt` and `useCotCaption`, and `AceAdapter::arrange` returns the captions
     beside the audio codes.
+- **Runner** (`tools/prompts/evaluate.py --study settings plan|run|status`, standard library;
+  `tools/prompts/studies/settings.json`):
+  - 10 fixture songs in 4/4 from 76 to 160 BPM, two of them swung (blues_01, funk_01, funk_02, pop_01, rock_01,
+    electronic_01, hiphop_01, indie_01, jazz_01, latin_01) × bass, drums, keys and guitar; each part is played over
+    the song without the part's own stem (its other stems mixed, as the plugin captures a song), with the song's
+    tempo, metre and labelled key; the conditions without a song run on 5 of the songs to fit the time budget.
+  - The baseline description of a song and part is the shipped template for the song's family with its default chips
+    (4 or 5 phrases), filled up to 6 with neutral phrases that no rule reads as an opposite ("even dynamics",
+    "studio recording", …); the 3-phrase version keeps one phrase each of sound, playing and style, the 12-phrase
+    version adds more neutral phrases. All lego conditions of a song and part share a seed, so two takes differ only
+    in the setting; without a song two consecutive seeds are made.
+  - Conditions, each one change from the baseline (priority in brackets): guidance 3, 5 and 7 (1); a key a semitone
+    or a fifth above the song's and no key, pitched parts only (1); no ", instrumental" (1); 3 and 12 phrases (2); a
+    negation and its positive phrasing (2); a shape phrase (2); the baseline's seed in Draft and in Best (3); without
+    a song, the arranger's temperature 0.7, 0.85 and 1.0 (4), its negative prompt naming other parts, and no key with
+    and without the description rewrite (5). 690 runs, 770 takes; dominance is measured for the baseline, guidance,
+    suffix and length conditions.
+  - The engine is started with `--study` in storage folders below the study's folder (its cache holds the songs and
+    their analyses, which the lego runs reuse), with the developer's model files. Runs go in priority order;
+    finished runs are appended to `runs.jsonl` (request, result, time, and the description check's verdict) and their
+    takes copied to `takes/`, so a stopped study (`--until`, `--max-runs`, an interrupt, a failure) continues where it
+    stopped; an engine that stops is started again and the run retried once.
+  - Measured on the owner's machine (CPU): a 14 s take at Good quality takes about 96 s, the dominance pass adds
+    about 55 s, and guidance above 1 doubles the performer's time (about 230 s with dominance).
 - **Tests:** T1 (the study object accepted only with study mode, its values and the schema's bounds, the suffix left
-  out), T2 (the plugin's engine refuses it when submitted), T3 (an engine started with `--study` applies guidance 3
-  and no suffix to a drum part over a song and measures its dominance in 0–1).
+  out; the energy share of a part at any level, in a mixture and elsewhere; the runner's runs, descriptions, keys,
+  seeds, songs without the part, deadline and records), T2 (the plugin's engine refuses the study object when
+  submitted), T3 (an engine started with `--study` applies guidance 3 and no suffix to a drum part over a song and
+  measures its dominance in 0–1).

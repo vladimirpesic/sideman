@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "id": "settings",
+  "title": "Generation settings study (plan §6.11, task P5.6, ADR-060)",
+  "seed": 20261223,
+  "quality": "good",
+  "songs": ["blues_01", "funk_01", "funk_02", "pop_01", "rock_01", "electronic_01", "hiphop_01", "indie_01", "jazz_01", "latin_01"],
+  "no_song_songs": ["blues_01", "funk_01", "pop_01", "electronic_01", "jazz_01"],
+  "instruments": {
+    "bass": {
+      "pitched": true,
+      "negation": "no slides",
+      "positive": "precise note attacks",
+      "negative_prompt": "drums, guitar, vocals"
+    },
+    "drums": {
+      "pitched": false,
+      "negation": "no cymbals",
+      "positive": "kick and snare with toms",
+      "negative_prompt": "bass, keys, vocals"
+    },
+    "keyboard": {
+      "pitched": true,
+      "negation": "no fast runs",
+      "positive": "simple chord changes",
+      "negative_prompt": "drums, guitar, vocals"
+    },
+    "guitar": {
+      "pitched": true,
+      "negation": "no solos",
+      "positive": "rhythm parts only",
+      "negative_prompt": "drums, keys, vocals"
+    }
+  },
+  "extra_phrases": ["even dynamics", "studio recording", "sits in the mix", "subtle variations", "consistent groove", "natural tone", "steady timing", "balanced level"],
+  "shape_phrase": "sparse at first, fuller later",
+  "dominance_steps": 8,
+  "conditions": [
+    { "id": "base", "priority": 1, "mode": "lego", "phrases": 6, "dominance": true,
+      "about": "The baseline: the song's template for the part (4 or 5 phrases) filled up to 6, guidance 1, the song's key, with the suffix, Good quality." },
+    { "id": "guidance_3", "priority": 1, "mode": "lego", "phrases": 6, "dominance": true, "study": { "guidance_scale": 3 },
+      "about": "Follow description: guidance 3 on the base performer." },
+    { "id": "guidance_5", "priority": 1, "mode": "lego", "phrases": 6, "dominance": true, "study": { "guidance_scale": 5 },
+      "about": "Follow description: guidance 5." },
+    { "id": "guidance_7", "priority": 1, "mode": "lego", "phrases": 6, "dominance": true, "study": { "guidance_scale": 7 },
+      "about": "Follow description: guidance 7." },
+    { "id": "key_semitone", "priority": 1, "mode": "lego", "phrases": 6, "pitched_only": true, "key": "semitone",
+      "about": "Key policy: a wrong key a semitone above the song's." },
+    { "id": "key_fifth", "priority": 1, "mode": "lego", "phrases": 6, "pitched_only": true, "key": "fifth",
+      "about": "Key policy: a wrong key a fifth above the song's." },
+    { "id": "key_none", "priority": 1, "mode": "lego", "phrases": 6, "pitched_only": true, "key": "none",
+      "about": "Key policy: no key (the song's key unsure)." },
+    { "id": "suffix_off", "priority": 1, "mode": "lego", "phrases": 6, "dominance": true, "study": { "instrumental_suffix": false },
+      "about": "Without the appended \", instrumental\"." },
+    { "id": "length_3", "priority": 2, "mode": "lego", "phrases": 3, "dominance": true,
+      "about": "Description length: 3 phrases (one each of sound, playing and style from the template)." },
+    { "id": "length_12", "priority": 2, "mode": "lego", "phrases": 12, "dominance": true,
+      "about": "Description length: 12 phrases." },
+    { "id": "negation", "priority": 2, "mode": "lego", "phrases": 6, "add": "negation",
+      "about": "G8: the baseline with a negation (\"no …\")." },
+    { "id": "positive", "priority": 2, "mode": "lego", "phrases": 6, "add": "positive",
+      "about": "G8: the baseline with the positive phrasing of the same wish." },
+    { "id": "shape", "priority": 2, "mode": "lego", "phrases": 6, "add": "shape",
+      "about": "+ Shape: the baseline with a shape phrase." },
+    { "id": "quality_draft", "priority": 3, "mode": "lego", "phrases": 6, "quality": "draft",
+      "about": "Refine this take: the baseline's seed in Draft (compared with Best)." },
+    { "id": "quality_best", "priority": 3, "mode": "lego", "phrases": 6, "quality": "best",
+      "about": "Refine this take: the baseline's seed in Best." },
+    { "id": "text_temp_070", "priority": 4, "mode": "text_then_extract", "phrases": 6, "takes": 2, "study": { "lm_temperature": 0.7 },
+      "about": "Variation: the arranger's temperature 0.7 without a song, two consecutive seeds." },
+    { "id": "text_temp_085", "priority": 4, "mode": "text_then_extract", "phrases": 6, "takes": 2, "study": { "lm_temperature": 0.85 },
+      "about": "Variation: temperature 0.85 (the default)." },
+    { "id": "text_temp_100", "priority": 4, "mode": "text_then_extract", "phrases": 6, "takes": 2, "study": { "lm_temperature": 1.0 },
+      "about": "Variation: temperature 1.0." },
+    { "id": "text_avoid", "priority": 5, "mode": "text_then_extract", "phrases": 6, "takes": 2, "negative_prompt": true,
+      "about": "Avoid: the arranger's negative prompt names other parts (compare with text_temp_085)." },
+    { "id": "text_keyless", "priority": 5, "mode": "text_then_extract", "phrases": 6, "key": "none",
+      "about": "No key without a song, the description kept (use_cot_caption false)." },
+    { "id": "text_keyless_cot", "priority": 5, "mode": "text_then_extract", "phrases": 6, "key": "none", "study": { "use_cot_caption": true },
+      "about": "No key without a song, the arranger may rewrite the description (use_cot_caption true)." }
+  ]
+}
