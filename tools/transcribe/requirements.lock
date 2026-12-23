@@ -1,0 +1,7 @@
+# The reference transcription's environment (plan §8.10.3, task P8.1): Python 3.11, installed only by
+# .github/workflows/transcribe-reference.yml for tools/transcribe/make_reference.py. Never part of a shipped build.
+basic-pitch[onnx]==0.4.0
+onnx==1.16.2
+onnxruntime==1.18.1
+numpy==1.26.4
+mir_eval==0.7
