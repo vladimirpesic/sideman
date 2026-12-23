@@ -22,6 +22,7 @@ constexpr int levelWidth = 220;
 constexpr int dragThreshold = 6; // px before a card lifts (UX_SPEC §6.10)
 constexpr int detailsWidth = 340;
 constexpr int detailsPadding = 14;
+constexpr int trashWidth = 120;
 
 juce::String fullName(const std::string& track)
 {
@@ -222,6 +223,18 @@ public:
                 g.drawFittedText(caption, content, juce::Justification::topLeft, 2, 1.0f);
             }
         }
+        if (owner.compare.isOn() && (owner.compareA == id || owner.compareB == id))
+        {
+            // A or B while comparing.
+            const auto letter = juce::String(owner.compareA == id ? "A" : "B");
+            const auto mark =
+                juce::Rectangle<float>(18.0f, 18.0f).withPosition(box.getRight() - 24.0f, box.getBottom() - 24.0f);
+            g.setColour(palette.accent);
+            g.fillEllipse(mark);
+            g.setColour(palette.onAccent);
+            g.setFont(juce::Font(look.typography().font(ui::tokens::type::captionStrong)));
+            g.drawText(letter, mark, juce::Justification::centred);
+        }
         if (hasKeyboardFocus(false))
         {
             g.setColour(palette.accent);
@@ -244,7 +257,7 @@ public:
         if (!dragged && !badge.isEmpty() && badge.contains(event.getPosition()))
             owner.fitTake(id); // the Tempo changed badge starts fitting
         else if (!dragged && !missing && getLocalBounds().contains(event.getPosition()))
-            owner.session.setActiveTake(id);
+            owner.cardClicked(id);
         dragged = false;
     }
 
@@ -253,8 +266,10 @@ public:
         if (dragged || missing || event.getDistanceFromDragStart() < dragThreshold)
             return;
         dragged = true;
-        if (auto file = owner.session.exportTake(id); file.ok())
-            juce::DragAndDropContainer::performExternalDragDropOfFiles({file.value().getFullPathName()}, false, this);
+        // The card lifts and follows the pointer; leaving the window turns it into the system's file drag.
+        owner.draggingCard = true;
+        owner.startDragging(juce::String("take:") + juce::String(id), this,
+                            juce::ScaledImage(createComponentSnapshot(getLocalBounds())), true);
     }
 
     bool keyPressed(const juce::KeyPress& key) override
@@ -262,7 +277,16 @@ public:
         if (key == juce::KeyPress::spaceKey || key == juce::KeyPress::returnKey)
         {
             if (!missing)
-                owner.session.setActiveTake(id);
+                owner.cardClicked(id);
+            return true;
+        }
+        if (key.isKeyCode(juce::KeyPress::leftKey) || key.isKeyCode(juce::KeyPress::rightKey))
+        {
+            const int delta = key.isKeyCode(juce::KeyPress::leftKey) ? -1 : 1;
+            if (key.getModifiers().isAltDown())
+                owner.moveCard(id, delta); // Alt+←/→ reorders
+            else
+                owner.stepSelection(delta);
             return true;
         }
         if (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey)
@@ -324,7 +348,18 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
     , place(ui::SidemanButton::Kind::primary, utf8(strings::editor::place))
     , fitAll(ui::SidemanButton::Kind::text, {})
     , muted(ui::SidemanButton::Kind::secondary, utf8(strings::tips::mutedBadge), ui::tokens::icons::muted)
+    , compare(utf8(strings::editor::compare))
 {
+    compare.setTooltip(utf8(strings::editor::compare) + "\n" + utf8(strings::editor::compareBody));
+    compare.onChange(
+        [this](bool on)
+        {
+            // On: the selected take is A, the next card clicked is B; off: the take last heard stays selected.
+            compareA = on ? session.activeTake() : std::string();
+            compareB.clear();
+            for (auto& card : cards)
+                card->repaint();
+        });
     // Takes muted (UX_SPEC §6.9): shown while Take playback is off; a click turns it on (automation may turn it off).
     auto* playbackParameter = parameters.getParameter(SidemanProcessor::playbackEnabledId);
     playback = std::make_unique<juce::ParameterAttachment>(
@@ -372,6 +407,7 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
     addAndMakeVisible(level);
     addChildComponent(place);
     addChildComponent(fitAll);
+    addChildComponent(compare);
     session.changes().addChangeListener(this);
     playback->sendInitialUpdate();
     rebuild();
@@ -406,6 +442,11 @@ void TakesRegion::rebuild()
     for (auto& card : cards)
         card->refresh();
     place.setVisible(session.canPlace() && session.takeAudioPresent(session.activeTake()));
+    compare.setVisible(all.size() >= 2);
+    if (std::ranges::find(all, compareA, &TakeInfo::id) == all.end())
+        compareA.clear();
+    if (std::ranges::find(all, compareB, &TakeInfo::id) == all.end())
+        compareB.clear();
     updateFitting();
     resized();
     repaint();
@@ -449,6 +490,133 @@ void TakesRegion::updateFitting()
         const auto number = found == all.end() ? 0 : static_cast<int>(found - all.begin()) + 1;
         showBanner(utf8(strings::errors::fitFailed).replace("{n}", juce::String(number)).replace("{bpm}", tempo));
     }
+}
+
+void TakesRegion::cardClicked(const std::string& id)
+{
+    if (compare.isOn())
+    {
+        if (compareA.empty())
+            compareA = id;
+        else if (id != compareA)
+            compareB = id; // the next card clicked is B
+    }
+    session.setActiveTake(id); // A and B switch at the same song position (the player crossfades)
+    for (auto& card : cards)
+        card->repaint();
+}
+
+void TakesRegion::stepSelection(int delta)
+{
+    if (compare.isOn() && !compareA.empty() && !compareB.empty())
+    {
+        session.setActiveTake(delta < 0 ? compareA : compareB);
+        return;
+    }
+    const auto& all = session.takes();
+    const auto found = std::ranges::find(all, session.activeTake(), &TakeInfo::id);
+    const auto index = found == all.end() ? 0 : static_cast<int>(found - all.begin());
+    const auto next = std::clamp(index + delta, 0, static_cast<int>(all.size()) - 1);
+    if (next >= 0 && std::cmp_less(next, cards.size()))
+    {
+        cardClicked(all[static_cast<std::size_t>(next)].id);
+        cards[static_cast<std::size_t>(next)]->grabKeyboardFocus();
+    }
+}
+
+void TakesRegion::moveCard(const std::string& id, int delta)
+{
+    const auto& all = session.takes();
+    const auto found = std::ranges::find(all, id, &TakeInfo::id);
+    if (found == all.end())
+        return;
+    const auto index = static_cast<int>(found - all.begin()) + delta;
+    if (index < 0 || std::cmp_greater_equal(index, all.size()))
+        return;
+    session.moveTake(id, static_cast<std::size_t>(index)); // the cards are rebuilt later, on the announcement
+    if (std::cmp_less(index, cards.size()))
+        cards[static_cast<std::size_t>(index)]->grabKeyboardFocus();
+}
+
+bool TakesRegion::isInterestedInDragSource(const SourceDetails& details)
+{
+    return details.description.toString().startsWith("take:");
+}
+
+std::size_t TakesRegion::insertionIndex(int x) const
+{
+    std::size_t index = 0;
+    for (const auto& card : cards)
+    {
+        if (x > card->getBounds().getCentreX())
+            ++index;
+    }
+    return index;
+}
+
+void TakesRegion::itemDragMove(const SourceDetails& details)
+{
+    overTrash = trashArea.contains(details.localPosition);
+    dropIndex = overTrash ? std::nullopt : std::optional(insertionIndex(details.localPosition.x));
+    repaint();
+}
+
+void TakesRegion::itemDragExit(const SourceDetails& /*details*/)
+{
+    dropIndex.reset();
+    overTrash = false;
+    repaint();
+}
+
+void TakesRegion::itemDropped(const SourceDetails& details)
+{
+    const auto id = details.description.toString().fromFirstOccurrenceOf("take:", false, false).toStdString();
+    const auto& all = session.takes();
+    const auto found = std::ranges::find(all, id, &TakeInfo::id);
+    draggingCard = false;
+    if (found != all.end())
+    {
+        const auto from = static_cast<std::size_t>(found - all.begin());
+        if (overTrash)
+        {
+            deleteTake(id, static_cast<int>(from) + 1);
+        }
+        else if (dropIndex)
+        {
+            // Dropping after its own place moves it one less, as it leaves its slot first.
+            const auto to = *dropIndex > from ? *dropIndex - 1 : *dropIndex;
+            if (to != from)
+                session.moveTake(id, to);
+        }
+    }
+    dropIndex.reset();
+    overTrash = false;
+    resized();
+    repaint();
+}
+
+bool TakesRegion::shouldDropFilesWhenDraggedExternally(const SourceDetails& details, juce::StringArray& files,
+                                                       bool& canMoveFiles)
+{
+    draggingCard = false;
+    dropIndex.reset();
+    repaint();
+    const auto id = details.description.toString().fromFirstOccurrenceOf("take:", false, false).toStdString();
+    // The take as a WAV at the host's rate, named after it, in the exports folder (UX_SPEC §6.10).
+    auto file = session.exportTake(id);
+    if (!file.ok())
+        return false;
+    files.add(file.value().getFullPathName());
+    canMoveFiles = false;
+    return true;
+}
+
+void TakesRegion::dragOperationEnded(const SourceDetails& /*details*/)
+{
+    draggingCard = false;
+    dropIndex.reset();
+    overTrash = false;
+    repaint();
 }
 
 void TakesRegion::fitTake(const std::string& id)
@@ -552,9 +720,28 @@ void TakesRegion::paint(juce::Graphics& g)
     if (!session.canPlace())
     {
         g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
-        g.drawText(utf8(strings::editor::dragHint),
-                   getLocalBounds().removeFromTop(controlsHeight).withLeft(level.getRight() + (2 * gap)),
+        const int left = (compare.isVisible() ? compare.getRight() : level.getRight()) + (2 * gap);
+        g.drawText(utf8(strings::editor::dragHint), getLocalBounds().removeFromTop(controlsHeight).withLeft(left),
                    juce::Justification::centredRight);
+    }
+    if (draggingCard)
+    {
+        // While a card is dragged: where it would go, and the trash zone at the tray's right end.
+        const auto& palette = look.palette();
+        if (dropIndex)
+        {
+            const int x = *dropIndex < cards.size() ? cards[*dropIndex]->getX() - (gap / 2)
+                                                    : cards.back()->getRight() + (gap / 2);
+            g.setColour(palette.accent);
+            g.fillRect(x - 1, cards.front()->getY(), 2, cards.front()->getHeight());
+        }
+        g.setColour(overTrash ? palette.danger.withAlpha(0.3f) : palette.surface2);
+        g.fillRoundedRectangle(trashArea.toFloat(), ui::tokens::radius::medium);
+        g.setColour(palette.danger);
+        g.drawRoundedRectangle(trashArea.toFloat().reduced(1.0f), ui::tokens::radius::medium, 1.0f);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
+        g.drawFittedText(utf8(strings::editor::trashZone), trashArea.reduced(gap), juce::Justification::centred, 2,
+                         1.0f);
     }
 }
 
@@ -566,6 +753,8 @@ void TakesRegion::resized()
                           .withSizeKeepingCentre(monitor.idealWidth(), monitor.idealHeight()));
     controls.removeFromLeft(gap * 2);
     level.setBounds(controls.removeFromLeft(levelWidth));
+    controls.removeFromLeft(gap * 2);
+    compare.setBounds(controls.removeFromLeft(compare.idealWidth()));
     place.setBounds(
         controls.removeFromRight(place.idealWidth()).withSizeKeepingCentre(place.idealWidth(), place.idealHeight()));
     if (place.isVisible())
@@ -581,6 +770,8 @@ void TakesRegion::resized()
         banner->setBounds(area.withHeight(banner->idealHeight(area.getWidth())));
         banner->toFront(false);
     }
+    trashArea = area.removeFromRight(trashWidth);
+    area.removeFromRight(gap);
     for (auto& card : cards)
     {
         card->setBounds(area.removeFromLeft(cardWidth));

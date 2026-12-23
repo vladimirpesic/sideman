@@ -153,6 +153,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   and hints* in Settings → Help hides the tip lines and the tour. The first-session tour (three coach marks over
   Listen, Describe and Generate with Takes; Next, Skip, Done, Esc) starts once the sound engine is ready, and
   *Show the tour again* replays it (P7.9).
+- Compare: the selected take is A and the next card clicked B; clicking them or ←/→ switches at the same song
+  position, and every switch crossfades over 5 ms so it never clicks. Takes are reordered by dragging a card along
+  the tray (Alt+←/→ with the keyboard) or deleted by dropping it on the trash zone; dragging it out of the window
+  still places the WAV in the DAW (P7.6).
 - Settings (P7.7, in progress): a slide-over from the header with the sound engine's folder and components (status,
   Download, Repair, total on disk), the device, default quality and memory budget, *Hear the first take
   automatically*, *Embed takes in this project* (a project opens complete on another computer), theme (dark,

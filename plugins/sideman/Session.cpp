@@ -931,6 +931,13 @@ void Session::restoreTake(const RemovedTake& removed)
     announce();
 }
 
+void Session::moveTake(const std::string& id, std::size_t index)
+{
+    store.move(id, index);
+    persist();
+    announce();
+}
+
 bool Session::canPlace() const
 {
     return reaper.attached() && reaper.features().place;

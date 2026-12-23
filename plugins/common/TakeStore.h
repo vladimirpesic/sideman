@@ -53,6 +53,8 @@ public:
     // Replaces a take's record in place (a fitted take: new file, tempo, length and start), hashing its file; errors
     // "take_not_found", "take_missing".
     Result<void> update(TakeInfo take);
+    // Moves a take to `index` in the order (the tray's reorder).
+    void move(const std::string& id, std::size_t index);
     // Puts a removed take back at `index` (Undo), as it was.
     void insert(TakeInfo take, std::size_t index);
     void restore(std::vector<TakeInfo> saved);

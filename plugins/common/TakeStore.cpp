@@ -97,6 +97,16 @@ void TakeStore::remove(const std::string& id)
         takes.erase(found);
 }
 
+void TakeStore::move(const std::string& id, std::size_t index)
+{
+    const auto found = std::ranges::find(takes, id, &TakeInfo::id);
+    if (found == takes.end())
+        return;
+    auto take = std::move(*found);
+    takes.erase(found);
+    takes.insert(takes.begin() + static_cast<std::ptrdiff_t>(std::min(index, takes.size())), std::move(take));
+}
+
 void TakeStore::insert(TakeInfo take, std::size_t index)
 {
     takes.insert(takes.begin() + static_cast<std::ptrdiff_t>(std::min(index, takes.size())), std::move(take));

@@ -27,30 +27,80 @@ void TakePlayer::setTake(std::unique_ptr<const Take> take)
 
 void TakePlayer::collectGarbage()
 {
-    // A block that read the old take began before the swap and has ended once two more blocks have been counted.
+    // A block that read the old take began before the swap and has ended once two more blocks have been counted; a
+    // take still being faded out stays.
     const auto now = blocks.load(std::memory_order_acquire);
-    std::erase_if(retired, [now](const auto& entry) { return now >= entry.second + 2; });
+    const auto* fading = fadingOut.load(std::memory_order_acquire);
+    std::erase_if(retired,
+                  [now, fading](const auto& entry) { return now >= entry.second + 2 && entry.first.get() != fading; });
+}
+
+void TakePlayer::add(juce::AudioBuffer<float>& buffer, int channels, const Take& take, double hostSeconds, int from,
+                     int to, float startGain, float endGain) noexcept
+{
+    if (take.frames() <= 0 || from >= to)
+        return;
+    const auto first = static_cast<std::int64_t>(std::llround((hostSeconds - take.startSeconds) * take.sampleRate));
+    // The part of [from, to) that the take covers, and the gain where it starts and ends.
+    const auto start = std::max<std::int64_t>(from, -first);
+    const auto end = std::min<std::int64_t>(to, take.frames() - first);
+    if (start >= end)
+        return;
+    const auto span = static_cast<float>(to - from);
+    const auto gainAt = [&](std::int64_t frame)
+    {
+        return startGain + ((endGain - startGain) * static_cast<float>(frame - from) / span);
+    };
+    const auto sources = static_cast<int>(take.channels.size());
+    for (int channel = 0; channel < std::min(channels, buffer.getNumChannels()); ++channel)
+    {
+        const auto& source = take.channels[static_cast<std::size_t>(std::min(channel, sources - 1))];
+        buffer.addFromWithRamp(channel, static_cast<int>(start), source.data() + (first + start),
+                               static_cast<int>(end - start), gainAt(start), gainAt(end));
+    }
 }
 
 void TakePlayer::render(juce::AudioBuffer<float>& buffer, int channels, bool isPlaying, double hostSeconds,
                         float gain) noexcept
 {
     const auto* take = current.load(std::memory_order_acquire);
-    if (take != nullptr && isPlaying && take->frames() > 0)
+    if (take != heard)
     {
-        const auto first =
-            static_cast<std::int64_t>(std::llround((hostSeconds - take->startSeconds) * take->sampleRate));
-        const auto blockFrames = static_cast<std::int64_t>(buffer.getNumSamples());
-        // The part of this block that the take covers.
-        const auto from = std::max<std::int64_t>(0, -first);
-        const auto to = std::min(blockFrames, take->frames() - first);
-        const auto sources = static_cast<int>(take->channels.size());
-        for (int channel = 0; channel < std::min(channels, buffer.getNumChannels()) && from < to; ++channel)
+        // A new take while the host plays: the one heard so far fades out as the new one fades in.
+        if (isPlaying && heard != nullptr)
         {
-            const auto& source = take->channels[static_cast<std::size_t>(std::min(channel, sources - 1))];
-            buffer.addFrom(channel, static_cast<int>(from), source.data() + (first + from), static_cast<int>(to - from),
-                           gain);
+            fadeFrom = heard;
+            fadingOut.store(fadeFrom, std::memory_order_release);
+            fadeLength = std::max<std::int64_t>(1, std::llround(crossfadeSeconds * heard->sampleRate));
+            fadeLeft = fadeLength;
         }
+        heard = take;
+    }
+    if (!isPlaying)
+        fadeLeft = 0;
+    const int frames = buffer.getNumSamples();
+    int faded = 0;
+    if (fadeLeft > 0 && fadeFrom != nullptr)
+    {
+        faded = static_cast<int>(std::min<std::int64_t>(fadeLeft, frames));
+        const auto done = static_cast<float>(fadeLength - fadeLeft) / static_cast<float>(fadeLength);
+        const auto after = static_cast<float>(fadeLength - fadeLeft + faded) / static_cast<float>(fadeLength);
+        add(buffer, channels, *fadeFrom, hostSeconds, 0, faded, gain * (1.0f - done), gain * (1.0f - after));
+        if (take != nullptr)
+            add(buffer, channels, *take, hostSeconds, 0, faded, gain * done, gain * after);
+        fadeLeft -= faded;
+        if (fadeLeft == 0)
+        {
+            fadeFrom = nullptr;
+            fadingOut.store(nullptr, std::memory_order_release);
+        }
+    }
+    if (take != nullptr && isPlaying)
+        add(buffer, channels, *take, hostSeconds, faded, frames, gain, gain);
+    if (!isPlaying && fadeFrom != nullptr)
+    {
+        fadeFrom = nullptr;
+        fadingOut.store(nullptr, std::memory_order_release);
     }
     blocks.fetch_add(1, std::memory_order_release);
 }

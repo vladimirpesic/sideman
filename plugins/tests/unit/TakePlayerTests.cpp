@@ -4,6 +4,8 @@
 
 #include "TakePlayer.h"
 
+#include <vector>
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -56,8 +58,55 @@ TEST_CASE("A swapped-out take is freed only after the audio thread moved on", "[
     player.collectGarbage(); // two blocks later it is freed; nothing to observe but sanitizers and no crash
     player.setTake(nullptr);
     block.clear();
+    player.render(block, 1, true, 0.0, 1.0f); // the last take fades out over 5 ms (5 frames at 1 kHz)
+    CHECK(block.getMagnitude(0, 5, 5) == 0.0f);
+    block.clear();
     player.render(block, 1, true, 0.0, 1.0f);
     CHECK(block.getMagnitude(0, 0, 10) == 0.0f);
+}
+
+namespace
+{
+// A one-channel take of constant `level` for `frames` samples from 0 s, at 1 kHz.
+std::unique_ptr<TakePlayer::Take> constant(float level, int frames)
+{
+    auto take = std::make_unique<TakePlayer::Take>();
+    take->sampleRate = 1000.0;
+    take->channels.emplace_back(static_cast<std::size_t>(frames), level);
+    return take;
+}
+} // namespace
+
+TEST_CASE("Switching takes while the host plays crossfades over 5 ms, and the old take lives until the fade ends",
+          "[takeplayer]")
+{
+    TakePlayer player;
+    player.setTake(constant(1.0f, 1000));
+    juce::AudioBuffer<float> block(1, 2); // tiny blocks: the fade spans several of them
+    block.clear();
+    player.render(block, 1, true, 0.0, 1.0f);
+    CHECK(block.getSample(0, 1) == Catch::Approx(1.0f));
+    player.setTake(constant(-1.0f, 1000)); // B
+    std::vector<float> heard;
+    for (int i = 0; i < 4; ++i)
+    {
+        player.collectGarbage(); // A must survive the fade: sanitizers catch a read after it was freed
+        block.clear();
+        player.render(block, 1, true, 0.002 * (i + 1), 1.0f);
+        heard.push_back(block.getSample(0, 0));
+        heard.push_back(block.getSample(0, 1));
+    }
+    CHECK(heard.front() > 0.5f); // still mostly A at the start of the fade
+    for (std::size_t i = 1; i < 5; ++i)
+        CHECK(heard[i] < heard[i - 1]); // gliding from A to B, no jump
+    for (std::size_t i = 5; i < heard.size(); ++i)
+        CHECK(heard[i] == Catch::Approx(-1.0f)); // B alone after 5 ms
+    // Stopped: a switch is instant, nothing fades.
+    player.setTake(constant(0.5f, 1000));
+    block.clear();
+    player.render(block, 1, false, 0.0, 1.0f);
+    player.render(block, 1, true, 0.1, 1.0f);
+    CHECK(block.getSample(0, 0) == Catch::Approx(0.5f));
 }
 
 TEST_CASE("Takes are converted to the host's rate", "[takeplayer]")

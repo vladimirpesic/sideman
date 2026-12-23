@@ -223,6 +223,8 @@ public:
     // Returns what Undo needs to put the take back.
     std::optional<RemovedTake> deleteTake(const std::string& id);
     void restoreTake(const RemovedTake& removed);
+    // Reorder (UX_SPEC §6.9): the take moves to `index` in the tray.
+    void moveTake(const std::string& id, std::size_t index);
     // REAPER: Place on track (UX_SPEC §6.10) and ▶ Play from the take's start (§6.9).
     [[nodiscard]] bool canPlace() const;
     [[nodiscard]] bool canPlayFrom() const;

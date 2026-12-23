@@ -15,12 +15,14 @@
 #include "ui/SongChip.h"
 #include "ui/SuggestionCard.h"
 #include "ui/Toast.h"
+#include "ui/Toggle.h"
 #include "ui/ValueSlider.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -363,6 +365,7 @@ private:
 class TakesRegion final
     : public juce::Component
     , public juce::DragAndDropContainer
+    , public juce::DragAndDropTarget
     , private juce::ChangeListener
 {
 public:
@@ -382,6 +385,19 @@ private:
 
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     void rebuild();
+    // Reorder (UX_SPEC §6.9): cards dragged along the tray, onto the trash zone, or out of the window as a WAV.
+    bool isInterestedInDragSource(const SourceDetails& details) override;
+    void itemDragMove(const SourceDetails& details) override;
+    void itemDragExit(const SourceDetails& details) override;
+    void itemDropped(const SourceDetails& details) override;
+    bool shouldDropFilesWhenDraggedExternally(const SourceDetails& details, juce::StringArray& files,
+                                              bool& canMoveFiles) override;
+    void dragOperationEnded(const SourceDetails& details) override;
+    [[nodiscard]] std::size_t insertionIndex(int x) const;
+    // A card clicked, or moved by Alt+←/→; ←/→ switch A and B while comparing, else choose the neighbour.
+    void cardClicked(const std::string& id);
+    void moveCard(const std::string& id, int delta);
+    void stepSelection(int delta);
     // A card's actions (`number` is the take's number in the tray).
     void deleteTake(const std::string& id, int number);
     void copyDescription(const std::string& id);
@@ -403,6 +419,13 @@ private:
     ui::SidemanButton place;
     ui::SidemanButton fitAll;
     ui::SidemanButton muted; // Takes muted: the Take playback parameter is off
+    ui::Toggle compare;      // A/B (UX_SPEC §6.9)
+    std::string compareA;
+    std::string compareB;
+    std::optional<std::size_t> dropIndex; // where a dragged card would go
+    bool overTrash = false;
+    bool draggingCard = false;
+    juce::Rectangle<int> trashArea;
     std::unique_ptr<juce::ParameterAttachment> playback;
     std::unique_ptr<ui::Banner> banner;
     std::vector<std::unique_ptr<Card>> cards;

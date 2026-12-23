@@ -122,6 +122,40 @@ TEST_CASE("Takes keep their metadata and hash, move to the kept takes with their
     CHECK(store.exportTake("no-such-take", "x").error().code == "take_not_found");
 }
 
+TEST_CASE("Takes are reordered, removed by their own id, put back where they were and updated in place", "[takes]")
+{
+    const test::ScopedTestStorage storage;
+    TakeStore store(storage.locations(), "project");
+    std::vector<std::string> ids;
+    for (const auto* job : {"job-a", "job-b", "job-c"})
+    {
+        const auto added = store.add(takeInCache(storage.locations(), job));
+        REQUIRE(added.ok());
+        ids.push_back(added.value().id);
+    }
+    const auto order = [&store]
+    {
+        std::vector<std::string> now;
+        for (const auto& take : store.all())
+            now.push_back(take.id);
+        return now;
+    };
+    store.move(ids[2], 0);
+    CHECK(order() == std::vector{ids[2], ids[0], ids[1]});
+    store.move(ids[2], 99); // past the end: last
+    CHECK(order() == std::vector{ids[0], ids[1], ids[2]});
+    auto removed = *store.find(ids[1]);
+    store.remove(store.all()[1].id); // the stored take's own id
+    CHECK(order() == std::vector{ids[0], ids[2]});
+    store.insert(removed, 1);
+    CHECK(order() == std::vector{ids[0], ids[1], ids[2]});
+    removed.bpm = 120.0;
+    REQUIRE(store.update(removed).ok());
+    CHECK(store.find(ids[1])->bpm == 120.0);
+    removed.id = "nobody";
+    CHECK(store.update(removed).error().code == "take_not_found");
+}
+
 TEST_CASE("A take found missing or changed is reported as such", "[takes]")
 {
     const test::ScopedTestStorage storage;
