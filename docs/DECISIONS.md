@@ -1480,6 +1480,15 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   circles the thumb; screen readers see a slider that reads its value as the readout. JUCE's own slider ignores keys
   with modifiers, so it could not step finer with Shift. Tests (T1): clamping and rounding, the keys, clicks and
   drags with and without Shift, disabled input, the halo, the readout width.
+- **Instrument tiles** (`ui/InstrumentTiles`, UX_SPEC §4, §6.6, §11): one row of tiles sharing its width (at least
+  76 px each, 4 px apart), each a 20 px icon and the short label of the UX_SPEC instrument table in caption strong,
+  centred together and allowed into the tile's padding before the label is truncated (as the prototype's content
+  overflows its padding), on a 32 px surface-2 tile with a hairline (28 px in short windows); the selected tile has
+  the accent fill and on-accent content; hover brightens a tile (8 % primary text, 120 ms). Click selects; arrow
+  keys, Home and End move the focus (drawn as the ring around the focused tile) and Enter or Space selects, as in the
+  prototype; the row is the radio group "Instrument" and each tile a radio button with the catalogue tooltip
+  (`tip.describe.instrument`). Below the row's ideal width the editor scrolls it with fading edges (P7.4). Tests
+  (T1): selection and its reports, the keys, the widths and heights, the hover, tooltips and names.
 - **Song chip** (`ui/SongChip`, UX_SPEC §4, §6.5): an optional 14 px icon in secondary text, the value in caption
   size with the numeric weight and tabular figures, and an amber warning icon when the value needs a warning, on a
   26 px surface-2 pill with a hairline (8 px padding, 6 px gaps, at most 260 px, the value truncated), as in the

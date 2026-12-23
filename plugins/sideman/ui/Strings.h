@@ -66,6 +66,14 @@ inline constexpr const char* chipBody =
 inline constexpr const char* chipRemove = "Remove “{chip}”";     // tip.describe.chipRemove
 } // namespace guide
 
+// The Describe region (UX_SPEC §6.6, §8).
+namespace describe
+{
+inline constexpr const char* instrumentGroup = "Instrument"; // the tiles' radio group (§11)
+inline constexpr const char* instrumentBody =
+    "The part Sideman will play. Each take contains only this instrument."; // tip.describe.instrument
+} // namespace describe
+
 // Shared controls (UX_SPEC §8).
 namespace common
 {

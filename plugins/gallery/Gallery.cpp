@@ -12,6 +12,7 @@
 #include "ui/Buttons.h"
 #include "ui/CheckLine.h"
 #include "ui/DescriptionChip.h"
+#include "ui/InstrumentTiles.h"
 #include "ui/PhaseList.h"
 #include "ui/ProgressRing.h"
 #include "ui/SegmentedControl.h"
@@ -33,8 +34,8 @@ namespace
 {
 using namespace sideman::ui;
 
-constexpr int columnWidth = 840;
-constexpr int rowHeight = 36; // at least; taller items get their height and 8 px
+constexpr int columnWidth = 1000; // the ten instrument tiles at their minimum width
+constexpr int rowHeight = 36;     // at least; taller items get their height and 8 px
 constexpr int labelWidth = 140;
 constexpr int margin = 24;
 // Longer than the longest transition (tokens motion.durations.maximum), so a render shows the settled states.
@@ -87,6 +88,7 @@ public:
                                       ring(ProgressRing::smallDiameter, ProgressRing::State::determinate, 0.7),
                                       ring(ProgressRing::smallDiameter, ProgressRing::State::indeterminate, 0.0)));
         addRow("Phase list", items(phases()), true);
+        addRow("Instrument tiles", items(tiles()), true);
         addRow("Song chips",
                items(songChip(juce::String::fromUTF8("♩ 96"), {}, false, false), songChip("7/8", {}, true, false),
                      songChip("A minor", tokens::icons::pinned, false, true), songChip("Soul, funk", {}, false, true),
@@ -295,6 +297,25 @@ private:
         return songValue;
     }
 
+    static std::unique_ptr<juce::Component> tiles()
+    {
+        namespace icons = tokens::icons;
+        const std::vector<InstrumentTiles::Instrument> instruments{
+            {"Drums", "Drums", std::string(icons::drums)},
+            {"Bass", "Bass", std::string(icons::bass)},
+            {"Guitar", "Guitar", std::string(icons::guitar)},
+            {"Keys", "Keys", std::string(icons::keys)},
+            {"Strings", "Strings", std::string(icons::strings)},
+            {"Synth", "Synth", std::string(icons::synth)},
+            {"Brass", "Brass", std::string(icons::brass)},
+            {"Winds", "Woodwinds", std::string(icons::woodwinds)},
+            {"Perc", "Percussion", std::string(icons::percussion)},
+            {"FX", "FX", std::string(icons::fx)}};
+        auto row = std::make_unique<InstrumentTiles>(instruments);
+        row->setSelected(1, juce::dontSendNotification);
+        return row;
+    }
+
     static std::unique_ptr<juce::Component> chip(const char* phrase, bool on, bool menuOpen)
     {
         auto descriptionChip = std::make_unique<DescriptionChip>(phrase);
@@ -334,6 +355,8 @@ private:
             return tokens::layout::hitTarget;
         if (dynamic_cast<const SongChip*>(&item) != nullptr)
             return SongChip::idealHeight();
+        if (const auto* row = dynamic_cast<const InstrumentTiles*>(&item))
+            return row->idealHeight();
         if (dynamic_cast<const ProgressRing*>(&item) != nullptr)
             return item.getHeight();
         if (dynamic_cast<const CheckLine*>(&item) != nullptr)

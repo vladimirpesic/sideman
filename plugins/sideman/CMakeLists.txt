@@ -47,6 +47,7 @@ target_sources(Sideman PRIVATE
     ui/Buttons.cpp
     ui/CheckLine.cpp
     ui/DescriptionChip.cpp
+    ui/InstrumentTiles.cpp
     ui/Motion.cpp
     ui/PhaseList.cpp
     ui/ProgressRing.cpp
