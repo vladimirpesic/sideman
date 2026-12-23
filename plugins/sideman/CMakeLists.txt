@@ -29,7 +29,11 @@ target_sources(Sideman PRIVATE
     SidemanCore.cpp
     SidemanEditor.cpp
     SidemanProcessor.cpp
-    TakeEmbedding.cpp)
+    TakeEmbedding.cpp
+    ui/Motion.cpp)
+if(APPLE)
+    target_sources(Sideman PRIVATE ui/Motion_mac.mm)
+endif()
 
 target_include_directories(Sideman PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 

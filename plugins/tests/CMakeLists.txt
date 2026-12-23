@@ -10,15 +10,21 @@ sideman_add_catch2_tests(sideman-common-tests
         unit/EnginePackageTests.cpp
         unit/HostContextTests.cpp
         unit/JobTrackerTests.cpp
+        unit/MotionTests.cpp
         unit/JsonTests.cpp
         unit/StorageLocationsTests.cpp
         unit/TakeStateTests.cpp
         ../sideman/TakeEmbedding.cpp
+        ../sideman/ui/Motion.cpp
     LIBRARIES
         sideman-common
         juce::juce_audio_basics
         juce::juce_audio_formats)
 target_include_directories(sideman-common-tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
+if(APPLE)
+    target_sources(sideman-common-tests PRIVATE ../sideman/ui/Motion_mac.mm)
+    target_link_libraries(sideman-common-tests PRIVATE "-framework AppKit")
+endif()
 target_compile_definitions(sideman-common-tests PRIVATE
     SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures")
 

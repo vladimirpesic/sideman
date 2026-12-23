@@ -1390,3 +1390,24 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   missing; the session round-trips, a newer version and a missing version are refused, an unreadable session gives
   back its one complete take of two and is kept as text; an embedded take is shorter than its WAV and comes back with
   the same format and length, every sample within one 24-bit step.
+
+## ADR-058: UI kit — motion
+
+- **Date:** 2026-12-23 · **Status:** accepted (the rest of the UI kit follows in P6.5) · **Task:** P6.5
+- **Context:** UX_SPEC §12 fixes every transition's duration, easing and reduced form; plan P6.5 asks for `Motion.h`
+  (token durations, reduce motion), OS reduce-motion detection on all three OSes, and animation clock-stepping in
+  tests.
+- **Decision** (`plugins/sideman/ui/Motion`):
+  - `motionFor(transition, reduced)` returns each transition of §12 (hover and press, chip morph, tooltip, popover,
+    balance dot, state change, toast, panel enter and move, list reveal, card lift, drag release) with duration,
+    easing, fade, start scale, slide, stagger, spring and lift, all from the tokens; the reduced forms are those of
+    §12 (instant, an 80 ms fade, no stagger, elevation only).
+  - `ease` implements easeOutCubic and easeInOutCubic; `TransitionClock` gives a transition's eased progress on a
+    millisecond clock that the editor's vertical blank drives and tests step; `Spring` is the critically damped spring
+    of drag release in closed form (ω = 2π / response).
+  - *Reduce motion & effects* (Match system, On, Off) resolves against `systemPrefersReducedMotion()`: macOS
+    Accessibility (`accessibilityDisplayShouldReduceMotion`), Windows client-area animations
+    (`SPI_GETCLIENTAREAANIMATION`), Linux KDE (`AnimationDurationFactor=0`) or GNOME
+    (`enable-animations`); false when the system does not say.
+- **Tests (T1):** every transition's values and reduced form, the 400 ms and 80 ms ceilings, the easing curves,
+  clock-stepped progress, the spring settling without overshoot from rest and when thrown, the setting's resolution.

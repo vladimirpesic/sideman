@@ -109,6 +109,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Takes and project state (P6.4): Sideman remembers each take with its description, seed, quality and tempo, keeps
   the takes of a saved project in its own folder, exports copies that are never cleaned up, can store takes inside
   the project, and saves what it can from damaged project state instead of losing it.
+- Motion (P6.5, in progress): every animation follows the design's durations and easings, and *Reduce motion &
+  effects* follows the operating system's setting by default.
 
 ### Changed
 

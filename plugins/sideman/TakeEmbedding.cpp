@@ -10,7 +10,6 @@ namespace
 {
 constexpr int flacBits = 24;
 constexpr int floatBits = 32;
-constexpr int blockFrames = 65536;
 
 // Copies all of `reader` into `writer` in blocks.
 bool copyAudio(juce::AudioFormatReader& reader, juce::AudioFormatWriter& writer)
