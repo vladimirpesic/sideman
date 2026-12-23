@@ -1,6 +1,6 @@
 #include "models/Downloader.h"
 
-#include "models/Sha256.h"
+#include "common/Sha256.h"
 
 #if defined(__APPLE__)
 #include <CoreFoundation/CoreFoundation.h>

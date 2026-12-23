@@ -38,7 +38,7 @@
 | P6.1 | HostContext | done | ADR-054. `TempoMap` (gradual changes linear in time, as measured in REAPER), `HostPosition` from JUCE's PositionInfo, `HostContext` with a lock-free triple buffer from `processBlock`; T1 against REAPER's own conversions on five fixture projects (`tools/reaper/record_tempo_maps.py`) |
 | P6.2 | ReaperBridge | review | ADR-055. `sideman-reaper` (functions by name, soft failure, message thread only, undo blocks, audio accessors, notes through the tempo map, media folder, tempo map); T8 bridge stage (`tools/reaper/run_acceptance.sh`, probe VST3) passes on REAPER 7.86. Owner: CLAP route (clap-juce-extensions accessor upstream or fork), AU check on macOS |
 | P6.3 | EngineClient hardening | done | ADR-056. Typed job calls and `JobStatus`; `JobTracker` (back-off, engine stopped → failed and relaunched once, retry, cancel) followed by `SidemanCore`'s worker with the editor open or closed. T2: kill mid-job → `engine_stopped` → relaunch → retry succeeds |
-| P6.4 | TakeStore and StateCodec | todo | |
+| P6.4 | TakeStore and StateCodec | done | ADR-057. `TakeStore` (metadata, SHA-256, kept takes with notes, exports, missing/changed), `StateCodec` (session JSON, state version 1, migration table, too new → keep, corrupt → recover and keep a copy), FLAC embedding; session in the processor state. T1 |
 | P6.5 | UI kit | todo | |
 | P7.1 | First run and models | todo | |
 | P7.2 | Listen | todo | |

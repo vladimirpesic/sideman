@@ -2,7 +2,7 @@
 
 #include "common/AtomicFile.h"
 #include "common/Json.h"
-#include "models/Sha256.h"
+#include "common/Sha256.h"
 
 #include <algorithm>
 #include <chrono>

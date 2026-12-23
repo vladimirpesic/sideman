@@ -1,9 +1,9 @@
-#include "models/Sha256.h"
+#include "common/Sha256.h"
 
 #include <algorithm>
 #include <bit>
 
-namespace sideman::engine
+namespace sideman
 {
 namespace
 {
@@ -146,4 +146,4 @@ std::string Sha256::finishHex() noexcept
     reset();
     return hex;
 }
-} // namespace sideman::engine
+} // namespace sideman

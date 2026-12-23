@@ -12,7 +12,10 @@ add_library(sideman-common STATIC
     HostContext.cpp
     JobTracker.cpp
     Json.cpp
+    Sha256.cpp
+    StateCodec.cpp
     StorageLocations.cpp
+    TakeStore.cpp
     TempoMap.cpp
     Time.cpp)
 

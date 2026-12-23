@@ -68,7 +68,6 @@ add_library(sideman-engine-core STATIC
     src/models/Manifest.cpp
     src/models/ModelDownloads.cpp
     src/models/ModelManager.cpp
-    src/models/Sha256.cpp
     src/prompts/EmbeddedTexts.cpp
     src/prompts/Guidance.cpp
     src/prompts/Suggestions.cpp

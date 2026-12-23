@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-namespace sideman::engine
+namespace sideman
 {
 // SHA-256 (FIPS 180-4), fed incrementally so that a download is hashed while it arrives and a long file can be
 // hashed in chunks between cancel checks.
@@ -34,4 +34,4 @@ private:
     std::size_t buffered = 0;
     std::uint64_t totalBytes = 0;
 };
-} // namespace sideman::engine
+} // namespace sideman

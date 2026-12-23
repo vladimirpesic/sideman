@@ -106,6 +106,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   one step; `tools/reaper/run_acceptance.sh` checks it inside REAPER.
 - Reliable jobs (P6.3): each plugin instance follows its jobs in the background, also while its window is closed;
   when the sound engine stops during a job, the job says so, the engine starts again, and the job can be retried.
+- Takes and project state (P6.4): Sideman remembers each take with its description, seed, quality and tempo, keeps
+  the takes of a saved project in its own folder, exports copies that are never cleaned up, can store takes inside
+  the project, and saves what it can from damaged project state instead of losing it.
 
 ### Changed
 

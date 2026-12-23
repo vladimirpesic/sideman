@@ -2,6 +2,7 @@
 
 #include "SidemanCore.h"
 #include "common/HostContext.h"
+#include "common/StateCodec.h"
 #include "reaper/ReaperBridge.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -9,6 +10,7 @@
 #include <clap-juce-extensions/clap-juce-extensions.h>
 
 #include <atomic>
+#include <mutex>
 
 namespace sideman
 {
@@ -83,6 +85,10 @@ public:
 
     [[nodiscard]] juce::VST3ClientExtensions* getVST3ClientExtensions() override { return &vst3Extensions; }
 
+    // What the instance saves with the project besides its parameters (StateCodec); any thread but the audio thread.
+    [[nodiscard]] SessionState session() const;
+    void setSession(SessionState newSession);
+
     [[nodiscard]] juce::AudioProcessorValueTreeState& parameters() noexcept { return state; }
 
 private:
@@ -93,6 +99,8 @@ private:
     std::atomic<float>& songMonitor;
     SidemanCore sidemanCore;
     HostContext hostContext;
+    mutable std::mutex sessionMutex;
+    SessionState sessionState;
     ReaperBridge reaperBridge{[] { return juce::MessageManager::existsAndIsCurrentThread(); }};
 
     // Receives the VST3 host application, through which REAPER offers its API.

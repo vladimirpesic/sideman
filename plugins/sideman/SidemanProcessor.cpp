@@ -12,6 +12,7 @@ namespace
 constexpr int parameterVersion = 1;
 constexpr const char* stateType = "SidemanState";
 constexpr const char* stateVersionProperty = "stateVersion";
+constexpr const char* sessionProperty = "session";
 
 bool isMonoOrStereo(const juce::AudioChannelSet& set)
 {
@@ -47,6 +48,19 @@ SidemanProcessor::SidemanProcessor()
     , songMonitor(*state.getRawParameterValue(songMonitorId))
     , sidemanCore(SidemanCore::bundledEngineExecutable(), StorageLocations::resolve(processEnvironment()))
 {
+    sessionState.projectId = TakeStore::newId(); // a new project until a saved state names its own
+}
+
+SessionState SidemanProcessor::session() const
+{
+    const std::scoped_lock lock(sessionMutex);
+    return sessionState;
+}
+
+void SidemanProcessor::setSession(SessionState newSession)
+{
+    const std::scoped_lock lock(sessionMutex);
+    sessionState = std::move(newSession);
 }
 
 SidemanProcessor::~SidemanProcessor() = default;
@@ -99,6 +113,7 @@ void SidemanProcessor::getStateInformation(juce::MemoryBlock& destination)
 {
     auto tree = state.copyState();
     tree.setProperty(stateVersionProperty, stateVersion, nullptr);
+    tree.setProperty(sessionProperty, juce::String(StateCodec::encode(session())), nullptr);
     if (const auto xml = tree.createXml())
         copyXmlToBinary(*xml, destination);
 }
@@ -111,7 +126,27 @@ void SidemanProcessor::setStateInformation(const void* data, int sizeInBytes)
     const int version = xml->getIntAttribute(stateVersionProperty, 0);
     if (version < 1 || version > stateVersion)
         return; // unknown version (e.g. saved by a newer Sideman): keep the current state
-    state.replaceState(juce::ValueTree::fromXml(*xml));
+    auto tree = juce::ValueTree::fromXml(*xml);
+    const auto text = tree.getProperty(sessionProperty).toString().toStdString();
+    tree.removeProperty(sessionProperty, nullptr);
+    if (!text.empty())
+    {
+        auto decoded = StateCodec::decode(text);
+        if (!decoded.ok() && decoded.error().code == "state_too_new")
+            return; // saved by a newer Sideman: keep the current state
+        if (decoded.ok())
+        {
+            setSession(std::move(decoded).value().state);
+        }
+        else
+        {
+            // Unreadable: keep a copy for the user and go on with what can be saved from it.
+            if (const auto storage = StorageLocations::resolve(processEnvironment()); storage.ok())
+                static_cast<void>(StateCodec::keepUnreadable(text, storage.value().appData));
+            setSession(StateCodec::recover(text).state);
+        }
+    }
+    state.replaceState(tree);
 }
 } // namespace sideman
 

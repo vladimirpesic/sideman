@@ -1,0 +1,77 @@
+#pragma once
+
+#include "common/Result.h"
+#include "common/StorageLocations.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace sideman
+{
+// What Sideman knows about a take (task P6.4, plan §8.5, §8.9).
+struct TakeInfo
+{
+    std::string id;   // a UUID
+    std::string file; // the take's WAV: in the cache's results until the project is saved, then a kept take
+    std::string sha256;
+    double startSeconds = 0.0; // where it plays in the project
+    double startQuarterNotes = 0.0;
+    double lengthSeconds = 0.0;
+    std::string instrument;
+    std::string captionUsed;
+    std::int64_t seed = 0;
+    std::string quality; // draft, good, best
+    double bpm = 120.0;  // the tempo it was generated at
+    std::string timeSignature;
+    std::string keyscale; // empty when generated without a key
+
+    bool operator==(const TakeInfo&) const = default;
+};
+
+enum class TakeFileState
+{
+    present,
+    missing, // e.g. a project opened on another computer
+    changed, // the file's content is not the take's any more
+};
+
+// The takes of one project (task P6.4): their metadata with each file's SHA-256, keeping them when the project is
+// saved (moved from the cache into <app data>/takes/<project id>/ with their .notes.json, plan §8.9), and copies for
+// export into <app data>/exports/, which is never cleaned up automatically. Message thread or worker only.
+class TakeStore
+{
+public:
+    TakeStore(StorageLocations storage, std::string projectId);
+
+    static std::string newId();
+
+    // Adds a take whose file exists, hashing it; a take without an id gets one. Error "take_missing".
+    Result<TakeInfo> add(TakeInfo take);
+    void remove(const std::string& id);
+    void restore(std::vector<TakeInfo> saved);
+
+    [[nodiscard]] const TakeInfo* find(const std::string& id) const;
+
+    [[nodiscard]] const std::vector<TakeInfo>& all() const noexcept { return takes; }
+
+    [[nodiscard]] static TakeFileState fileState(const TakeInfo& take);
+
+    // Moves every take that is still in the cache into the kept takes, with its notes; returns how many moved.
+    Result<int> keepTakes();
+    // A copy of the take in the exports folder, named `baseName` (with a number added when the name is taken).
+    [[nodiscard]] Result<juce::File> exportTake(const std::string& id, const std::string& baseName) const;
+
+    [[nodiscard]] juce::File keptFolder() const;
+
+    [[nodiscard]] const std::string& projectId() const noexcept { return project; }
+
+private:
+    StorageLocations locations;
+    std::string project;
+    std::vector<TakeInfo> takes;
+};
+
+// The SHA-256 of a file's content as 64 lowercase hexadecimal digits; error "file_unreadable".
+Result<std::string> sha256OfFile(const juce::File& file);
+} // namespace sideman

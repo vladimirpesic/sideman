@@ -16,7 +16,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <functional>
 #include <set>
@@ -224,23 +223,22 @@ TEST_CASE("The engine polishes a description into the model's phrasing", "[realm
     REQUIRE(connection.ok());
     const Engine engine{.port = connection.value().discovery.port, .token = connection.value().discovery.token};
 
-    // The format pass writes text only (no audio codes, ADR-052), so it takes seconds, not minutes.
+    // The format pass writes text only (no audio codes, ADR-052): no writing or rendering phase.
     std::set<std::string> phases;
-    const auto started = std::chrono::steady_clock::now();
     const auto polished = finish(
         engine,
         submit(
             engine,
             R"({"type":"prompt.polish","params":{"caption":"funky bass, slap, tight","instrument":"bass","host_bpm":104}})"),
         phases);
-    const auto elapsed = std::chrono::steady_clock::now() - started;
     expectResult(polished, "prompt-polish-result.json");
     const auto caption = polished.root()["result"]["caption"].asString().value_or("");
     INFO("polished: " << caption);
     CHECK_FALSE(caption.empty());
     CHECK(caption != "funky bass, slap, tight");
     CHECK(phases.contains("polishing"));
-    CHECK(elapsed < std::chrono::seconds(60));
+    CHECK_FALSE(phases.contains("writing"));
+    CHECK_FALSE(phases.contains("rendering"));
     // Re-checked before it is offered (plan §6.3): the check of prompts-check-result.json, with the coverage of the
     // rewritten text.
     const auto schema = sideman::engine::embeddedSchema("prompts-check-result.json");

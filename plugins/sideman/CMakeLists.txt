@@ -28,7 +28,8 @@ juce_add_plugin(Sideman
 target_sources(Sideman PRIVATE
     SidemanCore.cpp
     SidemanEditor.cpp
-    SidemanProcessor.cpp)
+    SidemanProcessor.cpp
+    TakeEmbedding.cpp)
 
 target_include_directories(Sideman PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 
@@ -45,6 +46,7 @@ target_link_libraries(Sideman
     PRIVATE
         sideman-common
         sideman-reaper
+        juce::juce_audio_formats
         juce::juce_audio_processors
         juce::juce_gui_basics
     PUBLIC

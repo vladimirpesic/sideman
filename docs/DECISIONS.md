@@ -1362,3 +1362,31 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   back-off, cancel before submission, retry and forget). T2 against the real engine: a three-minute take is fitted to
   a new tempo, the engine is killed while the job runs, the job fails with `engine_stopped`, the tracker starts a new
   engine (another process) once, and the retried job succeeds.
+
+## ADR-057: Take store and state codec
+
+- **Date:** 2026-12-23 · **Status:** accepted · **Task:** P6.4
+- **Context:** Plan P6.4 and §8.9: take metadata (UUID, file, SHA-256, start, length, instrument, caption used, seed,
+  quality, BPM at generation), kept takes (moved from the cache to `<app data>/takes/<project-uuid>/` with their notes
+  on project save), the exports folder (never cleaned up), *Embed takes in project* (FLAC in the state, warning above
+  50 MB), a versioned state with migrations (version 2 in P8.7) and recovery from corrupt state.
+- **Decision:**
+  - SHA-256 moves from the engine to `sideman-common` (`common/Sha256`), one implementation for both.
+  - `TakeStore` (`sideman-common`): takes with their metadata (plus time signature and key) and the hash of their
+    file; `keepTakes` moves every take still in the cache into the project's kept-takes folder with its
+    `.notes.json` (copying across volumes); `exportTake` copies into the exports folder under a safe, free name;
+    `fileState` reports a take present, missing (a project opened elsewhere) or changed (hash differs).
+  - `StateCodec` (`sideman-common`): the session part of the plugin state as JSON, `state_version` 1: the project id,
+    the song's metadata as written, the takes, the active take, the embedding switch and the embedded takes. Decoding
+    migrates step by step through a table (empty until P8.7); a newer version is `state_too_new`, and the processor
+    then keeps its current state; an unreadable session is `state_corrupt`, the processor keeps a copy in
+    `<app data>/recovered-states/` and goes on with what `recover` saved (the project id and every complete take).
+  - The processor stores the session as a property of its state tree, guarded by a mutex (hosts may save from any
+    thread but the audio thread); a state without a session (earlier builds) starts a new project.
+  - Embedding (`plugins/sideman/TakeEmbedding`, with `juce_audio_formats` added to the plugin): 24-bit FLAC in
+    base64, restored as 32-bit float WAV; the 50 MB warning threshold is shared with Settings (P7.7).
+  - Moving takes at project save and restoring embedded takes are wired with the takes UI (P7.6, P7.8).
+- **Tests (T1):** takes added, hashed, kept with their notes, exported twice under free names, found changed and
+  missing; the session round-trips, a newer version and a missing version are refused, an unreadable session gives
+  back its one complete take of two and is kept as text; an embedded take is shorter than its WAV and comes back with
+  the same format and length, every sample within one 24-bit step.

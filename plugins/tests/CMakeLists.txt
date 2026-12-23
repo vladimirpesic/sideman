@@ -12,9 +12,13 @@ sideman_add_catch2_tests(sideman-common-tests
         unit/JobTrackerTests.cpp
         unit/JsonTests.cpp
         unit/StorageLocationsTests.cpp
+        unit/TakeStateTests.cpp
+        ../sideman/TakeEmbedding.cpp
     LIBRARIES
         sideman-common
-        juce::juce_audio_basics)
+        juce::juce_audio_basics
+        juce::juce_audio_formats)
+target_include_directories(sideman-common-tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
 target_compile_definitions(sideman-common-tests PRIVATE
     SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures")
 
