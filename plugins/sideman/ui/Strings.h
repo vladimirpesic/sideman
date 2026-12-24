@@ -200,15 +200,19 @@ inline constexpr const char* stopBody = "Keeps what Sideman has heard so far.";
 inline constexpr const char* cancelBody = "Stops without changing your song.";         // tip.listen.cancel
 inline constexpr const char* listenLimit = "Sideman listened to the first 4 minutes."; // msg.listen.limit
 inline constexpr const char* listenAgain = "Listen again";
-inline constexpr const char* readingTracks = "Reading your tracks…"; // ui.listen.readingTracks
-inline constexpr const char* readingFile = "Reading the file…";      // ui.listen.readingFile
-inline constexpr const char* cancel = "Cancel";                      // ui.common.cancel
-inline constexpr const char* tryAgain = "Try again";                 // ui.common.tryAgain
-inline constexpr const char* replace = "Replace";                    // ui.song.replace
-inline constexpr const char* keyUnknown = "Key ?";                   // ui.song.keyUnknown
-inline constexpr const char* songRange = "{start}–{end}";            // ui.song.range
-inline constexpr const char* counter = "{count} / 400";              // ui.describe.counter
-inline constexpr const char* quality = "Quality";                    // ui.generate.quality
+inline constexpr const char* readingTracks = "Reading your tracks…";                     // ui.listen.readingTracks
+inline constexpr const char* readingFile = "Reading the file…";                          // ui.listen.readingFile
+inline constexpr const char* cancel = "Cancel";                                          // ui.common.cancel
+inline constexpr const char* tryAgain = "Try again";                                     // ui.common.tryAgain
+inline constexpr const char* replace = "Replace";                                        // ui.song.replace
+inline constexpr const char* keyUnknown = "Key ?";                                       // ui.song.keyUnknown
+inline constexpr const char* usesSelection = "Uses the time selection ({start}–{end})."; // ui.grab.usesSelection
+inline constexpr const char* usesLoop = "Uses the loop ({start}–{end}).";                // ui.grab.usesLoop
+inline constexpr const char* usesFirstMinutes = "Uses the first 4 minutes.";             // ui.grab.usesFirstMinutes
+inline constexpr const char* usesProject = "Uses the whole project ({length}).";         // ui.grab.usesProject
+inline constexpr const char* songRange = "{start}–{end}";                                // ui.song.range
+inline constexpr const char* counter = "{count} / 400";                                  // ui.describe.counter
+inline constexpr const char* quality = "Quality";                                        // ui.generate.quality
 #if defined(__APPLE__)
 inline constexpr const char* generateShortcut = "⌘↩"; // Generate's shortcut (UX_SPEC §1.1, §10)
 #else
@@ -483,6 +487,10 @@ inline constexpr Tooltip drop{.title = "Drop a bounce",
                               .body = "Drop an audio file of your song: WAV, AIFF, FLAC, MP3 or OGG.",
                               .hint =
                                   "Use at least 10 seconds; 30 seconds or more gives the best fit."}; // tip.listen.drop
+inline constexpr const char* tempoMapped = "Your project runs at {bpm} BPM. Sideman plays the part at {generated} BPM "
+                                           "and fits it to your tempo."; // tip.song.tempoMapped
+inline constexpr const char* metreMapped = "Sideman plays {metre} as {played}, which may not match your bars exactly. "
+                                           "2/4, 3/4, 4/4 and 6/8 work best."; // tip.song.metreMapped
 inline constexpr Tooltip songWaveform{.title = "Your song",
                                       .body = "{length} of your song, {source}."}; // tip.song.waveform
 inline constexpr const char* sourceGrab = "grabbed from {tracks}"; // how the song was captured (UX_SPEC §6.5)

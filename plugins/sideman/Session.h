@@ -159,6 +159,10 @@ public:
     // start), mixed by REAPER, with their MIDI notes for the key estimator; then analysed.
     Result<void> grabFromProject();
     [[nodiscard]] bool canGrab() const;
+    // The section Grab from project would read now (REAPER), for the caption under it (UX_SPEC §6.2).
+    [[nodiscard]] std::optional<ReaperSection> grabSection() const;
+    // Grab reads at most this much of a project (the first 4 minutes).
+    static constexpr double grabLongestSeconds = 240.0;
     // Listen while playing (UX_SPEC §6.3): waits for Play, then records the Song input until the host stops, the loop
     // ends or four minutes pass; the song is then analysed like a dropped one.
     void startListening();

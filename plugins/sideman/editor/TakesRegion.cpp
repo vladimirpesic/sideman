@@ -346,6 +346,13 @@ public:
             owner.notesChipClicked(id); // N: the ♪ chip's click
             return true;
         }
+        if (key == juce::KeyPress::homeKey || key == juce::KeyPress::endKey)
+        {
+            // Home and End: the first or last take (UX_SPEC §10).
+            owner.stepSelection(key == juce::KeyPress::homeKey ? -static_cast<int>(owner.cards.size())
+                                                               : static_cast<int>(owner.cards.size()));
+            return true;
+        }
         if (key == juce::KeyPress('c', juce::ModifierKeys::commandModifier, 0))
         {
             owner.copyDescription(id); // Ctrl/Cmd+C copies the take's description (UX_SPEC §10)

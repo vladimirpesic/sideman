@@ -276,6 +276,7 @@ if(SIDEMAN_BUILD_PLUGINS)
         SOURCES
             editor/DescriptionTextTests.cpp
             editor/ShortcutTests.cpp
+            editor/SongCardTests.cpp
             editor/TooltipCoverageTests.cpp
             support/GuiTestSession.cpp
             ${SIDEMAN_PLUGIN_SOURCES}

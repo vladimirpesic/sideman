@@ -276,6 +276,14 @@ bool Session::canGrab() const
     return reaper.attached() && reaper.features().grab;
 }
 
+std::optional<ReaperSection> Session::grabSection() const
+{
+    if (!canGrab())
+        return std::nullopt;
+    auto section = reaper.section(longestSongSeconds);
+    return section.ok() ? std::optional(section.value()) : std::nullopt;
+}
+
 Result<void> Session::grabFromProject()
 {
     const auto tracks = reaper.tracks();

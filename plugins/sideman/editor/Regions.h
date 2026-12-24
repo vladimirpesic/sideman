@@ -275,6 +275,9 @@ private:
     [[nodiscard]] bool stripShown() const;
     void paintStrip(juce::Graphics& g) const;
     void describeSong(const Session::Song& song, Session::SongState before);
+    void showChipWarnings(const Session::Song& song);
+    // What Grab from project would read, under its button (UX_SPEC §6.2); true when it changed.
+    bool updateGrabCaption();
 
     Session& session;
     ModelSetup& setup;
@@ -304,6 +307,7 @@ private:
     juce::Rectangle<int> waveformArea;
     std::unique_ptr<juce::Component> wave; // the song's waveform as a control: its tooltip says what it is
     Session::SongState heardState = Session::SongState::none; // to announce the end of the analysis
+    juce::String grabCaption;
     juce::SharedResourcePointer<ui::Announcer> announcer;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
@@ -326,6 +330,9 @@ public:
 
     // Ctrl/Cmd+D (UX_SPEC §6.7, §10): three variations of the description in a popover.
     void showVariations();
+    // The carousel's keys (UX_SPEC §10): ←/→ move between the cards and turn the page at either end, Home and End
+    // go to the first and last card of the page.
+    bool keyPressed(const juce::KeyPress& key) override;
     // A description from elsewhere (the guide's examples), as one undoable step; its chips come from its check.
     void loadText(const juce::String& text);
     // Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z in the editor: typing, chip changes, loaded suggestions, fixes and variations.

@@ -225,6 +225,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Screen readers hear when the song's analysis ends, takes arrive, notes are ready, the sound engine's download is
   done, and a take is placed or deleted, at most one announcement every two seconds; the song card and the take cards
   read their details aloud (UX_SPEC §9.5, §11). *More options*' chevron points up while its popover is open.
+- The tempo chip warns when the project's tempo is outside 30–300 BPM (Sideman plays at half or double and fits the
+  part), and the time signature chip when Sideman plays the metre as another; their tooltips say how (UX_SPEC §6.5).
+- In REAPER a caption under *Grab from project* says what it reads: the time selection, the loop, the first 4 minutes
+  or the whole project, following changes in REAPER (UX_SPEC §6.2).
+- The suggestion carousel works from the keyboard: ←/→ move between the cards and turn the page at either end, Home
+  and End go to the first and last card; Home and End choose the first and last take in the tray.
 
 ### Changed
 
@@ -273,6 +279,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   has opened (the take is prepared again at the new rate).
 - A damaged notes file can no longer upset the MIDI and score writers: the notes reader refuses values outside the
   ranges a notes file can hold (found by fuzzing).
+- The nightly MuseScore check runs MuseScore under a virtual display, which it needs even to convert scores.
 - The plugin window no longer crashes when it opens on a computer without a display server's monitor information (the
   suggestion carousel asked the monitor for the window's width before it was in the window).
 - Starting the sound engine right after it stopped no longer waits 20 s and fails: the plugin starts it again once

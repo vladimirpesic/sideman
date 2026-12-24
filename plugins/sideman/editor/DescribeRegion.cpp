@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <optional>
 #include <ranges>
 #include <utility>
 
@@ -717,6 +718,40 @@ void DescribeRegion::showPage()
     previous.setEnabled(pages);
     next.setEnabled(pages);
     more.setEnabled(std::cmp_greater(order.size(), setStep));
+}
+
+bool DescribeRegion::keyPressed(const juce::KeyPress& key)
+{
+    const int perPage = std::min(cardsPerPage(), maxCards);
+    int focused = -1;
+    for (int i = 0; i < perPage; ++i)
+    {
+        if (cards[static_cast<std::size_t>(i)]->hasKeyboardFocus(true))
+            focused = i;
+    }
+    if (focused < 0 || suggestions.empty() || key.getModifiers().isAnyModifierKeyDown())
+        return false;
+    // Home, End, or the neighbour; past either end, the previous or next page at its last or first card.
+    const auto targetFor = [&]() -> std::optional<int>
+    {
+        if (key == juce::KeyPress::homeKey)
+            return 0;
+        if (key == juce::KeyPress::endKey)
+            return perPage - 1;
+        if (key != juce::KeyPress::leftKey && key != juce::KeyPress::rightKey)
+            return std::nullopt;
+        const int step = key == juce::KeyPress::leftKey ? -1 : 1;
+        if (const int neighbour = focused + step; neighbour >= 0 && neighbour < perPage)
+            return neighbour;
+        turnPage(step);
+        return step < 0 ? perPage - 1 : 0;
+    };
+    const auto target = targetFor();
+    if (!target)
+        return false;
+    if (auto& card = *cards[static_cast<std::size_t>(*target)]; card.isShowing())
+        card.grabKeyboardFocus();
+    return true;
 }
 
 void DescribeRegion::turnPage(int step)

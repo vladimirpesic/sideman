@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -40,6 +41,7 @@ juce::String keyText(const std::string& keyscale)
 constexpr std::array<const char*, 12> majorKeys{"C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
 constexpr std::array<const char*, 12> minorKeys{"C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"};
 constexpr int frameRate = 30;
+constexpr int grabCaptionRate = 2; // the caption under Grab follows REAPER's selection and loop
 constexpr int hintGap = 6;
 constexpr int hintHeight = 16;
 constexpr float dotSize = 8.0f;
@@ -74,6 +76,31 @@ std::pair<juce::String, juce::String> downloadError(const std::string& code, con
 
 namespace
 {
+// The tempo Sideman generates at for a project tempo (the engine's mapping, plan §6.7): doubled below 30 BPM, halved
+// above 300.
+int generatedTempo(double projectBpm)
+{
+    auto bpm = static_cast<int>(std::lround(projectBpm));
+    while (bpm > 0 && bpm < 30)
+        bpm *= 2;
+    while (bpm > 300)
+        bpm = static_cast<int>(std::lround(bpm / 2.0));
+    return bpm;
+}
+
+// The metre Sideman plays for a time signature it does not play as written (the engine's mapping, plan §6.7).
+std::optional<juce::String> playedMetre(const TimeSignature& signature)
+{
+    const auto is = [&signature](int numerator, int denominator)
+    {
+        return signature.numerator == numerator && signature.denominator == denominator;
+    };
+    if (is(2, 4) || is(2, 2) || is(3, 4) || is(3, 8) || is(9, 8) || is(4, 4) || is(4, 2) || is(12, 8) || is(6, 8)
+        || is(6, 4))
+        return std::nullopt;
+    return juce::String("4/4");
+}
+
 // The song's waveform as a control (UX_SPEC §6.5): it takes the focus and says what the song is; ListenRegion draws it.
 class SongWave final
     : public juce::Component
@@ -349,8 +376,46 @@ void ListenRegion::chooseKey()
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&key));
 }
 
+bool ListenRegion::updateGrabCaption()
+{
+    juce::String caption;
+    if (grab.isVisible())
+    {
+        if (const auto section = session.grabSection())
+        {
+            const auto start = ui::minutesAndSeconds(section->startSeconds);
+            const auto end = ui::minutesAndSeconds(section->endSeconds);
+            switch (section->source)
+            {
+            case ReaperSection::Source::timeSelection:
+                caption = utf8(strings::editor::usesSelection).replace("{start}", start).replace("{end}", end);
+                break;
+            case ReaperSection::Source::loop:
+                caption = utf8(strings::editor::usesLoop).replace("{start}", start).replace("{end}", end);
+                break;
+            case ReaperSection::Source::projectStart:
+                caption = section->endSeconds >= Session::grabLongestSeconds - 0.5
+                              ? utf8(strings::editor::usesFirstMinutes)
+                              : utf8(strings::editor::usesProject).replace("{length}", end);
+                break;
+            }
+        }
+    }
+    if (caption == grabCaption)
+        return false;
+    grabCaption = caption;
+    return true;
+}
+
 void ListenRegion::timerCallback()
 {
+    if (session.listenState() == Session::ListenState::idle)
+    {
+        // Only Grab's caption to follow: the time selection or loop can change in REAPER at any time.
+        if (updateGrabCaption())
+            repaint();
+        return;
+    }
     // The setup guide's link follows the hint that nothing reaches the Song input.
     const auto listening = session.listenState();
     const bool quiet = listening != Session::ListenState::idle && session.songInputQuiet();
@@ -398,6 +463,27 @@ void ListenRegion::openSetupGuide()
 
 // The song card's tooltip and the song as screen readers hear it, and the end of the analysis (UX_SPEC §6.5, §9.5,
 // §11).
+// A tempo outside 30–300 BPM and a time signature Sideman plays as another are flagged on their chips (UX_SPEC §6.5).
+void ListenRegion::showChipWarnings(const Session::Song& song)
+{
+    const auto bpm = juce::roundToInt(song.bpm);
+    const auto generated = generatedTempo(song.bpm);
+    tempo.setWarning(generated != bpm);
+    tempo.setTooltip(ui::tooltipText(strings::tips::tempo)
+                     + (generated != bpm ? "\n"
+                                               + utf8(strings::tips::tempoMapped)
+                                                     .replace("{bpm}", juce::String(bpm))
+                                                     .replace("{generated}", juce::String(generated))
+                                         : juce::String()));
+    const auto metreText = juce::String(song.signature.numerator) + "/" + juce::String(song.signature.denominator);
+    const auto played = playedMetre(song.signature);
+    metre.setWarning(played.has_value());
+    metre.setTooltip(
+        ui::tooltipText(strings::tips::metre)
+        + (played ? "\n" + utf8(strings::tips::metreMapped).replace("{metre}", metreText).replace("{played}", *played)
+                  : juce::String()));
+}
+
 void ListenRegion::describeSong(const Session::Song& song, Session::SongState before)
 {
     juce::String source = utf8(strings::tips::sourceDrop).replace("{name}", juce::String(song.name));
@@ -436,9 +522,12 @@ void ListenRegion::update()
     setTooltip(hasSong ? juce::String() : ui::tooltipText(strings::tips::drop)); // the drop area
     stopListening.setVisible(listening == Session::ListenState::listening);
     cancelListening.setVisible(listening == Session::ListenState::waiting);
-    if (idle)
+    updateGrabCaption();
+    if (idle && grab.isVisible())
+        startTimerHz(grabCaptionRate);
+    else if (idle)
         stopTimer();
-    else if (!isTimerRunning())
+    else if (getTimerInterval() != 1000 / frameRate)
         startTimerHz(frameRate);
     if (auto problem = session.takeListenError())
         showError(*problem, {}, true); // a listen that brought no song offers to listen again
@@ -452,6 +541,7 @@ void ListenRegion::update()
         describeSong(song, heardBefore);
         tempo.setValue(juce::String::fromUTF8("\xe2\x99\xa9 ") + juce::String(juce::roundToInt(song.bpm)));
         metre.setValue(juce::String(song.signature.numerator) + "/" + juce::String(song.signature.denominator));
+        showChipWarnings(song);
         if (song.keyscale)
             key.setValue(keyText(*song.keyscale));
         else if (song.state == Session::SongState::analysing)
@@ -683,6 +773,13 @@ void ListenRegion::paint(juce::Graphics& g)
         g.setFont(juce::Font(look.typography().font(ui::tokens::type::body)));
         auto area = listen.getBounds().withLeft(listen.getRight() + gap).withRight(getWidth());
         g.drawText(utf8(strings::editor::drop), area, juce::Justification::centredLeft);
+        if (grab.isVisible() && grabCaption.isNotEmpty())
+        {
+            g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
+            g.drawText(grabCaption,
+                       grab.getBounds().withY(grab.getBottom() + 2).withHeight(hintHeight).withWidth(getWidth()),
+                       juce::Justification::centredLeft);
+        }
         return;
     }
     // The song card (UX_SPEC §6.5): the captured section's waveform, its time in the project at the top left, and
@@ -819,7 +916,8 @@ void ListenRegion::resized()
     if (session.song().state == Session::SongState::none)
     {
         // The ways in, or the row of Listen while playing with the hint under it.
-        const bool hinted = session.listenState() != Session::ListenState::idle;
+        // A line goes under the buttons: the listening hint, or what Grab reads.
+        const bool hinted = session.listenState() != Session::ListenState::idle || grab.isVisible();
         const int centreY = area.getCentreY() - (hinted ? (hintGap + hintHeight) / 2 : 0);
         int x = 0;
         for (auto* button : {&grab, &listen})

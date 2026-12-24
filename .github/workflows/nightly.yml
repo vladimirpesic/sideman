@@ -34,7 +34,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config python3 libvulkan-dev spirv-headers \
-            libjack-jackd2-0 libpipewire-0.3-0 libnss3 libopengl0 libegl1 libxkbcommon0 $JUCE_LINUX_PACKAGES
+            libjack-jackd2-0 libpipewire-0.3-0 libnss3 libopengl0 libegl1 libxkbcommon0 xvfb xauth libxcb-cursor0 \
+            $JUCE_LINUX_PACKAGES
       - name: Cache the Vulkan SDK shader compiler
         id: glslc-cache
         uses: actions/cache@v6

@@ -105,6 +105,42 @@ TEST_CASE("The arrow keys choose the previous or next take", "[editor][shortcuts
     CHECK(session.activeTake() == state.takes[1].id);
 }
 
+TEST_CASE("Home and End on a take card choose the first and last take", "[editor][shortcuts]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const sideman::test::TemporaryFolder folder;
+    sideman::SidemanProcessor processor;
+    processor.prepareToPlay(48'000.0, 512);
+    const std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    REQUIRE(editor != nullptr);
+    editor->setSize(sideman::SidemanEditor::defaultWidth, sideman::SidemanEditor::defaultHeight);
+    sideman::SessionState state;
+    state.projectId = sideman::TakeStore::newId();
+    for (const auto* name : {"one", "two", "three"})
+        state.takes.push_back(takeOnDisk(folder.path(), name));
+    state.activeTakeId = state.takes[1].id;
+    processor.model().restore(state);
+    settle();
+
+    // The second card ("Take 2, …") takes the keys.
+    juce::Component* card = nullptr;
+    std::vector<juce::Component*> pending{editor.get()};
+    while (!pending.empty() && card == nullptr)
+    {
+        auto* component = pending.back();
+        pending.pop_back();
+        if (component->getTitle().startsWith("Take 2"))
+            card = component;
+        for (auto* child : component->getChildren())
+            pending.push_back(child);
+    }
+    REQUIRE(card != nullptr);
+    CHECK(card->keyPressed(juce::KeyPress(juce::KeyPress::endKey)));
+    CHECK(processor.model().activeTake() == state.takes[2].id);
+    CHECK(card->keyPressed(juce::KeyPress(juce::KeyPress::homeKey)));
+    CHECK(processor.model().activeTake() == state.takes[0].id);
+}
+
 TEST_CASE("Without takes, or with a modifier, the keys are not the window's", "[editor][shortcuts]")
 {
     const sideman::test::ScopedTestStorage storage;
