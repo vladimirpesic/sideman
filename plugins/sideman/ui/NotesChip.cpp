@@ -37,46 +37,43 @@ void NotesChip::setTooltip(const juce::String& tooltip)
 void NotesChip::paint(juce::Graphics& g)
 {
     const auto& palette = lookOf(*this, &fallbackLook.get()).palette();
-    const auto pill = getLocalBounds().toFloat().reduced(1.0f);
-    const float radius = pill.getHeight() / 2.0f;
+    const auto circle = getLocalBounds().toFloat().reduced(1.0f);
     auto ink = palette.textPrimary;
     switch (current)
     {
     case State::ready:
-        g.setColour(palette.surface1);
-        g.fillRoundedRectangle(pill, radius);
-        g.setColour(palette.hairline);
-        g.drawRoundedRectangle(pill, radius, 1.0f);
+        g.setColour(palette.background);
+        g.fillEllipse(circle);
         break;
     case State::showing:
-        g.setColour(palette.accentFill);
-        g.fillRoundedRectangle(pill, radius);
-        ink = palette.onAccent;
+        g.setColour(palette.textPrimary);
+        g.fillEllipse(circle);
+        ink = palette.background;
         break;
     case State::failed:
         g.setColour(palette.warning.withAlpha(0.18f));
-        g.fillRoundedRectangle(pill, radius);
+        g.fillEllipse(circle);
         g.setColour(palette.warning);
-        g.drawRoundedRectangle(pill, radius, 1.0f);
+        g.drawEllipse(circle, 1.0f);
         ink = palette.warning;
         break;
     case State::notWritten:
     case State::writing:
         g.setColour(palette.hairline);
-        g.drawRoundedRectangle(pill, radius, 1.0f);
+        g.drawEllipse(circle, 1.0f);
         ink = palette.textSecondary;
         break;
     }
     if (current != State::writing)
     {
         if (const auto drawable = icon(tokens::icons::notes, ink))
-            drawable->drawWithin(g, pill.withSizeKeepingCentre(iconPixels, iconPixels),
+            drawable->drawWithin(g, circle.withSizeKeepingCentre(iconPixels, iconPixels),
                                  juce::RectanglePlacement::centred, 1.0f);
     }
     if (hasKeyboardFocus(false))
     {
         g.setColour(palette.accent);
-        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), radius + 0.5f, 1.5f);
+        g.drawEllipse(getLocalBounds().toFloat().reduced(0.5f), 1.5f);
     }
 }
 

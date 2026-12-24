@@ -1,5 +1,6 @@
 #include "editor/Regions.h"
 
+#include "ui/Format.h"
 #include "ui/NotesChip.h"
 #include "ui/PianoRoll.h"
 
@@ -19,7 +20,8 @@ juce::String utf8(const char* text)
 }
 
 constexpr int gap = 8;
-constexpr int cardWidth = 200;
+constexpr int cardWidth = 232;
+constexpr int cardHeight = 48; // design/reference/59
 constexpr int controlsHeight = 32;
 constexpr int levelWidth = 220;
 constexpr int dragThreshold = 6; // px before a card lifts (UX_SPEC §6.10)
@@ -149,6 +151,7 @@ public:
         , instrument(fullName(take.instrument))
         , caption(juce::String(take.captionUsed))
         , play(ui::SidemanButton::Kind::icon, utf8(strings::editor::playFromStart), ui::tokens::icons::play)
+        , more(ui::SidemanButton::Kind::icon, utf8(strings::editor::moreActions), ui::tokens::icons::more)
     {
         setTitle(title + ", " + instrument);
         setWantsKeyboardFocus(true);
@@ -159,6 +162,13 @@ public:
             static_cast<void>(owner.session.playFromTake(id));
         };
         addChildComponent(play);
+        more.setSmall(true);
+        more.setTooltip(utf8(strings::editor::moreActions));
+        more.onClick = [this]
+        {
+            showMenu();
+        };
+        addAndMakeVisible(more);
         notesChip.setOnClick([this] { owner.notesChipClicked(id); });
         notesChip.setOnDragStart([this] { owner.startNotesDrag(id, notesChip); });
         addChildComponent(notesChip);
@@ -189,6 +199,8 @@ public:
         repaint();
     }
 
+    // The card of design/reference/59: ▶ (REAPER) on the left; the number, instrument, quality and length over the
+    // waveform; ⋯ at the top right and the ♪ chip at the bottom right. Badges and progress sit on the waveform.
     void paint(juce::Graphics& g) override
     {
         const auto& look = ui::lookOf(*this, &owner.fallbackLook.get());
@@ -197,73 +209,30 @@ public:
         const bool active = owner.session.activeTake() == id;
         g.setColour(palette.surface2);
         g.fillRoundedRectangle(box, ui::tokens::radius::medium);
-        auto border = active ? palette.accent : palette.hairline;
-        if (missing)
-            border = palette.warning;
-        g.setColour(border);
+        g.setColour(active ? palette.accent : palette.hairline);
         g.drawRoundedRectangle(box, ui::tokens::radius::medium, active ? 2.0f : 1.0f);
-        auto content = getLocalBounds().reduced(12, 10);
-        if (play.isVisible())
-            content.removeFromRight(play.getWidth());
-        g.setColour(palette.textPrimary);
-        g.setFont(juce::Font(look.typography().font(ui::tokens::type::bodyStrong)));
-        g.drawText(title, content.removeFromTop(20), juce::Justification::centredLeft);
-        g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
+        paintHeader(g, look);
+        const auto wave = waveArea();
         if (missing)
         {
-            g.setColour(palette.warning);
-            g.drawText(utf8(strings::editor::audioMissing), content.removeFromTop(18),
-                       juce::Justification::centredLeft);
+            g.setColour(palette.hairline);
+            g.drawHorizontalLine(wave.getCentreY(), static_cast<float>(wave.getX()),
+                                 static_cast<float>(wave.getRight()));
+            paintPill(g, look, wave, {}, utf8(strings::editor::audioMissing), palette.warning);
         }
         else if (preview && notes)
         {
-            const auto* take = owner.session.takes().empty() ? nullptr : findTake();
+            const auto* take = findTake();
             const double length = take != nullptr ? take->lengthSeconds : 0.0;
             std::optional<double> playhead;
-            if (take != nullptr && owner.session.activeTake() == id)
+            if (take != nullptr && active)
                 playhead = owner.session.playhead().seconds - take->startSeconds;
-            auto roll = content.toFloat();
-            roll.removeFromRight(static_cast<float>(ui::NotesChip::chipWidth + 4));
-            ui::paintPianoRoll(g, roll, *notes, length, playhead, palette);
+            ui::paintPianoRoll(g, wave.toFloat(), *notes, length, playhead, palette);
         }
         else
         {
-            g.setColour(palette.textSecondary);
-            g.drawText(instrument, content.removeFromTop(18), juce::Justification::centredLeft);
-            if (owner.session.fitting(id))
-            {
-                // Fitting: the old version keeps playing until the fitted one is ready (UX_SPEC §6.11).
-                const auto tempo = owner.session.projectTempoAt(0.0).value_or(0.0);
-                g.setColour(palette.accent);
-                g.drawText(utf8(strings::phase::fitting).replace("{bpm}", juce::String(juce::roundToInt(tempo))),
-                           content.removeFromTop(18), juce::Justification::centredLeft);
-            }
-            else if (owner.session.tempoChanged(id))
-            {
-                badge = content.removeFromBottom(18).withWidth(badgeWidth);
-                g.setColour(palette.warning.withAlpha(0.2f));
-                g.fillRoundedRectangle(badge.toFloat(), ui::tokens::radius::small);
-                g.setColour(palette.warning);
-                g.drawText(utf8(strings::editor::badgeTempo), badge, juce::Justification::centred);
-                g.setColour(palette.textSecondary);
-                g.drawFittedText(caption, content, juce::Justification::topLeft, 1, 1.0f);
-            }
-            else
-            {
-                g.drawFittedText(caption, content, juce::Justification::topLeft, 2, 1.0f);
-            }
-        }
-        if (owner.compare.isOn() && (owner.compareA == id || owner.compareB == id))
-        {
-            // A or B while comparing.
-            const auto letter = juce::String(owner.compareA == id ? "A" : "B");
-            const auto mark =
-                juce::Rectangle<float>(18.0f, 18.0f).withPosition(box.getRight() - 24.0f, box.getBottom() - 24.0f);
-            g.setColour(palette.accent);
-            g.fillEllipse(mark);
-            g.setColour(palette.onAccent);
-            g.setFont(juce::Font(look.typography().font(ui::tokens::type::captionStrong)));
-            g.drawText(letter, mark, juce::Justification::centred);
+            paintWaveform(g, wave, active ? palette.accent : palette.textSecondary);
+            paintWaveOverlay(g, look, wave);
         }
         if (hasKeyboardFocus(false))
         {
@@ -274,8 +243,9 @@ public:
 
     void resized() override
     {
-        play.setBounds(getWidth() - play.idealWidth() - 4, 4, play.idealWidth(), play.idealHeight());
-        notesChip.setBounds(getWidth() - ui::NotesChip::chipWidth - 10, getHeight() - ui::NotesChip::chipHeight - 8,
+        play.setBounds(6, (getHeight() - playSize) / 2, playSize, playSize);
+        more.setBounds(getWidth() - moreWidth - 4, 3, moreWidth, headerHeight);
+        notesChip.setBounds(getWidth() - ui::NotesChip::chipWidth - 6, getHeight() - ui::NotesChip::chipHeight - 4,
                             ui::NotesChip::chipWidth, ui::NotesChip::chipHeight);
     }
 
@@ -377,6 +347,122 @@ private:
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this));
     }
 
+    [[nodiscard]] int contentLeft() const { return play.isVisible() ? play.getRight() + 6 : 10; }
+
+    [[nodiscard]] juce::Rectangle<int> waveArea() const
+    {
+        const int left = contentLeft();
+        return {left, headerHeight + 6, getWidth() - left - ui::NotesChip::chipWidth - 12, waveHeight};
+    }
+
+    // "1  [instrument]  Good  0:14  [A]"
+    void paintHeader(juce::Graphics& g, const ui::SidemanLookAndFeel& look) const
+    {
+        const auto& palette = look.palette();
+        const auto* take = findTake();
+        auto row = juce::Rectangle<int>(contentLeft(), 3, getWidth() - contentLeft() - moreWidth - 8, headerHeight);
+        const juce::Font strong(look.typography().font(ui::tokens::type::captionStrong));
+        const juce::Font small(look.typography().font(ui::tokens::type::caption));
+        const auto number = juce::String(index);
+        g.setColour(palette.textPrimary);
+        g.setFont(strong);
+        const auto numberWidth = juce::roundToInt(juce::GlyphArrangement::getStringWidth(strong, number)) + 6;
+        g.drawText(number, row.removeFromLeft(numberWidth), juce::Justification::centredLeft);
+        if (take != nullptr)
+        {
+            if (const auto drawable = ui::icon(iconFor(take->instrument), palette.textSecondary))
+                drawable->drawWithin(g, row.removeFromLeft(iconSize).toFloat().withSizeKeepingCentre(13.0f, 13.0f),
+                                     juce::RectanglePlacement::centred, 1.0f);
+            row.removeFromLeft(5);
+            const auto label = qualityLabel(take->quality) + "  " + ui::minutesAndSeconds(take->lengthSeconds);
+            g.setColour(palette.textSecondary);
+            g.setFont(small);
+            const auto labelWidth = juce::roundToInt(juce::GlyphArrangement::getStringWidth(small, label)) + 6;
+            g.drawText(label, row.removeFromLeft(labelWidth), juce::Justification::centredLeft);
+        }
+        if (owner.compare.isOn() && (owner.compareA == id || owner.compareB == id))
+        {
+            // A or B while comparing.
+            const auto mark = row.removeFromLeft(18).toFloat().withSizeKeepingCentre(18.0f, 16.0f);
+            g.setColour(palette.accentFill);
+            g.fillRoundedRectangle(mark, ui::tokens::radius::small);
+            g.setColour(palette.onAccent);
+            g.setFont(strong);
+            g.drawText(juce::String(owner.compareA == id ? "A" : "B"), mark, juce::Justification::centred);
+        }
+    }
+
+    void paintWaveform(juce::Graphics& g, juce::Rectangle<int> wave, juce::Colour colour) const
+    {
+        const auto& peaks = owner.session.takeOverview(id);
+        if (peaks.empty() || wave.getWidth() <= 0)
+            return;
+        g.setColour(colour);
+        const auto centre = static_cast<float>(wave.getCentreY());
+        const float half = static_cast<float>(wave.getHeight()) / 2.0f;
+        for (int x = 0; x < wave.getWidth(); x += 2)
+        {
+            const auto at = static_cast<std::size_t>(x) * peaks.size() / static_cast<std::size_t>(wave.getWidth());
+            const float height = std::max(1.0f, peaks[std::min(at, peaks.size() - 1)] * half);
+            g.fillRect(static_cast<float>(wave.getX() + x), centre - height, 1.0f, height * 2.0f);
+        }
+    }
+
+    // Fitting, or the Tempo changed badge (a click starts fitting), on the waveform.
+    void paintWaveOverlay(juce::Graphics& g, const ui::SidemanLookAndFeel& look, juce::Rectangle<int> wave)
+    {
+        const auto& palette = look.palette();
+        if (owner.session.fitting(id))
+        {
+            // The old version keeps playing until the fitted one is ready (UX_SPEC §6.11).
+            const auto tempo = owner.session.projectTempoAt(0.0).value_or(0.0);
+            paintPill(g, look, wave, {},
+                      utf8(strings::phase::fitting).replace("{bpm}", juce::String(juce::roundToInt(tempo))),
+                      palette.textPrimary);
+        }
+        else if (owner.session.tempoChanged(id))
+        {
+            badge = paintPill(g, look, wave, ui::tokens::icons::tempoChanged, utf8(strings::editor::badgeTempo),
+                              palette.textPrimary);
+        }
+    }
+
+    // A dark pill with an optional icon and a text at the left of `area`; returns its bounds.
+    static juce::Rectangle<int> paintPill(juce::Graphics& g, const ui::SidemanLookAndFeel& look,
+                                          juce::Rectangle<int> area, std::string_view iconName,
+                                          const juce::String& text, juce::Colour ink)
+    {
+        const auto& palette = look.palette();
+        const juce::Font font(look.typography().font(ui::tokens::type::caption));
+        const int iconWidth = iconName.empty() ? 0 : iconSize + 2;
+        const int width = std::min(area.getWidth(), juce::roundToInt(juce::GlyphArrangement::getStringWidth(font, text))
+                                                        + iconWidth + 12);
+        auto pill = area.withWidth(width).withSizeKeepingCentre(width, pillHeight).withX(area.getX());
+        g.setColour(palette.background.withAlpha(0.9f));
+        g.fillRoundedRectangle(pill.toFloat(), static_cast<float>(pillHeight) / 2.0f);
+        auto inner = pill.reduced(6, 0);
+        if (!iconName.empty())
+        {
+            if (const auto drawable = ui::icon(iconName, ink))
+                drawable->drawWithin(g, inner.removeFromLeft(iconSize).toFloat().withSizeKeepingCentre(12.0f, 12.0f),
+                                     juce::RectanglePlacement::centred, 1.0f);
+            inner.removeFromLeft(2);
+        }
+        g.setColour(ink);
+        g.setFont(font);
+        g.drawText(text, inner, juce::Justification::centredLeft);
+        return pill;
+    }
+
+    [[nodiscard]] static juce::String qualityLabel(const std::string& quality)
+    {
+        if (quality == "draft")
+            return utf8(strings::editor::draft);
+        if (quality == "best")
+            return utf8(strings::editor::best);
+        return utf8(strings::editor::good);
+    }
+
     void timerCallback() override { repaint(); } // the preview's playhead
 
     [[nodiscard]] const TakeInfo* findTake() const
@@ -437,14 +523,20 @@ private:
     juce::String instrument;
     juce::String caption;
     ui::SidemanButton play;
+    ui::SidemanButton more; // ⋯: the take menu
     ui::NotesChip notesChip;
     std::optional<notation::Notes> notes; // the take's notes, while written out
     bool preview = false;
     juce::Rectangle<int> badge; // Tempo changed, while shown
     bool missing = false;
     bool dragged = false;
-    static constexpr int badgeWidth = 104;
     static constexpr int previewRate = 30; // playhead repaints per second
+    static constexpr int playSize = 24;
+    static constexpr int moreWidth = 22;
+    static constexpr int headerHeight = 18;
+    static constexpr int waveHeight = 18;
+    static constexpr int iconSize = 14;
+    static constexpr int pillHeight = 18;
 };
 
 TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeState& state, ui::Toast& toasts)
@@ -519,6 +611,12 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
     addChildComponent(place);
     addChildComponent(fitAll);
     addChildComponent(compare);
+    // The cards scroll sideways when there are more than fit; only the horizontal bar shows.
+    tray.setViewedComponent(&cardRow, false);
+    tray.setScrollBarsShown(false, true);
+    tray.setScrollBarThickness(6);
+    tray.setWantsKeyboardFocus(false);
+    addAndMakeVisible(tray);
     session.changes().addChangeListener(this);
     playback->sendInitialUpdate();
     rebuild();
@@ -557,7 +655,7 @@ void TakesRegion::rebuild()
         for (const auto& take : all)
         {
             auto& card = *cards.emplace_back(std::make_unique<Card>(*this, take, number++));
-            addAndMakeVisible(card);
+            cardRow.addAndMakeVisible(card);
         }
     }
     for (auto& card : cards)
@@ -641,6 +739,7 @@ void TakesRegion::stepSelection(int delta)
     if (next >= 0 && std::cmp_less(next, cards.size()))
     {
         cardClicked(all[static_cast<std::size_t>(next)].id);
+        reveal(static_cast<std::size_t>(next));
         cards[static_cast<std::size_t>(next)]->grabKeyboardFocus();
     }
 }
@@ -669,7 +768,7 @@ std::size_t TakesRegion::insertionIndex(int x) const
     std::size_t index = 0;
     for (const auto& card : cards)
     {
-        if (x > card->getBounds().getCentreX())
+        if (x > boundsHere(*card).getCentreX())
             ++index;
     }
     return index;
@@ -922,10 +1021,10 @@ void TakesRegion::paint(juce::Graphics& g)
         const auto& palette = look.palette();
         if (dropIndex)
         {
-            const int x = *dropIndex < cards.size() ? cards[*dropIndex]->getX() - (gap / 2)
-                                                    : cards.back()->getRight() + (gap / 2);
+            const int x = *dropIndex < cards.size() ? boundsHere(*cards[*dropIndex]).getX() - (gap / 2)
+                                                    : boundsHere(*cards.back()).getRight() + (gap / 2);
             g.setColour(palette.accent);
-            g.fillRect(x - 1, cards.front()->getY(), 2, cards.front()->getHeight());
+            g.fillRect(x - 1, boundsHere(*cards.front()).getY(), 2, cardHeight);
         }
         g.setColour(overTrash ? palette.danger.withAlpha(0.3f) : palette.surface2);
         g.fillRoundedRectangle(trashArea.toFloat(), ui::tokens::radius::medium);
@@ -964,10 +1063,31 @@ void TakesRegion::resized()
     }
     trashArea = area.removeFromRight(trashWidth);
     area.removeFromRight(gap);
+    tray.setBounds(area);
+    int x = 0;
     for (auto& card : cards)
     {
-        card->setBounds(area.removeFromLeft(cardWidth));
-        area.removeFromLeft(gap);
+        card->setBounds(x, 0, cardWidth, cardHeight);
+        x += cardWidth + gap;
     }
+    cardRow.setSize(std::max(x - gap, 0), cardHeight);
+}
+
+juce::Rectangle<int> TakesRegion::boundsHere(const Card& card) const
+{
+    return getLocalArea(&card, card.getLocalBounds());
+}
+
+void TakesRegion::reveal(std::size_t index)
+{
+    if (index >= cards.size())
+        return;
+    const auto bounds = cards[index]->getBounds(); // in the row
+    const auto view = tray.getViewPosition();
+    const int width = tray.getViewWidth();
+    if (bounds.getX() < view.x)
+        tray.setViewPosition(bounds.getX(), view.y);
+    else if (bounds.getRight() > view.x + width)
+        tray.setViewPosition(bounds.getRight() - width, view.y);
 }
 } // namespace sideman

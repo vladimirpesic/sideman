@@ -740,6 +740,7 @@ void Session::onFitJob(const std::string& takeId, const TrackedJob& job)
             if (take->startQuarterNotes > 0.0)
                 fitted.startSeconds = host.secondsAt(hostNow(), take->startQuarterNotes);
             fitted.notes.clear(); // the fitted take's notes are written out again
+            overviews.erase(takeId);
             if (!store.update(fitted).ok())
             {
                 fitFailure = takeId;
@@ -942,6 +943,62 @@ void Session::loadActiveTake()
         });
 }
 
+const std::vector<float>& Session::takeOverview(const std::string& id)
+{
+    static const std::vector<float> none;
+    if (const auto found = overviews.find(id); found != overviews.end())
+        return found->second;
+    const auto* take = store.find(id);
+    if (take == nullptr || overviewsPending.contains(id))
+        return none;
+    overviewsPending.insert(id);
+    loader.addJob(
+        [this, id, file = juce::File(juce::String(take->file)), flag = alive]
+        {
+            auto peaks = std::make_shared<std::vector<float>>(readOverview(file));
+            juce::MessageManager::callAsync(
+                [this, id, flag, peaks]
+                {
+                    if (!flag->load())
+                        return;
+                    overviewsPending.erase(id);
+                    overviews[id] = std::move(*peaks);
+                    announce();
+                });
+        });
+    return none;
+}
+
+std::vector<float> Session::readOverview(const juce::File& file)
+{
+    juce::AudioFormatManager readers; // the member is for the message thread
+    readers.registerBasicFormats();
+    const std::unique_ptr<juce::AudioFormatReader> reader(readers.createReaderFor(file));
+    std::vector<float> peaks(overviewPeaks, 0.0f);
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+        return peaks;
+    juce::AudioBuffer<float> audio(static_cast<int>(std::min(reader->numChannels, 2U)),
+                                   static_cast<int>(reader->lengthInSamples));
+    reader->read(&audio, 0, audio.getNumSamples(), 0, true, true);
+    const auto frames = static_cast<std::size_t>(audio.getNumSamples());
+    float loudest = 0.0f;
+    for (std::size_t bucket = 0; bucket < overviewPeaks; ++bucket)
+    {
+        const auto from = bucket * frames / overviewPeaks;
+        const auto to = std::min(frames, std::max((bucket + 1) * frames / overviewPeaks, from + 1));
+        for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+            peaks[bucket] = std::max(peaks[bucket],
+                                     audio.getMagnitude(channel, static_cast<int>(from), static_cast<int>(to - from)));
+        loudest = std::max(loudest, peaks[bucket]);
+    }
+    if (loudest > 0.0f)
+    {
+        for (float& peak : peaks)
+            peak /= loudest;
+    }
+    return peaks;
+}
+
 std::unique_ptr<TakePlayer::Take> Session::readTake(const juce::File& file, double startSeconds, double hostRate)
 {
     juce::AudioFormatManager readers; // the member is for the message thread
@@ -965,6 +1022,7 @@ std::optional<Session::RemovedTake> Session::deleteTake(const std::string& id)
     RemovedTake removed{.take = *found,
                         .index = static_cast<std::size_t>(found - all.begin()),
                         .wasActive = active == id}; // before remove(): `id` may be the stored take's own
+    overviews.erase(removed.take.id);
     store.remove(removed.take.id);
     if (removed.wasActive)
     {

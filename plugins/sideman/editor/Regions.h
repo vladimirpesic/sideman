@@ -401,6 +401,10 @@ private:
                                               bool& canMoveFiles) override;
     void dragOperationEnded(const SourceDetails& details) override;
     [[nodiscard]] std::size_t insertionIndex(int x) const;
+    // A card's bounds in this region's coordinates (the cards sit in the scrolling tray).
+    [[nodiscard]] juce::Rectangle<int> boundsHere(const Card& card) const;
+    // Scrolls the tray so that the card at `index` is in view.
+    void reveal(std::size_t index);
     // A card clicked, or moved by Alt+←/→; ←/→ switch A and B while comparing, else choose the neighbour.
     void cardClicked(const std::string& id);
     void moveCard(const std::string& id, int delta);
@@ -442,6 +446,8 @@ private:
     std::unique_ptr<juce::ParameterAttachment> playback;
     std::unique_ptr<ui::Banner> banner;
     std::vector<std::unique_ptr<Card>> cards;
+    juce::Viewport tray;     // the horizontally scrolling row of take cards (UX_SPEC §3)
+    juce::Component cardRow; // the cards, inside the tray
     std::unique_ptr<juce::FileChooser> chooser;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };

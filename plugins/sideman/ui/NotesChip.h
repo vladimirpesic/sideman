@@ -9,9 +9,9 @@
 
 namespace sideman::ui
 {
-// The ♪ chip of a take card (UX_SPEC §4, §5.7): a small pill with the note icon. Writing shows a small ring; ready is
-// filled; showing (while the notes preview is shown) is inverted; failed uses the warning colour; not written is
-// hollow. A click and a drag (the take's MIDI drag) are reported separately.
+// The ♪ chip of a take card (UX_SPEC §4, §5.7; design/reference/59, 64–67): a small circle with the note icon. Writing
+// shows a small ring; ready is filled dark; showing (while the notes preview is shown) is inverted; failed uses the
+// warning colour; not written is hollow. A click and a drag (the take's MIDI drag) are reported separately.
 class NotesChip final
     : public juce::Component
     , public juce::SettableTooltipClient
@@ -26,8 +26,8 @@ public:
         failed,
     };
 
-    static constexpr int chipWidth = 30;
-    static constexpr int chipHeight = 20;
+    static constexpr int chipWidth = 22;
+    static constexpr int chipHeight = 22;
 
     NotesChip();
 

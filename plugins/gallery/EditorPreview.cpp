@@ -5,6 +5,7 @@
 //   sideman-editor-preview                 opens the window
 //   sideman-editor-preview --render PNG    opens it, waits for the engine and the suggestions, writes it at 200 %
 //   … --settings                           opens Settings first
+//   … --takes FOLDER                       restores the WAV files in FOLDER as takes (the first one selected)
 
 #include "SidemanProcessor.h"
 
@@ -53,6 +54,8 @@ public:
         window->setResizable(true, false);
         window->centreWithSize(window->getWidth(), window->getHeight());
         window->setVisible(true);
+        if (const auto takesAt = arguments.indexOf("--takes"); takesAt >= 0)
+            restoreTakes(juce::File::getCurrentWorkingDirectory().getChildFile(arguments[takesAt + 1].unquoted()));
         if (arguments.contains("--settings"))
         {
             if (auto* settings = findButton(*window->getContentComponent(), "Settings"))
@@ -85,6 +88,51 @@ public:
     void systemRequestedQuit() override { quit(); }
 
 private:
+    // Each WAV in `folder` as a take of its file's name (an instrument), as a saved project would bring them back.
+    void restoreTakes(const juce::File& folder)
+    {
+        auto files = folder.findChildFiles(juce::File::findFiles, false, "*.wav");
+        files.sort();
+        sideman::SessionState state{.projectId = "editor-preview",
+                                    .songJson = std::nullopt,
+                                    .takes = {},
+                                    .activeTakeId = std::nullopt,
+                                    .embedTakes = false,
+                                    .embedded = {}};
+        for (const auto& file : files)
+        {
+            const auto reader = std::unique_ptr<juce::AudioFormatReader>(formats().createReaderFor(file));
+            const double seconds =
+                reader != nullptr ? static_cast<double>(reader->lengthInSamples) / reader->sampleRate : 0.0;
+            state.takes.push_back({.id = file.getFileNameWithoutExtension().toStdString(),
+                                   .file = file.getFullPathName().toStdString(),
+                                   .sha256 = {},
+                                   .startSeconds = 0.0,
+                                   .startQuarterNotes = 0.0,
+                                   .lengthSeconds = seconds,
+                                   .instrument = file.getFileNameWithoutExtension().toStdString(),
+                                   .captionUsed = "warm fingerstyle electric bass, locked to the kick",
+                                   .seed = 1,
+                                   .quality = "good",
+                                   .bpm = 120.0,
+                                   .timeSignature = "4/4",
+                                   .keyscale = {},
+                                   .created = {},
+                                   .notes = {}});
+        }
+        if (!state.takes.empty())
+            state.activeTakeId = state.takes.front().id;
+        processor->model().restore(state);
+    }
+
+    static juce::AudioFormatManager& formats()
+    {
+        static juce::AudioFormatManager manager;
+        if (manager.getNumKnownFormats() == 0)
+            manager.registerBasicFormats();
+        return manager;
+    }
+
     std::unique_ptr<sideman::SidemanProcessor> processor;
     std::unique_ptr<juce::DocumentWindow> window;
 };

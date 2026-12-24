@@ -21,6 +21,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -245,6 +246,10 @@ public:
     void fitTake(const std::string& id);
     // A fit that failed: the take's id, once.
     std::optional<std::string> takeFitFailure();
+    // The take's waveform for its card: overviewPeaks peaks (0–1, scaled to the loudest), read in the background on
+    // the first request; empty until then (changes() announces when it arrives).
+    static constexpr std::size_t overviewPeaks = 256;
+    [[nodiscard]] const std::vector<float>& takeOverview(const std::string& id);
     // Whether the take's audio is still there (a project opened on another computer may miss it).
     [[nodiscard]] bool takeAudioPresent(const std::string& id) const;
     // Where exports go (<app data>/exports, plan §8.9).
@@ -302,6 +307,8 @@ private:
     // A take's audio at the host's rate for the player; nothing when the file cannot be read. Any thread.
     [[nodiscard]] static std::unique_ptr<TakePlayer::Take> readTake(const juce::File& file, double startSeconds,
                                                                     double hostRate);
+    // overviewPeaks peaks of a take's file, scaled to the loudest; silence when it cannot be read. Any thread.
+    [[nodiscard]] static std::vector<float> readOverview(const juce::File& file);
     void finishListening();
     void onFitJob(const std::string& takeId, const TrackedJob& job);
     void onNotesJob(const std::string& takeId, const TrackedJob& job);
@@ -354,6 +361,8 @@ private:
     // moment, and the window stays responsive meanwhile); a load overtaken by a newer one is dropped.
     juce::ThreadPool loader{juce::ThreadPoolOptions{}.withThreadName("Sideman take loader").withNumberOfThreads(1)};
     std::uint64_t loadGeneration = 0;
+    std::map<std::string, std::vector<float>> overviews; // take id → its card's waveform
+    std::set<std::string> overviewsPending;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     SessionState saved; // what the project holds
     juce::SharedResourcePointer<Preferences> preferences;

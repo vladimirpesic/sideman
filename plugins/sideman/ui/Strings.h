@@ -255,6 +255,7 @@ inline constexpr const char* refineBody =
 inline constexpr const char* refineTip = "Also the way to render a Draft idea in Best.";
 inline constexpr const char* menuDetails = "Details";                             // ui.takes.menuDetails
 inline constexpr const char* menuShow = "Show in folder";                         // ui.takes.menuShow
+inline constexpr const char* moreActions = "More actions";                        // tip.takes.menu (⋯)
 inline constexpr const char* menuRemove = "Remove";                               // ui.takes.menuRemove
 inline constexpr const char* detailsTitle = "Take {n} · {Instrument}";            // ui.takes.detailsTitle
 inline constexpr const char* detailsDescription = "Description: {description}";   // ui.takes.detailsDescription
