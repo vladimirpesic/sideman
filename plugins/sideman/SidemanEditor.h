@@ -34,7 +34,8 @@ public:
     void paint(juce::Graphics& g) override;
     void resized() override;
     // The window's shortcuts while Sideman has the keyboard focus (UX_SPEC §10): Ctrl/Cmd+Enter generates,
-    // Ctrl/Cmd+D opens the description's variations.
+    // Ctrl/Cmd+D opens the description's variations, Esc closes the tour or a slide-over, and the keys no control
+    // used: ←/→ choose a take, N shows or hides its notes.
     bool keyPressed(const juce::KeyPress& key) override;
 
 private:
@@ -78,6 +79,7 @@ private:
     Tour tour;
     juce::TooltipWindow tooltips{this, tooltipDelayMs};
     juce::SharedResourcePointer<Preferences> preferences;
+    juce::SharedResourcePointer<ui::Announcer> announcer;
     bool settingsOpen = false;
     bool guideOpen = false;
     static constexpr int tooltipDelayMs = 600; // UX_SPEC §8

@@ -295,6 +295,14 @@ Result<std::vector<ReaperTrack>> ReaperBridge::tracks() const
     return found;
 }
 
+std::optional<double> ReaperBridge::projectLength() const
+{
+    if (!attached() || api->GetProjectLength == nullptr)
+        return std::nullopt;
+    const double length = api->GetProjectLength(nullptr);
+    return length > 0.0 ? std::optional(length) : std::nullopt;
+}
+
 Result<ReaperSection> ReaperBridge::section(double longestSeconds) const
 {
     if (const auto ready = usable(api->features.grab); !ready.ok())

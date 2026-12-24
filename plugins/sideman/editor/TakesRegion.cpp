@@ -199,6 +199,35 @@ public:
         refreshNotes();
         setTooltip(missing ? utf8(strings::errors::takeAudioMissing)
                            : ui::tooltipText(strings::tips::card).replace("{n}", juce::String(index)) + "\n" + caption);
+        // What a screen reader reads for the card (UX_SPEC §11).
+        const auto& all = owner.session.takes();
+        if (const auto take = std::ranges::find(all, id, &TakeInfo::id); take != all.end())
+        {
+            const char* notesWords = strings::a11y::noNotesState;
+            switch (owner.session.notesState(id))
+            {
+            case Session::NotesState::ready:
+                notesWords = strings::a11y::notesReadyState;
+                break;
+            case Session::NotesState::writing:
+                notesWords = strings::a11y::notesWritingState;
+                break;
+            case Session::NotesState::failed:
+                notesWords = strings::a11y::notesFailedState;
+                break;
+            case Session::NotesState::notWritten:
+            case Session::NotesState::unavailable:
+                break;
+            }
+            setDescription(
+                utf8(strings::a11y::card)
+                    .replace("{instrument}", instrument)
+                    .replace("{quality}", qualityName(take->quality))
+                    .replace("{length}", ui::minutesAndSeconds(take->lengthSeconds))
+                    .replace("{notes}", utf8(notesWords))
+                    .replace("{selected}", utf8(owner.session.activeTake() == id ? strings::a11y::selected
+                                                                                 : strings::a11y::notSelected)));
+        }
         repaint();
     }
 
@@ -302,6 +331,11 @@ public:
         if (key.getTextCharacter() == 'n' || key.getTextCharacter() == 'N')
         {
             owner.notesChipClicked(id); // N: the ♪ chip's click
+            return true;
+        }
+        if (key == juce::KeyPress('c', juce::ModifierKeys::commandModifier, 0))
+        {
+            owner.copyDescription(id); // Ctrl/Cmd+C copies the take's description (UX_SPEC §10)
             return true;
         }
         return false;
@@ -555,6 +589,7 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
     , fitAll(ui::SidemanButton::Kind::text, {})
     , muted(ui::SidemanButton::Kind::secondary, utf8(strings::tips::mutedBadge), ui::tokens::icons::muted)
     , compare(utf8(strings::editor::compare))
+    , knownTakes(songSession.takes().size())
 {
     compare.setTooltip(utf8(strings::editor::compare) + "\n" + utf8(strings::editor::compareBody));
     compare.onChange(
@@ -621,6 +656,11 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
     tray.setWantsKeyboardFocus(false);
     addAndMakeVisible(tray);
     place.setSmall(true);
+    for (const auto& take : session.takes())
+    {
+        if (session.notesState(take.id) == Session::NotesState::ready)
+            notesAnnounced.insert(take.id);
+    }
     session.changes().addChangeListener(this);
     playback->sendInitialUpdate();
     rebuild();
@@ -644,6 +684,7 @@ void TakesRegion::timerCallback()
 
 void TakesRegion::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
 {
+    announceChanges();
     rebuild();
     if (const auto failed = session.takeNotesFailure())
     {
@@ -654,6 +695,27 @@ void TakesRegion::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
             const auto number = static_cast<int>(found - all.begin()) + 1;
             showBanner(utf8(strings::errors::notesFailed).replace("{n}", juce::String(number)));
         }
+    }
+}
+
+void TakesRegion::announceChanges()
+{
+    // Takes that arrived, and notes that are ready (UX_SPEC §9.5).
+    const auto& all = session.takes();
+    if (all.size() > knownTakes)
+    {
+        const auto added = all.size() - knownTakes;
+        announcer->say(added == 1 ? utf8(strings::a11y::takeReady)
+                                  : utf8(strings::a11y::takesReady).replace("{count}", juce::String(added)));
+    }
+    knownTakes = all.size();
+    for (std::size_t i = 0; i < all.size(); ++i)
+    {
+        const bool ready = session.notesState(all[i].id) == Session::NotesState::ready;
+        if (ready && notesAnnounced.insert(all[i].id).second)
+            announcer->say(utf8(strings::a11y::notesReady).replace("{n}", juce::String(i + 1)));
+        if (!ready)
+            notesAnnounced.erase(all[i].id);
     }
 }
 
@@ -692,6 +754,7 @@ void TakesRegion::deleteTake(const std::string& id, int number)
     if (!removed)
         return;
     // Undo for 10 s (UX_SPEC §6.9).
+    announcer->say(utf8(strings::a11y::deleted).replace("{n}", juce::String(number)));
     toast.show(
         utf8(strings::editor::takeDeleted).replace("{n}", juce::String(number)), utf8(strings::editor::undo),
         [this, taken = *removed] { session.restoreTake(taken); }, ui::Toast::longMs);
@@ -755,8 +818,26 @@ void TakesRegion::stepSelection(int delta)
     {
         cardClicked(all[static_cast<std::size_t>(next)].id);
         reveal(static_cast<std::size_t>(next));
-        cards[static_cast<std::size_t>(next)]->grabKeyboardFocus();
+        if (auto& card = *cards[static_cast<std::size_t>(next)]; card.isShowing())
+            card.grabKeyboardFocus();
     }
+}
+
+bool TakesRegion::selectNeighbour(int delta)
+{
+    if (cards.empty())
+        return false;
+    stepSelection(delta);
+    return true;
+}
+
+bool TakesRegion::toggleSelectedNotes()
+{
+    const auto& all = session.takes();
+    if (std::ranges::find(all, session.activeTake(), &TakeInfo::id) == all.end())
+        return false;
+    notesChipClicked(session.activeTake());
+    return true;
 }
 
 void TakesRegion::moveCard(const std::string& id, int delta)
@@ -883,6 +964,7 @@ void TakesRegion::placeTake(const std::string& id, int number)
         return;
     }
     toast.show(utf8(strings::editor::takePlaced).replace("{n}", juce::String(number)));
+    announcer->say(utf8(strings::a11y::placed).replace("{n}", juce::String(number)));
 }
 
 void TakesRegion::showDetails(const std::string& id, int number, juce::Component& card)

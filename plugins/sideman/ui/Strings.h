@@ -206,6 +206,7 @@ inline constexpr const char* cancel = "Cancel";                      // ui.commo
 inline constexpr const char* tryAgain = "Try again";                 // ui.common.tryAgain
 inline constexpr const char* replace = "Replace";                    // ui.song.replace
 inline constexpr const char* keyUnknown = "Key ?";                   // ui.song.keyUnknown
+inline constexpr const char* songRange = "{start}–{end}";            // ui.song.range
 inline constexpr const char* counter = "{count} / 400";              // ui.describe.counter
 inline constexpr const char* quality = "Quality";                    // ui.generate.quality
 #if defined(__APPLE__)
@@ -418,6 +419,27 @@ inline constexpr const char* variationsNeedChips =
     "Variations need a description with chips. Pick a suggestion first."; // ui.describe.variationsNeedChips
 } // namespace describe
 
+// Screen-reader announcements and read-aloud values (UX_SPEC §9.5, §11).
+namespace a11y
+{
+inline constexpr const char* analysisDone =
+    "Sideman finished listening: {bpm} BPM, {metre}, {key}.";     // a11y.analysisDone
+inline constexpr const char* takesReady = "{count} takes ready."; // a11y.takesReady
+inline constexpr const char* takeReady = "Take ready.";
+inline constexpr const char* notesReady = "Notes ready for Take {n}.";                       // a11y.notesReady
+inline constexpr const char* downloadDone = "The sound engine is ready.";                    // a11y.downloadDone
+inline constexpr const char* placed = "Take {n} placed on this track.";                      // a11y.placed
+inline constexpr const char* deleted = "Take {n} deleted. Press Ctrl/Cmd+Z to undo.";        // a11y.deleted
+inline constexpr const char* song = "Song from {start} to {end}, {bpm} BPM, {metre}, {key}"; // the song card's value
+inline constexpr const char* card = "{instrument}, quality {quality}, {length}, {notes}, {selected}"; // a take card's
+inline constexpr const char* selected = "selected";
+inline constexpr const char* notSelected = "not selected";
+inline constexpr const char* notesReadyState = "notes ready";
+inline constexpr const char* notesWritingState = "notes being written";
+inline constexpr const char* notesFailedState = "notes failed";
+inline constexpr const char* noNotesState = "no notes";
+} // namespace a11y
+
 // Tooltips of the catalogue (UX_SPEC §8): a title, a body and, for some, a tip line. Every interactive control has one,
 // also used as its accessible description.
 struct Tooltip
@@ -461,6 +483,11 @@ inline constexpr Tooltip drop{.title = "Drop a bounce",
                               .body = "Drop an audio file of your song: WAV, AIFF, FLAC, MP3 or OGG.",
                               .hint =
                                   "Use at least 10 seconds; 30 seconds or more gives the best fit."}; // tip.listen.drop
+inline constexpr Tooltip songWaveform{.title = "Your song",
+                                      .body = "{length} of your song, {source}."}; // tip.song.waveform
+inline constexpr const char* sourceGrab = "grabbed from {tracks}"; // how the song was captured (UX_SPEC §6.5)
+inline constexpr const char* sourceListen = "listened while playing";
+inline constexpr const char* sourceDrop = "dropped file {name}";
 inline constexpr Tooltip replace{
     .title = "Replace the song",
     .body = "Capture a different section of your song. Your takes are kept."}; // tip.song.replace

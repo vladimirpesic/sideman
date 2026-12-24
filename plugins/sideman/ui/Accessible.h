@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <deque>
 #include <functional>
 #include <utility>
 
@@ -27,5 +28,40 @@ public:
 
 private:
     std::function<bool()> isChecked;
+};
+
+// Polite screen-reader announcements (UX_SPEC §9.5): never more than one every 2 seconds; a later one waits its turn.
+// Shared by the window's regions (juce::SharedResourcePointer). Message thread only.
+class Announcer final : private juce::Timer
+{
+public:
+    static constexpr int intervalMs = 2000;
+
+    void say(const juce::String& text)
+    {
+        if (text.isEmpty())
+            return;
+        waiting.push_back(text);
+        if (!isTimerRunning())
+            next();
+    }
+
+private:
+    void timerCallback() override { next(); }
+
+    void next()
+    {
+        if (waiting.empty())
+        {
+            stopTimer();
+            return;
+        }
+        juce::AccessibilityHandler::postAnnouncement(waiting.front(),
+                                                     juce::AccessibilityHandler::AnnouncementPriority::medium);
+        waiting.pop_front();
+        startTimer(intervalMs);
+    }
+
+    std::deque<juce::String> waiting;
 };
 } // namespace sideman::ui

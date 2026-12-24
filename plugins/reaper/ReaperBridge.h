@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -93,6 +94,8 @@ public:
 
     [[nodiscard]] Result<std::vector<ReaperTrack>> tracks() const;
     [[nodiscard]] Result<ReaperSection> section(double longestSeconds) const;
+    // The project's length in seconds (the song card's position bar), when REAPER reports it.
+    [[nodiscard]] std::optional<double> projectLength() const;
     // The tracks mixed to stereo over the section (CreateTrackAudioAccessor, GetAudioAccessorSamples).
     [[nodiscard]] Result<GrabbedAudio> readTracks(const std::vector<ReaperTrack>& tracks, const ReaperSection& section,
                                                   int sampleRate) const;

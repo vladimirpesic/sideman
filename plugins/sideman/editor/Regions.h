@@ -4,6 +4,7 @@
 #include "Session.h"
 #include "SidemanCore.h"
 #include "common/Json.h"
+#include "ui/Accessible.h"
 #include "ui/BalanceDots.h"
 #include "ui/Banner.h"
 #include "ui/Buttons.h"
@@ -25,6 +26,7 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -269,6 +271,7 @@ private:
     void showDownloadError();
     [[nodiscard]] bool stripShown() const;
     void paintStrip(juce::Graphics& g) const;
+    void describeSong(const Session::Song& song, Session::SongState before);
 
     Session& session;
     ModelSetup& setup;
@@ -296,6 +299,9 @@ private:
     ui::SongChip style;
     std::unique_ptr<ui::Banner> banner;
     juce::Rectangle<int> waveformArea;
+    std::unique_ptr<juce::Component> wave; // the song's waveform as a control: its tooltip says what it is
+    Session::SongState heardState = Session::SongState::none; // to announce the end of the analysis
+    juce::SharedResourcePointer<ui::Announcer> announcer;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
 
@@ -392,7 +398,7 @@ private:
     void loadSuggestion(std::size_t index);
 
     // Description changes: every one is a step that undo restores.
-    void setDescription(const juce::String& text, std::vector<Session::Chip> chips);
+    void changeDescription(const juce::String& text, std::vector<Session::Chip> chips);
     void typed();
     void toggleChip(std::size_t index);
     void removeChip(std::size_t index);
@@ -518,6 +524,11 @@ public:
     TakesRegion(TakesRegion&&) = delete;
     TakesRegion& operator=(TakesRegion&&) = delete;
 
+    // The window's shortcuts (UX_SPEC §10): ←/→ select the previous or next take (A and B while comparing); N shows
+    // or hides the selected take's notes. False when there is no take.
+    bool selectNeighbour(int delta);
+    bool toggleSelectedNotes();
+
     void paint(juce::Graphics& g) override;
     void paintOverChildren(juce::Graphics& g) override;
     void resized() override;
@@ -528,6 +539,7 @@ private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     // The Press Play hint follows the host's transport.
     void timerCallback() override;
+    void announceChanges();
     void rebuild();
     // Reorder (UX_SPEC §6.9): cards dragged along the tray, onto the trash zone, or out of the window as a WAV.
     bool isInterestedInDragSource(const SourceDetails& details) override;
@@ -580,6 +592,9 @@ private:
     bool overTrash = false;
     bool draggingCard = false;
     juce::Rectangle<int> trashArea;
+    std::size_t knownTakes = 0;           // the takes there were, to announce those that arrive
+    std::set<std::string> notesAnnounced; // takes whose notes are ready and were announced
+    juce::SharedResourcePointer<ui::Announcer> announcer;
     juce::Rectangle<int> headArea; // "Takes" with the count, and the playback controls
     juce::Rectangle<int> footArea; // the Press Play hint, and Place on track or the drag hint
     bool pressPlayShown = false;

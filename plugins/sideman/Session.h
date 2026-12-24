@@ -239,6 +239,9 @@ public:
     // --- takes (Takes) ---
     [[nodiscard]] const std::vector<TakeInfo>& takes() const noexcept { return store.all(); }
 
+    // The project's length in seconds, from REAPER (the song card's position bar).
+    [[nodiscard]] std::optional<double> projectLength() const { return reaper.projectLength(); }
+
     // The tray's "Press Play" hint (UX_SPEC §5.6): shown while there are takes and the DAW has not played since the
     // first ones, once per session.
     [[nodiscard]] bool pressPlayHint();

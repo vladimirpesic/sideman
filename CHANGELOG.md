@@ -217,6 +217,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The header shows the Sideman mark. The Takes tray uses the window's width as designed: "Takes" with the count and
   the playback controls above the cards, and under them "Press Play in your DAW to hear Take n with your song." until
   the DAW first plays, with *Place on track* or the drag hint (P7.6).
+- The song card shows the section's time in the project ("0:12–0:46") over its waveform and its place in the project
+  under it; its tooltip gives the length and how the song was captured (P7.3).
+- Keyboard: ←/→ choose the previous or next take from anywhere their keys are free, N shows or hides the selected
+  take's notes, Esc closes the tour, the guide or Settings, and Ctrl/Cmd+C on a take card copies its description
+  (UX_SPEC §10).
+- Screen readers hear when the song's analysis ends, takes arrive, notes are ready, the sound engine's download is
+  done, and a take is placed or deleted, at most one announcement every two seconds; the song card and the take cards
+  read their details aloud (UX_SPEC §9.5, §11). *More options*' chevron points up while its popover is open.
 
 ### Changed
 

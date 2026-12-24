@@ -121,11 +121,12 @@ public:
     {
         const auto& look = ui::lookOf(*this, &fallbackLook.get());
         const auto& palette = look.palette();
-        if (highlighted || down || hasKeyboardFocus(false))
-        {
-            g.setColour(palette.surface2);
-            g.fillRoundedRectangle(getLocalBounds().toFloat(), ui::tokens::radius::small);
-        }
+        // A bordered box, brighter under the pointer, with the focus ring in the accent colour.
+        const auto box = getLocalBounds().toFloat().reduced(0.5f);
+        g.setColour(highlighted || down ? palette.surface2.brighter(0.08f) : palette.surface2);
+        g.fillRoundedRectangle(box, ui::tokens::radius::small);
+        g.setColour(hasKeyboardFocus(false) ? palette.accent : palette.hairline);
+        g.drawRoundedRectangle(box, ui::tokens::radius::small, hasKeyboardFocus(false) ? 2.0f : 1.0f);
         juce::AttributedString rich;
         const juce::Font body(look.typography().font(ui::tokens::type::body));
         const juce::Font strong(look.typography().font(ui::tokens::type::bodyStrong));
@@ -137,7 +138,7 @@ public:
                         phrases[i].changed ? palette.accentText : palette.textPrimary);
         }
         rich.setWordWrap(juce::AttributedString::byWord);
-        rich.draw(g, getLocalBounds().reduced(8, 4).toFloat());
+        rich.draw(g, getLocalBounds().reduced(12, 8).toFloat());
     }
 
 private:
@@ -150,8 +151,9 @@ class VariationsPopover final : public juce::Component
 {
 public:
     static constexpr int width = 380;
-    static constexpr int rowHeight = 44;
-    static constexpr int padding = 10;
+    static constexpr int rowHeight = 48;
+    static constexpr int rowGap = 8;
+    static constexpr int padding = 12;
     static constexpr int titleHeight = 22;
 
     using Choose = std::function<void(const std::vector<description::VariationPhrase>&)>;
@@ -169,7 +171,7 @@ public:
             addAndMakeVisible(row);
         }
         setTitle(utf8(strings::describe::variationsTitle));
-        const int body = rows.empty() ? rowHeight : static_cast<int>(rows.size()) * rowHeight;
+        const int body = rows.empty() ? rowHeight : static_cast<int>(rows.size()) * (rowHeight + rowGap);
         setSize(width, padding + titleHeight + body + padding);
     }
 
@@ -177,8 +179,8 @@ public:
     {
         const auto& look = ui::lookOf(*this, &fallbackLook.get());
         auto area = getLocalBounds().reduced(padding);
-        g.setColour(look.palette().textSecondary);
-        g.setFont(juce::Font(look.typography().font(ui::tokens::type::captionStrong)));
+        g.setColour(look.palette().textPrimary);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::bodyStrong)));
         g.drawText(utf8(strings::describe::variationsTitle), area.removeFromTop(titleHeight),
                    juce::Justification::centredLeft);
         if (rows.empty())
@@ -194,7 +196,10 @@ public:
         auto area = getLocalBounds().reduced(padding);
         area.removeFromTop(titleHeight);
         for (auto& row : rows)
+        {
             row->setBounds(area.removeFromTop(rowHeight));
+            area.removeFromTop(rowGap);
+        }
     }
 
 private:
@@ -727,12 +732,12 @@ void DescribeRegion::loadSuggestion(std::size_t index)
         return;
     const auto suggestion = suggestions[index];
     loadedCaption = suggestion.caption;
-    setDescription(utf8(suggestion.caption), suggestion.chips);
+    changeDescription(utf8(suggestion.caption), suggestion.chips);
 }
 
 void DescribeRegion::loadText(const juce::String& text)
 {
-    setDescription(text, {});
+    changeDescription(text, {});
     adoptFor = session.description();
     requestCheck();
 }
@@ -912,7 +917,7 @@ void DescribeRegion::applyFix(int hintIndex, int fixIndex)
     auto chips = session.chips();
     std::erase_if(chips, [&changed](const Session::Chip& chip)
                   { return chip.on && !description::contains(changed, utf8(chip.phrase)); });
-    setDescription(changed, std::move(chips));
+    changeDescription(changed, std::move(chips));
 }
 
 void DescribeRegion::dismiss(int hintIndex)
@@ -944,7 +949,7 @@ void DescribeRegion::restore(const Snapshot& snapshot)
     startTimer(ui::tokens::timing::checkDebounceMs);
 }
 
-void DescribeRegion::setDescription(const juce::String& text, std::vector<Session::Chip> chips)
+void DescribeRegion::changeDescription(const juce::String& text, std::vector<Session::Chip> chips)
 {
     remember();
     typingSince = -1.0;
@@ -1022,7 +1027,7 @@ void DescribeRegion::toggleChip(std::size_t index)
         text = back;
     }
     chip.on = !chip.on;
-    setDescription(text, std::move(chips));
+    changeDescription(text, std::move(chips));
 }
 
 void DescribeRegion::removeChip(std::size_t index)
@@ -1034,7 +1039,7 @@ void DescribeRegion::removeChip(std::size_t index)
     if (chips[index].on)
         text = description::remove(text, utf8(chips[index].phrase));
     chips.erase(chips.begin() + static_cast<std::ptrdiff_t>(index));
-    setDescription(text, std::move(chips));
+    changeDescription(text, std::move(chips));
 }
 
 std::vector<std::string> DescribeRegion::alternativesFor(const Session::Chip& chip) const
@@ -1091,7 +1096,7 @@ void DescribeRegion::replaceChip(std::size_t index, const std::string& phrase, c
     if (chips[index].on)
         text = description::replace(text, utf8(phrase), utf8(replacement));
     chips[index].phrase = replacement;
-    setDescription(text, std::move(chips));
+    changeDescription(text, std::move(chips));
 }
 
 void DescribeRegion::openMenu(int dimension)
@@ -1149,7 +1154,7 @@ void DescribeRegion::togglePhrase(const std::string& phrase, int dimension)
                          .alternatives = {},
                          .slot = -1});
     }
-    setDescription(text, std::move(chips));
+    changeDescription(text, std::move(chips));
 }
 
 void DescribeRegion::showVariations()
@@ -1180,7 +1185,7 @@ void DescribeRegion::showVariations()
                                  .alternatives = {},
                                  .slot = -1});
             }
-            self->setDescription(description::tidy(parts.joinIntoString(", ")), std::move(chips));
+            self->changeDescription(description::tidy(parts.joinIntoString(", ")), std::move(chips));
         });
     juce::CallOutBox::launchAsynchronously(std::move(popover), variations.getScreenBounds(), nullptr);
 }

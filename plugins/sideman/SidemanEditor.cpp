@@ -153,6 +153,26 @@ bool SidemanEditor::keyPressed(const juce::KeyPress& key)
         describe.showVariations();
         return true;
     }
+    // Esc closes the topmost of the tour and the slide-overs (popovers and menus close themselves).
+    if (key == juce::KeyPress::escapeKey)
+    {
+        if (tour.running())
+            tour.stop();
+        else if (guideOpen)
+            showGuide(false);
+        else if (settingsOpen)
+            showSettings(false);
+        else
+            return false;
+        return true;
+    }
+    // Keys that reach the window come from controls that do not use them: ←/→ choose a take, N shows its notes.
+    if (key == juce::KeyPress::leftKey || key == juce::KeyPress::rightKey)
+        return takes.selectNeighbour(key == juce::KeyPress::leftKey ? -1 : 1);
+    if (key.getModifiers().isAnyModifierKeyDown())
+        return false;
+    if (key.getTextCharacter() == 'n' || key.getTextCharacter() == 'N')
+        return takes.toggleSelectedNotes();
     return false;
 }
 
@@ -213,7 +233,7 @@ void SidemanEditor::showGuide(bool show)
         toast.toFront(false);
         guide.focusClose();
     }
-    else
+    else if (guideButton.isShowing())
     {
         guideButton.grabKeyboardFocus(); // focus returns to the opening control (UX_SPEC §3.3)
     }
@@ -270,6 +290,7 @@ void SidemanEditor::changeListenerCallback(juce::ChangeBroadcaster* source)
     if (const auto done = setup.takeCompletion())
     {
         const juce::File folder(juce::String(done->folder));
+        announcer->say(utf8(strings::a11y::downloadDone));
         toast.show(utf8(strings::download::done)
                        .replace("{size}", ui::sizeText(done->bytes))
                        .replace("{path}", folder.getFullPathName()),

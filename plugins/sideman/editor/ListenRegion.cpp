@@ -71,6 +71,23 @@ std::pair<juce::String, juce::String> downloadError(const std::string& code, con
 }
 } // namespace
 
+namespace
+{
+// The song's waveform as a control (UX_SPEC §6.5): it takes the focus and says what the song is; ListenRegion draws it.
+class SongWave final
+    : public juce::Component
+    , public juce::SettableTooltipClient
+{
+public:
+    SongWave()
+    {
+        setWantsKeyboardFocus(true);
+        setTitle(juce::String::fromUTF8(strings::tips::songWaveform.title));
+        setTooltip(getTitle()); // the song's length and source join it once there is a song
+    }
+};
+} // namespace
+
 ListenRegion::ListenRegion(Session& songSession, ModelSetup& modelSetup)
     : session(songSession)
     , setup(modelSetup)
@@ -150,6 +167,8 @@ ListenRegion::ListenRegion(Session& songSession, ModelSetup& modelSetup)
     for (auto* component : std::initializer_list<juce::Component*>{
              &stripAction, &grab, &listen, &stopListening, &cancelListening, &replace, &tempo, &metre, &key, &style})
         addChildComponent(component);
+    wave = std::make_unique<SongWave>();
+    addChildComponent(*wave);
     session.changes().addChangeListener(this);
     setup.changes().addChangeListener(this);
     update();
@@ -376,6 +395,35 @@ void ListenRegion::openSetupGuide()
     resized();
 }
 
+// The song card's tooltip and the song as screen readers hear it, and the end of the analysis (UX_SPEC §6.5, §9.5,
+// §11).
+void ListenRegion::describeSong(const Session::Song& song, Session::SongState before)
+{
+    juce::String source = utf8(strings::tips::sourceDrop).replace("{name}", juce::String(song.name));
+    if (song.source == "grab")
+        source = utf8(strings::tips::sourceGrab).replace("{tracks}", juce::String(song.name));
+    else if (song.source == "listen")
+        source = utf8(strings::tips::sourceListen);
+    const auto metreText = juce::String(song.signature.numerator) + "/" + juce::String(song.signature.denominator);
+    const auto keyWords = song.keyscale ? keyText(*song.keyscale) : utf8(strings::editor::keyUnknown);
+    wave->setDescription(utf8(strings::a11y::song)
+                             .replace("{start}", ui::minutesAndSeconds(song.startSeconds))
+                             .replace("{end}", ui::minutesAndSeconds(song.startSeconds + song.durationSeconds))
+                             .replace("{bpm}", juce::String(juce::roundToInt(song.bpm)))
+                             .replace("{metre}", metreText)
+                             .replace("{key}", keyWords));
+    if (before == Session::SongState::analysing && song.state == Session::SongState::ready)
+        announcer->say(utf8(strings::a11y::analysisDone)
+                           .replace("{bpm}", juce::String(juce::roundToInt(song.bpm)))
+                           .replace("{metre}", metreText)
+                           .replace("{key}", keyWords));
+    if (auto* tip = dynamic_cast<juce::SettableTooltipClient*>(wave.get()))
+        tip->setTooltip(utf8(strings::tips::songWaveform.title) + "\n"
+                        + utf8(strings::tips::songWaveform.body)
+                              .replace("{length}", ui::minutesAndSeconds(song.durationSeconds))
+                              .replace("{source}", source));
+}
+
 void ListenRegion::update()
 {
     const auto& song = session.song();
@@ -394,12 +442,14 @@ void ListenRegion::update()
     if (auto problem = session.takeListenError())
         showError(*problem, {}, true); // a listen that brought no song offers to listen again
     replace.setVisible(hasSong);
+    wave->setVisible(hasSong);
+    const auto heardBefore = std::exchange(heardState, song.state);
     for (auto* chip : {&tempo, &metre, &key, &style})
         chip->setVisible(hasSong);
     if (hasSong)
     {
-        tempo.setValue(juce::String::fromUTF8("\xe2\x99\xa9 ") + juce::String(juce::roundToInt(song.bpm)),
-                       ui::tokens::icons::tempo);
+        describeSong(song, heardBefore);
+        tempo.setValue(juce::String::fromUTF8("\xe2\x99\xa9 ") + juce::String(juce::roundToInt(song.bpm)));
         metre.setValue(juce::String(song.signature.numerator) + "/" + juce::String(song.signature.denominator));
         if (song.keyscale)
             key.setValue(keyText(*song.keyscale));
@@ -634,13 +684,26 @@ void ListenRegion::paint(juce::Graphics& g)
         g.drawText(utf8(strings::editor::drop), area, juce::Justification::centredLeft);
         return;
     }
-    // The song card: the captured section's waveform.
-    const auto box = waveformArea.toFloat();
+    // The song card (UX_SPEC §6.5): the captured section's waveform, its time in the project at the top left, and
+    // under it the section's place in the project.
+    auto box = waveformArea.toFloat();
+    auto bar = box.removeFromBottom(2.0f);
+    box.removeFromBottom(2.0f);
     g.setColour(palette.surface2);
-    g.fillRoundedRectangle(box, ui::tokens::radius::small);
+    g.fillRoundedRectangle(bar, 1.0f);
+    const double end = song.startSeconds + song.durationSeconds;
+    const double project = std::max(session.projectLength().value_or(0.0), end);
+    if (project > 0.0)
+    {
+        g.setColour(palette.accent);
+        g.fillRoundedRectangle(
+            bar.withX(bar.getX() + (static_cast<float>(song.startSeconds / project) * bar.getWidth()))
+                .withWidth(std::max(2.0f, static_cast<float>(song.durationSeconds / project) * bar.getWidth())),
+            1.0f);
+    }
     if (!song.overview.empty())
     {
-        g.setColour(palette.accent.withAlpha(0.8f));
+        g.setColour(palette.accentText);
         const auto columns = static_cast<int>(box.getWidth());
         for (int x = 0; x < columns; ++x)
         {
@@ -651,6 +714,17 @@ void ListenRegion::paint(juce::Graphics& g)
             g.fillRect(box.getX() + static_cast<float>(x), box.getCentreY() - half, 1.0f, std::max(1.0f, half * 2.0f));
         }
     }
+    const juce::Font small(look.typography().font(ui::tokens::type::caption).withHeight(11.0f));
+    const auto range = utf8(strings::editor::songRange)
+                           .replace("{start}", ui::minutesAndSeconds(song.startSeconds))
+                           .replace("{end}", ui::minutesAndSeconds(end));
+    const auto label = juce::Rectangle<float>(box.getX() + 6.0f, box.getY() + 2.0f,
+                                              juce::GlyphArrangement::getStringWidth(small, range) + 8.0f, 15.0f);
+    g.setColour(palette.background.withAlpha(0.7f));
+    g.fillRoundedRectangle(label, 4.0f);
+    g.setColour(palette.textSecondary);
+    g.setFont(small);
+    g.drawText(range, label, juce::Justification::centred);
     if (song.state == Session::SongState::analysing || song.cutAtLimit)
     {
         g.setColour(palette.textSecondary);
@@ -695,22 +769,22 @@ void ListenRegion::paintListening(juce::Graphics& g, juce::Rectangle<int> area) 
         const auto elapsed = ui::minutesAndSeconds(session.listenedSeconds());
         g.setFont(body);
         const int elapsedWidth = static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(body, "00:00")));
-        auto wave = row.withTrimmedRight(elapsedWidth + gap).toFloat();
+        auto live = row.withTrimmedRight(elapsedWidth + gap).toFloat();
         g.setColour(palette.textPrimary);
         g.drawText(elapsed, row.withLeft(row.getRight() - elapsedWidth), juce::Justification::centredRight);
         g.setColour(palette.surface2);
-        g.fillRoundedRectangle(wave, ui::tokens::radius::small);
+        g.fillRoundedRectangle(live, ui::tokens::radius::small);
         const auto peaks = session.livePeaks();
         const double full = SongRecorder::longestSeconds * SongRecorder::peaksPerSecond;
-        const auto columns = static_cast<int>(wave.getWidth());
+        const auto columns = static_cast<int>(live.getWidth());
         g.setColour(palette.accent.withAlpha(0.8f));
         for (int x = 0; x < columns; ++x)
         {
             const auto index = static_cast<std::size_t>(static_cast<double>(x) / columns * full);
             if (index >= peaks.size())
                 break;
-            const float half = std::min(1.0f, peaks[index]) * (wave.getHeight() / 2.0f - 2.0f);
-            g.fillRect(wave.getX() + static_cast<float>(x), wave.getCentreY() - half, 1.0f,
+            const float half = std::min(1.0f, peaks[index]) * (live.getHeight() / 2.0f - 2.0f);
+            g.fillRect(live.getX() + static_cast<float>(x), live.getCentreY() - half, 1.0f,
                        std::max(1.0f, half * 2.0f));
         }
     }
@@ -765,6 +839,7 @@ void ListenRegion::resized()
     auto card = area.withTrimmedRight(replace.idealWidth() + gap);
     auto chips = card.removeFromBottom(ui::SongChip::idealHeight());
     waveformArea = card.reduced(0, 4);
+    wave->setBounds(waveformArea);
     for (auto* chip : {&tempo, &metre, &key, &style})
     {
         chip->setBounds(chips.removeFromLeft(chip->getWidth()));

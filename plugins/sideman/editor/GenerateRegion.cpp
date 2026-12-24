@@ -141,8 +141,9 @@ class OptionsPopover final
     , private juce::ChangeListener
 {
 public:
-    explicit OptionsPopover(Session& songSession)
+    OptionsPopover(Session& songSession, std::function<void()> whenClosed)
         : session(songSession)
+        , closed(std::move(whenClosed))
         , performance(utf8(strings::editor::performance),
                       {utf8(strings::editor::newEachTime), utf8(strings::editor::keep)},
                       ui::SegmentedControl::Size::small)
@@ -169,7 +170,12 @@ public:
         setSize(optionsWidth, optionsHeight);
     }
 
-    ~OptionsPopover() override { session.changes().removeChangeListener(this); }
+    ~OptionsPopover() override
+    {
+        session.changes().removeChangeListener(this);
+        if (closed)
+            closed();
+    }
 
     OptionsPopover(const OptionsPopover&) = delete;
     OptionsPopover& operator=(const OptionsPopover&) = delete;
@@ -219,6 +225,7 @@ private:
     }
 
     Session& session;
+    std::function<void()> closed; // More options' chevron turns back
     ui::SegmentedControl performance;
     ui::SidemanButton reset;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
@@ -422,8 +429,16 @@ void GenerateRegion::update()
 
 void GenerateRegion::showOptions()
 {
-    juce::CallOutBox::launchAsynchronously(std::make_unique<OptionsPopover>(session), options.getScreenBounds(),
-                                           nullptr);
+    // The chevron points up while the popover is open.
+    options.setTrailingFlipped(true);
+    juce::CallOutBox::launchAsynchronously(
+        std::make_unique<OptionsPopover>(session,
+                                         [safe = juce::Component::SafePointer<GenerateRegion>(this)]
+                                         {
+                                             if (auto* self = safe.getComponent())
+                                                 self->options.setTrailingFlipped(false);
+                                         }),
+        options.getScreenBounds(), nullptr);
 }
 
 void GenerateRegion::askForSketch()
@@ -511,16 +526,19 @@ void GenerateRegion::paint(juce::Graphics& g)
     if (quality.isVisible() && labelled)
     {
         // The controls' labels, left of their segments.
+        const juce::Font labels(look.typography().font(ui::tokens::type::captionStrong));
         g.setColour(look.palette().textSecondary);
-        g.setFont(juce::Font(look.typography().font(ui::tokens::type::captionStrong)));
+        g.setFont(labels);
         for (const auto& [control, label] :
              {std::pair<const ui::SegmentedControl*, const char*>{&quality, strings::editor::quality},
               std::pair<const ui::SegmentedControl*, const char*>{&takes, strings::editor::takes},
               std::pair<const ui::SegmentedControl*, const char*>{&length, strings::editor::length}})
         {
-            if (control->isVisible())
-                g.drawText(utf8(label), control->getBounds().withRightX(control->getX() - labelGap).withX(0),
-                           juce::Justification::centredRight);
+            if (!control->isVisible())
+                continue;
+            const auto width = static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(labels, utf8(label))));
+            g.drawText(utf8(label), control->getBounds().withX(control->getX() - labelGap - width).withWidth(width),
+                       juce::Justification::centredRight);
         }
     }
     g.setFont(caption);

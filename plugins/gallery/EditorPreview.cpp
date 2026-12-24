@@ -7,12 +7,15 @@
 //   … --settings                           opens Settings first
 //   … --guide                              opens the "How to describe a part" guide first
 //   … --takes FOLDER                       restores the WAV files in FOLDER as takes (the first one selected)
+//   … --song WAV                           restores WAV as the song, at 100 BPM in 4/4, E minor (the song card)
 
 #include "SidemanProcessor.h"
+#include "common/Json.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace
@@ -55,8 +58,15 @@ public:
         window->setResizable(true, false);
         window->centreWithSize(window->getWidth(), window->getHeight());
         window->setVisible(true);
-        if (const auto takesAt = arguments.indexOf("--takes"); takesAt >= 0)
-            restoreTakes(juce::File::getCurrentWorkingDirectory().getChildFile(arguments[takesAt + 1].unquoted()));
+        const auto argument = [&arguments](const char* name) -> std::optional<juce::File>
+        {
+            const auto at = arguments.indexOf(name);
+            if (at < 0)
+                return std::nullopt;
+            return juce::File::getCurrentWorkingDirectory().getChildFile(arguments[at + 1].unquoted());
+        };
+        if (const auto takes = argument("--takes"), song = argument("--song"); takes || song)
+            restore(takes, song);
         if (arguments.contains("--settings"))
         {
             if (auto* settings = findButton(*window->getContentComponent(), "Settings"))
@@ -94,10 +104,13 @@ public:
     void systemRequestedQuit() override { quit(); }
 
 private:
-    // Each WAV in `folder` as a take of its file's name (an instrument), as a saved project would bring them back.
-    void restoreTakes(const juce::File& folder)
+    // Each WAV in `folder` as a take of its file's name (an instrument), and `song` as the song, as a saved project
+    // would bring them back.
+    void restore(const std::optional<juce::File>& folder, const std::optional<juce::File>& song)
     {
-        auto files = folder.findChildFiles(juce::File::findFiles, false, "*.wav");
+        juce::Array<juce::File> files;
+        if (folder)
+            files = folder->findChildFiles(juce::File::findFiles, false, "*.wav");
         files.sort();
         sideman::SessionState state{.projectId = "editor-preview",
                                     .songJson = std::nullopt,
@@ -128,6 +141,28 @@ private:
         }
         if (!state.takes.empty())
             state.activeTakeId = state.takes.front().id;
+        if (song)
+        {
+            const auto reader = std::unique_ptr<juce::AudioFormatReader>(formats().createReaderFor(*song));
+            const double seconds =
+                reader != nullptr ? static_cast<double>(reader->lengthInSamples) / reader->sampleRate : 0.0;
+            const sideman::json::Writer writer;
+            auto root = writer.root();
+            root.set("file", song->getFullPathName().toStdString())
+                .set("source", "file")
+                .set("name", song->getFileName().toStdString())
+                .set("start_s", 0.0)
+                .set("duration_s", seconds)
+                .set("bpm", 100.0)
+                .set("numerator", 4)
+                .set("denominator", 4)
+                .set("keyscale", "E minor")
+                .set("key_confidence", 0.9)
+                .set("caption", "melodic, bright synth-pop")
+                .set("instrument", "bass");
+            root.setArray("genres").append("synth-pop");
+            state.songJson = writer.toString();
+        }
         processor->model().restore(state);
     }
 

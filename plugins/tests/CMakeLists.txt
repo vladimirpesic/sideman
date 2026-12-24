@@ -275,6 +275,7 @@ if(SIDEMAN_BUILD_PLUGINS)
         PREFIX editor
         SOURCES
             editor/DescriptionTextTests.cpp
+            editor/ShortcutTests.cpp
             editor/TooltipCoverageTests.cpp
             support/GuiTestSession.cpp
             ${SIDEMAN_PLUGIN_SOURCES}
