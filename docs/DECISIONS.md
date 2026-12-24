@@ -1823,3 +1823,17 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   it says "Sideman can delete {component} once it has finished writing the part. Try again then." That message is not
   in UX_SPEC; the owner checks it.
 - **Consequences:** deleting never breaks another component; the next take that needs the set downloads it again.
+
+## ADR-068: Chips from the description check; Grab's tracks with the song
+
+- **Date:** 2026-12-24 · **Status:** accepted · **Tasks:** P7.4, P7.2
+- **Context:** UX_SPEC §6.7 shows a description's phrases as chips, with their dimension, also for a description that
+  did not come from a suggestion (typed, restored, from the guide). UX_SPEC §6.2 keeps the tracks ticked for Grab
+  with the project.
+- **Decision:** `POST /v1/prompts/check` also returns `chips`: each comma-separated phrase of at most five words whose
+  dimension the vocabulary recognises (the instrument's menu phrases first), with its span. Suggestions keep their
+  own chips and alternatives; chips found by the check take their alternatives from the guide's menus. The ticked
+  tracks are kept as REAPER track GUIDs in the project's song JSON (`grab_tracks`), like the description and the
+  settings, so the plugin state stays at version 2; without the field Grab reads every unmuted track as before.
+- **Consequences:** the plugin and the balance dots read phrases with the same vocabulary, and no vocabulary ships
+  in the plugin. Older projects open unchanged.
