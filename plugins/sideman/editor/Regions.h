@@ -276,6 +276,7 @@ private:
     void paintStrip(juce::Graphics& g) const;
     void describeSong(const Session::Song& song, Session::SongState before);
     void showChipWarnings(const Session::Song& song);
+    void showTrackPicker();
     // What Grab from project would read, under its button (UX_SPEC §6.2); true when it changed.
     bool updateGrabCaption();
 
@@ -294,6 +295,7 @@ private:
     std::string bannerFor; // the error the download banner shows
     juce::Rectangle<int> stripArea;
     ui::SidemanButton grab;
+    ui::SidemanButton pickTracks; // ▾ beside Grab: the tracks Sideman hears (REAPER)
     ui::SidemanButton listen;
     ui::SidemanButton stopListening;
     ui::SidemanButton cancelListening;

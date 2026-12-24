@@ -228,7 +228,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The tempo chip warns when the project's tempo is outside 30–300 BPM (Sideman plays at half or double and fits the
   part), and the time signature chip when Sideman plays the metre as another; their tooltips say how (UX_SPEC §6.5).
 - In REAPER a caption under *Grab from project* says what it reads: the time selection, the loop, the first 4 minutes
-  or the whole project, following changes in REAPER (UX_SPEC §6.2).
+  or the whole project, following changes in REAPER; the ▾ beside it opens *Tracks Sideman hears*, where the tracks
+  Grab reads are ticked (muted ones left out until ticked), with *All* and *None*; the choice is kept with the project
+  (UX_SPEC §6.2).
 - The suggestion carousel works from the keyboard: ←/→ move between the cards and turn the page at either end, Home
   and End go to the first and last card; Home and End choose the first and last take in the tray.
 

@@ -101,6 +101,185 @@ std::optional<juce::String> playedMetre(const TimeSignature& signature)
     return juce::String("4/4");
 }
 
+// A track in the track picker: a tick box, the track's number and name, and "(muted)" for a muted track.
+class TrackRow final : public juce::Button
+{
+public:
+    static constexpr int height = 28;
+
+    explicit TrackRow(const Session::GrabTrack& track)
+        : juce::Button(juce::String(track.number) + ". " + juce::String::fromUTF8(track.name.c_str()))
+        , guid(track.guid)
+        , muted(track.muted)
+    {
+        setClickingTogglesState(true);
+        setToggleState(track.chosen, juce::dontSendNotification);
+        setTitle(getButtonText()
+                 + (muted ? " " + juce::String::fromUTF8(strings::editor::trackMuted) : juce::String()));
+        setTooltip(getTitle());
+        setWantsKeyboardFocus(true);
+    }
+
+    [[nodiscard]] const std::string& trackGuid() const noexcept { return guid; }
+
+    void paintButton(juce::Graphics& g, bool highlighted, bool /*down*/) override
+    {
+        const auto& look = ui::lookOf(*this, &fallbackLook.get());
+        const auto& palette = look.palette();
+        auto area = getLocalBounds();
+        if (highlighted || hasKeyboardFocus(false))
+        {
+            g.setColour(palette.surface2);
+            g.fillRoundedRectangle(area.toFloat(), ui::tokens::radius::small / 2.0f);
+        }
+        area.removeFromLeft(4);
+        const auto box = area.removeFromLeft(14).toFloat().withSizeKeepingCentre(14.0f, 14.0f);
+        if (getToggleState())
+        {
+            g.setColour(palette.accentFill);
+            g.fillRoundedRectangle(box, 3.0f);
+            if (auto tick = ui::icon(ui::tokens::icons::check, palette.onAccent))
+                tick->drawWithin(g, box.reduced(2.0f), juce::RectanglePlacement::centred, 1.0f);
+        }
+        else
+        {
+            g.setColour(palette.textSecondary);
+            g.drawRoundedRectangle(box.reduced(0.5f), 3.0f, 1.0f);
+        }
+        area.removeFromLeft(8);
+        const juce::Font caption(look.typography().font(ui::tokens::type::caption));
+        g.setFont(caption);
+        g.setColour(palette.textPrimary);
+        const int nameWidth =
+            std::min(area.getWidth(),
+                     static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(caption, getButtonText()))) + 1);
+        g.drawText(getButtonText(), area.removeFromLeft(nameWidth), juce::Justification::centredLeft, true);
+        if (muted)
+        {
+            g.setColour(palette.textSecondary);
+            g.drawText(" " + juce::String::fromUTF8(strings::editor::trackMuted), area,
+                       juce::Justification::centredLeft, true);
+        }
+    }
+
+private:
+    std::string guid;
+    bool muted = false;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
+
+// The track picker (UX_SPEC §6.2): the project's tracks but Sideman's own, ticked when Grab reads them, and All and
+// None; each change is kept with the project at once.
+class TrackPicker final : public juce::Component
+{
+public:
+    static constexpr int width = 280;
+    static constexpr int padding = 12;
+    static constexpr int titleHeight = 24;
+    static constexpr int listMaxHeight = 200;
+
+    TrackPicker(Session& songSession, const std::vector<Session::GrabTrack>& tracks)
+        : session(songSession)
+        , all(ui::SidemanButton::Kind::text, juce::String::fromUTF8(strings::editor::allTracks))
+        , none(ui::SidemanButton::Kind::text, juce::String::fromUTF8(strings::editor::noTracks))
+    {
+        for (const auto& track : tracks)
+        {
+            auto& row = *rows.emplace_back(std::make_unique<TrackRow>(track));
+            row.onClick = [this]
+            {
+                commit();
+            };
+            list.addAndMakeVisible(row);
+        }
+        all.setTooltip(all.getButtonText());
+        none.setTooltip(none.getButtonText());
+        all.onClick = [this]
+        {
+            tickAll(true);
+        };
+        none.onClick = [this]
+        {
+            tickAll(false);
+        };
+        viewport.setViewedComponent(&list, false);
+        viewport.setScrollBarsShown(true, false);
+        viewport.setWantsKeyboardFocus(false);
+        addAndMakeVisible(viewport);
+        addAndMakeVisible(all);
+        addAndMakeVisible(none);
+        setTitle(juce::String::fromUTF8(strings::editor::pickerTitle));
+        const int listHeight = std::min(listMaxHeight, std::max(1, static_cast<int>(rows.size())) * TrackRow::height);
+        setSize(width, padding + titleHeight + listHeight + 8 + all.idealHeight() + padding);
+    }
+
+    TrackPicker(const TrackPicker&) = delete;
+    TrackPicker& operator=(const TrackPicker&) = delete;
+    TrackPicker(TrackPicker&&) = delete;
+    TrackPicker& operator=(TrackPicker&&) = delete;
+
+    ~TrackPicker() override { viewport.setViewedComponent(nullptr, false); }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& look = ui::lookOf(*this, &fallbackLook.get());
+        g.setColour(look.palette().textPrimary);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::bodyStrong)));
+        g.drawText(getTitle(), getLocalBounds().reduced(padding).withHeight(titleHeight),
+                   juce::Justification::centredLeft);
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced(padding);
+        area.removeFromTop(titleHeight);
+        auto buttons = area.removeFromBottom(all.idealHeight());
+        area.removeFromBottom(8);
+        viewport.setBounds(area);
+        const int listWidth =
+            viewport.getWidth()
+            - (static_cast<int>(rows.size()) * TrackRow::height > area.getHeight() ? viewport.getScrollBarThickness()
+                                                                                   : 0);
+        int y = 0;
+        for (auto& row : rows)
+        {
+            row->setBounds(0, y, listWidth, TrackRow::height);
+            y += TrackRow::height;
+        }
+        list.setSize(listWidth, y);
+        all.setBounds(buttons.removeFromLeft(all.idealWidth()));
+        buttons.removeFromLeft(16);
+        none.setBounds(buttons.removeFromLeft(none.idealWidth()));
+    }
+
+private:
+    void tickAll(bool ticked)
+    {
+        for (auto& row : rows)
+            row->setToggleState(ticked, juce::dontSendNotification);
+        commit();
+    }
+
+    void commit()
+    {
+        std::vector<std::string> chosen;
+        for (const auto& row : rows)
+        {
+            if (row->getToggleState())
+                chosen.push_back(row->trackGuid());
+        }
+        session.setGrabChoice(std::move(chosen));
+    }
+
+    Session& session;
+    std::vector<std::unique_ptr<TrackRow>> rows;
+    juce::Component list;
+    juce::Viewport viewport;
+    ui::SidemanButton all;
+    ui::SidemanButton none;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
+
 // The song's waveform as a control (UX_SPEC §6.5): it takes the focus and says what the song is; ListenRegion draws it.
 class SongWave final
     : public juce::Component
@@ -121,6 +300,7 @@ ListenRegion::ListenRegion(Session& songSession, ModelSetup& modelSetup)
     , setup(modelSetup)
     , stripAction(ui::SidemanButton::Kind::secondary, {})
     , grab(ui::SidemanButton::Kind::primary, utf8(strings::editor::grab), ui::tokens::icons::grab)
+    , pickTracks(ui::SidemanButton::Kind::icon, utf8(strings::editor::pickerTitle), ui::tokens::icons::chevronDown)
     // In REAPER Grab is the primary way in; elsewhere Listen while playing is (UX_SPEC §5.3).
     , listen(songSession.canGrab() ? ui::SidemanButton::Kind::secondary : ui::SidemanButton::Kind::primary,
              utf8(strings::editor::listen), ui::tokens::icons::listen)
@@ -129,6 +309,13 @@ ListenRegion::ListenRegion(Session& songSession, ModelSetup& modelSetup)
     , setupGuide(ui::SidemanButton::Kind::text, utf8(strings::editor::howToSetUp))
     , replace(ui::SidemanButton::Kind::text, utf8(strings::editor::replace))
 {
+    pickTracks.setFilled(true);
+    pickTracks.setTooltip(ui::tooltipText(strings::tips::trackPicker));
+    pickTracks.onClick = [this]
+    {
+        showTrackPicker();
+    };
+    addChildComponent(pickTracks);
     setupGuide.setTooltip(utf8(strings::editor::howToSetUp) + "\n" + utf8(strings::editor::howToSetUpBody));
     setupGuide.onClick = [this]
     {
@@ -376,6 +563,18 @@ void ListenRegion::chooseKey()
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&key));
 }
 
+void ListenRegion::showTrackPicker()
+{
+    const auto tracks = session.grabTracks();
+    if (!tracks.ok())
+    {
+        showError(tracks.error(), {}, false);
+        return;
+    }
+    juce::CallOutBox::launchAsynchronously(std::make_unique<TrackPicker>(session, tracks.value()),
+                                           pickTracks.getScreenBounds(), nullptr);
+}
+
 bool ListenRegion::updateGrabCaption()
 {
     juce::String caption;
@@ -518,6 +717,7 @@ void ListenRegion::update()
     const auto listening = session.listenState();
     const bool idle = listening == Session::ListenState::idle;
     grab.setVisible(!hasSong && idle && session.canGrab());
+    pickTracks.setVisible(grab.isVisible());
     listen.setVisible(!hasSong && idle);
     setTooltip(hasSong ? juce::String() : ui::tooltipText(strings::tips::drop)); // the drop area
     stopListening.setVisible(listening == Session::ListenState::listening);
@@ -925,6 +1125,14 @@ void ListenRegion::resized()
             button->setBounds(x, centreY - (button->idealHeight() / 2), button->idealWidth(), button->idealHeight());
             if (button->isVisible())
                 x = button->getRight() + gap;
+            if (button == &grab)
+            {
+                // The track picker's ▾ right beside Grab, as one split button.
+                const int size = grab.getHeight() - 4;
+                pickTracks.setBounds(grab.getRight() + 1, grab.getY() + 2, size, size);
+                if (grab.isVisible())
+                    x = pickTracks.getRight() + gap;
+            }
         }
         for (auto* button : {&stopListening, &cancelListening})
         {

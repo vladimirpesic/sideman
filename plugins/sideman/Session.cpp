@@ -117,6 +117,46 @@ bool Session::pressPlayHint()
 
 // --- restoring and saving ---------------------------------------------------------------------------------------
 
+// The song, the description and the settings of a saved project (the JSON persist() writes).
+void Session::restoreSong(const json::Value& root)
+{
+    current.file = juce::File(juce::String(root["file"].asString().value_or("")));
+    current.source = root["source"].asString().value_or("file");
+    current.name = root["name"].asString().value_or("");
+    current.startSeconds = root["start_s"].asNumber().value_or(0.0);
+    current.durationSeconds = root["duration_s"].asNumber().value_or(0.0);
+    current.bpm = root["bpm"].asNumber().value_or(defaultBpm);
+    current.signature = {.numerator = static_cast<int>(root["numerator"].asInt64().value_or(4)),
+                         .denominator = static_cast<int>(root["denominator"].asInt64().value_or(4))};
+    current.keyscale = root["keyscale"].asString();
+    current.keyConfidence = root["key_confidence"].asNumber().value_or(0.0);
+    current.caption = root["caption"].asString().value_or("");
+    for (std::size_t i = 0; i < root["genres"].size(); ++i)
+        current.genres.push_back(root["genres"].at(i).asString().value_or(""));
+    current.analysisId = root["analysis_id"].asString().value_or("");
+    part = root["instrument"].asString().value_or(part);
+    text = root["description"].asString().value_or("");
+    settingsChosen = root["quality"].exists();
+    qualityName = root["quality"].asString().value_or(qualityName);
+    count = std::clamp(static_cast<int>(root["takes"].asInt64().value_or(count)), 1, 3);
+    lengthSeconds = root["part_length_s"].asNumber().value_or(lengthSeconds);
+    keptSeed = root["kept_seed"].asInt64();
+    if (const auto tracks = root["grab_tracks"]; tracks.isArray())
+    {
+        grabChoice.emplace();
+        for (std::size_t i = 0; i < tracks.size(); ++i)
+            grabChoice->push_back(tracks.at(i).asString().value_or(""));
+    }
+    current.state = current.file.existsAsFile() ? SongState::ready : SongState::none;
+    if (auto reader = std::unique_ptr<juce::AudioFormatReader>(formats.createReaderFor(current.file)))
+    {
+        juce::AudioBuffer<float> audio(static_cast<int>(reader->numChannels),
+                                       static_cast<int>(reader->lengthInSamples));
+        reader->read(&audio, 0, audio.getNumSamples(), 0, true, true);
+        current.overview = overviewOf(audio, reader->sampleRate);
+    }
+}
+
 void Session::restore(const SessionState& state)
 {
     saved = state;
@@ -145,41 +185,11 @@ void Session::restore(const SessionState& state)
     store.restore(std::move(takes));
     active = state.activeTakeId.value_or("");
     current = {};
+    grabChoice.reset();
     if (state.songJson)
     {
         if (auto document = json::Document::parse(*state.songJson); document.ok())
-        {
-            const auto root = document.value().root();
-            current.file = juce::File(juce::String(root["file"].asString().value_or("")));
-            current.source = root["source"].asString().value_or("file");
-            current.name = root["name"].asString().value_or("");
-            current.startSeconds = root["start_s"].asNumber().value_or(0.0);
-            current.durationSeconds = root["duration_s"].asNumber().value_or(0.0);
-            current.bpm = root["bpm"].asNumber().value_or(defaultBpm);
-            current.signature = {.numerator = static_cast<int>(root["numerator"].asInt64().value_or(4)),
-                                 .denominator = static_cast<int>(root["denominator"].asInt64().value_or(4))};
-            current.keyscale = root["keyscale"].asString();
-            current.keyConfidence = root["key_confidence"].asNumber().value_or(0.0);
-            current.caption = root["caption"].asString().value_or("");
-            for (std::size_t i = 0; i < root["genres"].size(); ++i)
-                current.genres.push_back(root["genres"].at(i).asString().value_or(""));
-            current.analysisId = root["analysis_id"].asString().value_or("");
-            part = root["instrument"].asString().value_or(part);
-            text = root["description"].asString().value_or("");
-            settingsChosen = root["quality"].exists();
-            qualityName = root["quality"].asString().value_or(qualityName);
-            count = std::clamp(static_cast<int>(root["takes"].asInt64().value_or(count)), 1, 3);
-            lengthSeconds = root["part_length_s"].asNumber().value_or(lengthSeconds);
-            keptSeed = root["kept_seed"].asInt64();
-            current.state = current.file.existsAsFile() ? SongState::ready : SongState::none;
-            if (auto reader = std::unique_ptr<juce::AudioFormatReader>(formats.createReaderFor(current.file)))
-            {
-                juce::AudioBuffer<float> audio(static_cast<int>(reader->numChannels),
-                                               static_cast<int>(reader->lengthInSamples));
-                reader->read(&audio, 0, audio.getNumSamples(), 0, true, true);
-                current.overview = overviewOf(audio, reader->sampleRate);
-            }
-        }
+            restoreSong(document.value().root());
     }
     writeMissingNotes();
     loadActiveTake();
@@ -214,6 +224,12 @@ void Session::persist()
         root.set("keyscale", *current.keyscale);
     else
         root.setNull("keyscale");
+    if (grabChoice)
+    {
+        auto tracks = root.setArray("grab_tracks");
+        for (const auto& guid : *grabChoice)
+            tracks.append(guid);
+    }
     auto genres = root.setArray("genres");
     for (const auto& genre : current.genres)
         genres.append(genre);
@@ -276,6 +292,40 @@ bool Session::canGrab() const
     return reaper.attached() && reaper.features().grab;
 }
 
+bool Session::grabbed(const ReaperTrack& track, const std::optional<std::vector<std::string>>& choice)
+{
+    if (track.own)
+        return false;
+    if (!choice)
+        return !track.muted;
+    return std::ranges::find(*choice, track.guid) != choice->end();
+}
+
+Result<std::vector<Session::GrabTrack>> Session::grabTracks() const
+{
+    const auto tracks = reaper.tracks();
+    if (!tracks.ok())
+        return tracks.error();
+    std::vector<GrabTrack> listed;
+    for (const auto& track : tracks.value())
+    {
+        if (!track.own)
+            listed.push_back({.guid = track.guid,
+                              .number = track.number,
+                              .name = track.name,
+                              .muted = track.muted,
+                              .chosen = grabbed(track, grabChoice)});
+    }
+    return listed;
+}
+
+void Session::setGrabChoice(std::vector<std::string> guids)
+{
+    grabChoice = std::move(guids);
+    persist();
+    announce();
+}
+
 std::optional<ReaperSection> Session::grabSection() const
 {
     if (!canGrab())
@@ -291,7 +341,7 @@ Result<void> Session::grabFromProject()
         return tracks.error();
     std::vector<ReaperTrack> chosen;
     std::ranges::copy_if(tracks.value(), std::back_inserter(chosen),
-                         [](const ReaperTrack& track) { return !track.own && !track.muted; });
+                         [this](const ReaperTrack& track) { return grabbed(track, grabChoice); });
     if (chosen.empty())
         return makeError("nothing_to_grab", "There are no unmuted tracks to grab besides Sideman's own.");
     const auto section = reaper.section(longestSongSeconds);

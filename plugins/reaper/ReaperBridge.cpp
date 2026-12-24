@@ -286,11 +286,14 @@ Result<std::vector<ReaperTrack>> ReaperBridge::tracks() const
             continue;
         std::array<char, 512> name{};
         api->GetSetMediaTrackInfo_String(track, "P_NAME", name.data(), false);
+        std::array<char, 64> guid{};
+        api->GetSetMediaTrackInfo_String(track, "GUID", guid.data(), false);
         found.push_back({.handle = track,
                          .number = i + 1,
                          .name = std::string(name.data()),
                          .muted = api->GetMediaTrackInfo_Value(track, "B_MUTE") > 0.5,
-                         .own = track == own});
+                         .own = track == own,
+                         .guid = std::string(guid.data())});
     }
     return found;
 }

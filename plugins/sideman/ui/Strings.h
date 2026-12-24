@@ -206,6 +206,10 @@ inline constexpr const char* cancel = "Cancel";                                 
 inline constexpr const char* tryAgain = "Try again";                                     // ui.common.tryAgain
 inline constexpr const char* replace = "Replace";                                        // ui.song.replace
 inline constexpr const char* keyUnknown = "Key ?";                                       // ui.song.keyUnknown
+inline constexpr const char* pickerTitle = "Tracks Sideman hears";                       // ui.grab.pickerTitle
+inline constexpr const char* trackMuted = "(muted)";                                     // ui.grab.muted
+inline constexpr const char* allTracks = "All";                                          // ui.grab.all
+inline constexpr const char* noTracks = "None";                                          // ui.grab.none
 inline constexpr const char* usesSelection = "Uses the time selection ({start}–{end})."; // ui.grab.usesSelection
 inline constexpr const char* usesLoop = "Uses the loop ({start}–{end}).";                // ui.grab.usesLoop
 inline constexpr const char* usesFirstMinutes = "Uses the first 4 minutes.";             // ui.grab.usesFirstMinutes
@@ -487,6 +491,9 @@ inline constexpr Tooltip drop{.title = "Drop a bounce",
                               .body = "Drop an audio file of your song: WAV, AIFF, FLAC, MP3 or OGG.",
                               .hint =
                                   "Use at least 10 seconds; 30 seconds or more gives the best fit."}; // tip.listen.drop
+inline constexpr Tooltip trackPicker{.title = "Tracks Sideman hears",
+                                     .body = "Choose which tracks Grab from project reads. Muted tracks are left out "
+                                             "unless you tick them."}; // tip.listen.trackPicker
 inline constexpr const char* tempoMapped = "Your project runs at {bpm} BPM. Sideman plays the part at {generated} BPM "
                                            "and fits it to your tempo."; // tip.song.tempoMapped
 inline constexpr const char* metreMapped = "Sideman plays {metre} as {played}, which may not match your bars exactly. "

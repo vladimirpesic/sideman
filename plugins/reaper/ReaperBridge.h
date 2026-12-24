@@ -19,6 +19,7 @@ struct ReaperTrack
     std::string name;
     bool muted = false;
     bool own = false; // the track Sideman is on
+    std::string guid; // REAPER's lasting name for the track ("{…}"), kept with the project's choices
 };
 
 // The part of the project Grab from project reads (plan §8.5): the time selection, else the loop range, else from the

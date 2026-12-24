@@ -55,6 +55,12 @@ void SidemanButton::setQuiet(bool shouldBeQuiet)
     repaint();
 }
 
+void SidemanButton::setFilled(bool shouldBeFilled)
+{
+    filled = shouldBeFilled && buttonKind == Kind::icon;
+    repaint();
+}
+
 void SidemanButton::setTrailingIcon(std::string_view name)
 {
     trailing = name;
@@ -262,13 +268,21 @@ void SidemanButton::paintIcon(juce::Graphics& g, juce::Rectangle<float> area, bo
 {
     const auto& look = lookOf(*this, &fallbackLook.get());
     const auto& palette = look.palette();
-    if (getToggleState() || hoverAmount() > 0.0f || down)
+    if (filled)
+    {
+        g.setColour(down ? palette.accentFillPressed
+                         : palette.accentFill.interpolatedWith(palette.accentFillHover, hoverAmount()));
+        g.fillRoundedRectangle(area, tokens::radius::small);
+    }
+    else if (getToggleState() || hoverAmount() > 0.0f || down)
     {
         const float amount = getToggleState() || down ? 1.0f : hoverAmount();
         g.setColour(palette.surface2.withMultipliedAlpha(amount));
         g.fillRoundedRectangle(area, tokens::radius::small);
     }
-    const auto tint = getToggleState() ? palette.accentText : palette.textPrimary;
+    auto tint = getToggleState() ? palette.accentText : palette.textPrimary;
+    if (filled)
+        tint = palette.onAccent;
     if (const auto drawable = ui::icon(icon, tint))
     {
         const float pixels = small ? smallIconPixels : iconPixels;

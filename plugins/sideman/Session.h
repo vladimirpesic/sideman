@@ -6,6 +6,7 @@
 #include "SongRecorder.h"
 #include "TakePlayer.h"
 #include "common/HostContext.h"
+#include "common/Json.h"
 #include "common/StateCodec.h"
 #include "common/StorageLocations.h"
 #include "common/TakeStore.h"
@@ -159,6 +160,23 @@ public:
     // start), mixed by REAPER, with their MIDI notes for the key estimator; then analysed.
     Result<void> grabFromProject();
     [[nodiscard]] bool canGrab() const;
+
+    // The tracks Grab from project reads (UX_SPEC §6.2): the ones the user ticked in the track picker, kept with the
+    // project; until then every unmuted track but Sideman's own.
+    struct GrabTrack
+    {
+        std::string guid;
+        int number = 0;
+        std::string name;
+        bool muted = false;
+        bool chosen = false;
+    };
+
+    [[nodiscard]] Result<std::vector<GrabTrack>> grabTracks() const;
+    void setGrabChoice(std::vector<std::string> guids);
+    // Whether Grab reads `track`, given the user's choice (none yet: every unmuted track but Sideman's own).
+    [[nodiscard]] static bool grabbed(const ReaperTrack& track, const std::optional<std::vector<std::string>>& choice);
+
     // The section Grab from project would read now (REAPER), for the caption under it (UX_SPEC §6.2).
     [[nodiscard]] std::optional<ReaperSection> grabSection() const;
     // Grab reads at most this much of a project (the first 4 minutes).
@@ -349,6 +367,7 @@ private:
     void persist();
     [[nodiscard]] juce::File newInputFolder() const;
     [[nodiscard]] HostPosition hostNow() const;
+    void restoreSong(const json::Value& root);
     void announce();
 
     SidemanCore& core;
@@ -370,7 +389,8 @@ private:
     std::string part = "bass";
     std::string text;
     std::vector<Chip> chipList;
-    bool takesHeard = false; // the DAW has played while there were takes
+    std::optional<std::vector<std::string>> grabChoice; // the tracks ticked in the track picker (their GUIDs)
+    bool takesHeard = false;                            // the DAW has played while there were takes
     std::string qualityName = "good";
     int count = 2;
     bool settingsChosen = false; // quality and takes come from the project or the user, not the defaults

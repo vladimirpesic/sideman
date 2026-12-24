@@ -50,6 +50,9 @@ public:
 
     [[nodiscard]] bool isQuiet() const noexcept { return quiet; }
 
+    // An icon button filled with the accent colour, beside a primary button (Grab's track picker, UX_SPEC §6.2).
+    void setFilled(bool filled);
+
     // A text button's icon after its label (More options' chevron), turned over while `flipped` (its popover open).
     void setTrailingIcon(std::string_view name);
     void setTrailingFlipped(bool flipped);
@@ -84,6 +87,7 @@ private:
     bool busy = false;
     bool small = false;
     bool quiet = false;
+    bool filled = false;
     bool trailingFlipped = false;
     bool hovered = false;
     TransitionClock hoverClock;
