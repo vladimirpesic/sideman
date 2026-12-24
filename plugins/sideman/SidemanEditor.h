@@ -45,7 +45,7 @@ private:
     };
 
     [[nodiscard]] Areas areas() const;
-    // A finished download's toast (UX_SPEC §6.1.3), and the preferences changing.
+    // A finished download's toast (UX_SPEC §6.1.3), the preferences changing, and the takes' count beside the heading.
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     // Theme and Reduce motion & effects from the preferences (UX_SPEC §6.13).
     void applyPreferences();
@@ -70,6 +70,7 @@ private:
     juce::TooltipWindow tooltips{this, tooltipDelayMs};
     juce::SharedResourcePointer<Preferences> preferences;
     bool settingsOpen = false;
+    std::size_t shownTakes = 0;                // the count beside the Takes heading
     static constexpr int tooltipDelayMs = 600; // UX_SPEC §8
 };
 } // namespace sideman

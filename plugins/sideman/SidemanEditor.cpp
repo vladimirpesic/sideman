@@ -33,6 +33,7 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
     , takes(owner.model(), owner.parameters(), toast)
     , welcome(owner.setup())
     , settings(owner.setup(), owner.core(), owner.model(), toast)
+    , shownTakes(owner.model().takes().size())
 {
     header.onSettings([this] { showSettings(!settingsOpen); });
     settings.onClose([this] { showSettings(false); });
@@ -47,6 +48,7 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
     addChildComponent(welcome); // over Listen and Describe while the engine's files are missing
     addChildComponent(toast);   // above the regions and the welcome card
     setup.changes().addChangeListener(this);
+    session.changes().addChangeListener(this);
     setResizable(true, true);
     setResizeLimits(layout::windowMinimumWidth, layout::windowMinimumHeight, layout::windowMaximumWidth,
                     layout::windowMaximumHeight);
@@ -59,6 +61,7 @@ SidemanEditor::~SidemanEditor()
     preferences->changes().removeChangeListener(this);
     core.statusBroadcaster().removeChangeListener(this);
     setup.changes().removeChangeListener(this);
+    session.changes().removeChangeListener(this);
     core.setEngineWatched(false);
     setLookAndFeel(nullptr);
 }
@@ -95,6 +98,16 @@ void SidemanEditor::paint(juce::Graphics& g)
     heading(regions.describe, strings::editor::stepDescribe);
     heading(regions.generate, strings::editor::stepGenerate);
     heading(regions.takes, strings::editor::takes);
+    // "Takes" with a count (UX_SPEC §3).
+    if (shownTakes > 0)
+    {
+        const juce::Font font(look.typography().font(ui::tokens::type::sectionHeading));
+        const auto title = utf8(strings::editor::takes).toUpperCase();
+        const int x = padding + juce::roundToInt(juce::GlyphArrangement::getStringWidth(font, title)) + 8;
+        g.setColour(palette.textPrimary);
+        g.drawText(juce::String(shownTakes), regions.takes.withX(x).withWidth(gutter - x).withHeight(40),
+                   juce::Justification::centredLeft);
+    }
 }
 
 void SidemanEditor::resized()
@@ -178,6 +191,15 @@ void SidemanEditor::applyPreferences()
 
 void SidemanEditor::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
+    if (source == &session.changes())
+    {
+        if (session.takes().size() != shownTakes)
+        {
+            shownTakes = session.takes().size();
+            repaint(areas().takes.withWidth(gutter));
+        }
+        return;
+    }
     if (source == &preferences->changes())
     {
         applyPreferences();
