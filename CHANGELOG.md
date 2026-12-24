@@ -295,6 +295,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Typing in the description is no longer lost when Sideman updates something else at the same moment (for example
   while a take is being written): the editor took the session's older text for a change made elsewhere.
 - The nightly MuseScore check runs MuseScore under a virtual display, which it needs even to convert scores.
+- The plugin validators (pluginval, clap-validator) also stop a sound engine that was still starting when they
+  finished, and wait until it lets go of its lock, so the Windows job no longer fails removing its temporary folder.
 - The plugin window no longer crashes when it opens on a computer without a display server's monitor information (the
   suggestion carousel asked the monitor for the window's width before it was in the window).
 - Starting the sound engine right after it stopped no longer waits 20 s and fails: the plugin starts it again once

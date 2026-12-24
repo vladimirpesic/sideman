@@ -34,8 +34,14 @@ def storage_environment(root: pathlib.Path) -> tuple[dict[str, str], pathlib.Pat
 
 
 def stop_engine(app_data: pathlib.Path, tool: str) -> None:
-    """Asks the engine named by the discovery file (if any) to shut down and waits until it has removed the file."""
+    """Asks the engine named by the discovery file (if any) to shut down and waits until it has removed the file and let
+    go of its instance lock, so that the temporary folder can be removed (Windows keeps an open file in place)."""
     discovery_file = app_data / "engine" / f"engine-p{ENGINE_PROTOCOL}.json"
+    lock_file = app_data / "engine" / f"engine-p{ENGINE_PROTOCOL}.lock"
+    # An engine that was still starting when the validator ended writes its discovery file shortly.
+    deadline = time.monotonic() + SHUTDOWN_WAIT_SECONDS
+    while not discovery_file.exists() and lock_file.exists() and time.monotonic() < deadline:
+        time.sleep(0.1)
     try:
         discovery = json.loads(discovery_file.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -55,3 +61,17 @@ def stop_engine(app_data: pathlib.Path, tool: str) -> None:
     deadline = time.monotonic() + SHUTDOWN_WAIT_SECONDS
     while discovery_file.exists() and time.monotonic() < deadline:
         time.sleep(0.1)
+    wait_for_lock_release(lock_file)
+
+
+def wait_for_lock_release(lock_file: pathlib.Path) -> None:
+    """Waits until the exiting engine's lock file can be removed (on Windows not while the engine still holds it)."""
+    deadline = time.monotonic() + SHUTDOWN_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        try:
+            lock_file.unlink()
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError:
+            time.sleep(0.1)
