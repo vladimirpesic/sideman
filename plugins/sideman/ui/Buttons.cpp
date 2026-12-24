@@ -1,5 +1,7 @@
 #include "ui/Buttons.h"
 
+#include "ui/Theme.h"
+
 #include <cmath>
 #include <numbers>
 
@@ -16,6 +18,10 @@ constexpr float spinnerArc = 1.5f * std::numbers::pi_v<float>;
 constexpr double spinnerPeriodMs = 1000.0;
 constexpr float filledHeight = 32.0f;
 constexpr float textHeight = 24.0f; // the prototype's text-button minimum
+constexpr float textIconPixels = 14.0f;
+constexpr float textIconGap = 6.0f;
+constexpr float shortcutGap = 8.0f;
+constexpr float shortcutOpacity = 0.8f;
 } // namespace
 
 SidemanButton::SidemanButton(Kind kind, const juce::String& label, std::string_view iconName, Clock clock)
@@ -40,6 +46,30 @@ SidemanButton::SidemanButton(Kind kind, const juce::String& label, std::string_v
 void SidemanButton::setSmall(bool shouldBeSmall)
 {
     small = shouldBeSmall && buttonKind != Kind::text;
+    repaint();
+}
+
+void SidemanButton::setQuiet(bool shouldBeQuiet)
+{
+    quiet = shouldBeQuiet;
+    repaint();
+}
+
+void SidemanButton::setTrailingIcon(std::string_view name)
+{
+    trailing = name;
+    repaint();
+}
+
+void SidemanButton::setTrailingFlipped(bool flipped)
+{
+    trailingFlipped = flipped;
+    repaint();
+}
+
+void SidemanButton::setShortcut(const juce::String& keys)
+{
+    shortcut = keys;
     repaint();
 }
 
@@ -98,8 +128,16 @@ int SidemanButton::idealWidth() const
     const juce::Font font(look.typography().font(labelStyle()));
     // The label is drawn inside the focus ring's inset; filled buttons add their padding inside the pill.
     const float padding = buttonKind == Kind::text ? 0.0f : 2.0f * (small ? tokens::spacing::m : tokens::spacing::l);
-    return static_cast<int>(
-        std::ceil(juce::GlyphArrangement::getStringWidth(font, getButtonText()) + padding + (2.0f * focusRing)));
+    float extra = 0.0f;
+    if (buttonKind == Kind::text)
+        extra = (icon.empty() ? 0.0f : textIconPixels + textIconGap)
+                + (trailing.empty() ? 0.0f : textIconGap + textIconPixels);
+    else if (shortcut.isNotEmpty())
+        extra = shortcutGap
+                + juce::GlyphArrangement::getStringWidth(juce::Font(look.typography().font(tokens::type::caption)),
+                                                         shortcut);
+    return static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(font, getButtonText()) + padding + extra
+                                      + (2.0f * focusRing)));
 }
 
 void SidemanButton::paintButton(juce::Graphics& g, bool /*highlighted*/, bool down)
@@ -158,8 +196,23 @@ void SidemanButton::paintFilled(juce::Graphics& g, juce::Rectangle<float> area, 
         return;
     }
     g.setColour(primary ? palette.onAccent : palette.textPrimary);
-    g.setFont(juce::Font(look.typography().font(labelStyle())));
-    g.drawText(getButtonText(), area, juce::Justification::centred, true);
+    const juce::Font font(look.typography().font(labelStyle()));
+    g.setFont(font);
+    if (shortcut.isEmpty())
+    {
+        g.drawText(getButtonText(), area, juce::Justification::centred, true);
+        return;
+    }
+    // The label, then the shortcut in caption type, centred together.
+    const juce::Font caption(look.typography().font(tokens::type::caption));
+    const float label = juce::GlyphArrangement::getStringWidth(font, getButtonText());
+    const float hint = juce::GlyphArrangement::getStringWidth(caption, shortcut);
+    auto row = area.withSizeKeepingCentre(std::min(area.getWidth(), label + shortcutGap + hint), area.getHeight());
+    g.drawText(getButtonText(), row.removeFromLeft(label), juce::Justification::centredLeft, true);
+    row.removeFromLeft(shortcutGap);
+    g.setFont(caption);
+    g.setOpacity(shortcutOpacity);
+    g.drawText(shortcut, row, juce::Justification::centredLeft, true);
 }
 
 void SidemanButton::paintText(juce::Graphics& g, juce::Rectangle<float> area, bool down) const
@@ -167,15 +220,41 @@ void SidemanButton::paintText(juce::Graphics& g, juce::Rectangle<float> area, bo
     const auto& look = lookOf(*this, &fallbackLook.get());
     const auto& palette = look.palette();
     const juce::Font font(look.typography().font(tokens::type::body));
-    g.setColour(down ? palette.accentPressed : palette.accentText.interpolatedWith(palette.accentHover, hoverAmount()));
+    // Quiet: secondary text, primary on hover; otherwise the accent colours.
+    const auto rest = quiet ? palette.textSecondary : palette.accentText;
+    const auto hover = quiet ? palette.textPrimary : palette.accentHover;
+    const auto pressed = quiet ? palette.textPrimary : palette.accentPressed;
+    const auto colour = down ? pressed : rest.interpolatedWith(hover, hoverAmount());
+    auto row = area;
+    if (!icon.empty())
+    {
+        if (auto drawable = ui::icon(icon, colour))
+            drawable->drawWithin(
+                g, row.removeFromLeft(textIconPixels).withSizeKeepingCentre(textIconPixels, textIconPixels),
+                juce::RectanglePlacement::centred, 1.0f);
+        row.removeFromLeft(textIconGap);
+    }
+    if (!trailing.empty())
+    {
+        auto end = row.removeFromRight(textIconPixels).withSizeKeepingCentre(textIconPixels, textIconPixels);
+        row.removeFromRight(textIconGap);
+        if (auto drawable = ui::icon(trailing, colour))
+        {
+            const juce::Graphics::ScopedSaveState state(g);
+            if (trailingFlipped)
+                g.addTransform(juce::AffineTransform::verticalFlip(end.getY() + end.getBottom()));
+            drawable->drawWithin(g, end, juce::RectanglePlacement::centred, 1.0f);
+        }
+    }
+    g.setColour(colour);
     g.setFont(font);
-    g.drawText(getButtonText(), area, juce::Justification::centredLeft, true);
+    g.drawText(getButtonText(), row, juce::Justification::centredLeft, true);
     if (hoverAmount() > 0.0f)
     {
-        const float width = std::min(area.getWidth(), juce::GlyphArrangement::getStringWidth(font, getButtonText()));
-        const float baseline = area.getCentreY() + (font.getAscent() / 2.0f) + 1.0f;
+        const float width = std::min(row.getWidth(), juce::GlyphArrangement::getStringWidth(font, getButtonText()));
+        const float baseline = row.getCentreY() + (font.getAscent() / 2.0f) + 1.0f;
         g.setOpacity(hoverAmount());
-        g.fillRect(area.getX(), baseline, width, 1.0f);
+        g.fillRect(row.getX(), baseline, width, 1.0f);
     }
 }
 

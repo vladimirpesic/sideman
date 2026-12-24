@@ -138,6 +138,29 @@ inline constexpr const char* hintAnnouncement = "Tip about your description: {hi
 inline constexpr const char* chipBody =
     "Click to turn it on or off; right-click for alternatives."; // tip.describe.chip
 inline constexpr const char* chipRemove = "Remove “{chip}”";     // tip.describe.chipRemove
+inline constexpr const char* search = "Search ideas";            // ui.guide.search
+inline constexpr const char* addSound = "+ Sound";               // ui.describe.addSound
+inline constexpr const char* addPlaying = "+ Playing";           // ui.describe.addPlaying
+inline constexpr const char* addFeel = "+ Feel";                 // ui.describe.addFeel
+inline constexpr const char* addStyle = "+ Style";               // ui.describe.addStyle
+// The "How to describe a part" guide (UX_SPEC §7.5).
+inline constexpr const char* title = "How to describe a part";                 // ui.guide.title, ui.settings.guide
+inline constexpr const char* openBody = "Tips and examples for {instrument}."; // tip.describe.guide
+inline constexpr const char* settingsBody = "Tips and examples for the selected instrument."; // tip.settings.guide
+inline constexpr const char* intro =
+    "A good description covers four things. Each lit dot under the description shows one of them."; // ui.guide.intro
+inline constexpr const char* soundLine = "Sound: the instrument and its tone, e.g. {examples}."; // ui.guide.soundLine
+inline constexpr const char* playingLine =
+    "Playing: technique and role, including how it fits other parts, e.g. {examples}.";        // ui.guide.playingLine
+inline constexpr const char* feelLine = "Feel: rhythm, groove and energy, e.g. {examples}.";   // ui.guide.feelLine
+inline constexpr const char* styleLine = "Style: genre, era and production, e.g. {examples}."; // ui.guide.styleLine
+inline constexpr const char* worksWell = "Works well";                                         // ui.guide.worksWell
+inline constexpr const char* avoid = "Avoid";                                                  // ui.guide.avoid
+inline constexpr const char* examples = "From vague to specific";                              // ui.guide.examples
+inline constexpr const char* footer =
+    "Tempo and time signature come from your project, and the key from your song."; // ui.guide.footer
+inline constexpr const char* exampleTitle = "Use this example";                     // tip.guide.example
+inline constexpr const char* exampleBody = "Loads it into the description.";
 } // namespace guide
 
 // The editor's regions (UX_SPEC §9.1).
@@ -185,14 +208,19 @@ inline constexpr const char* replace = "Replace";                    // ui.song.
 inline constexpr const char* keyUnknown = "Key ?";                   // ui.song.keyUnknown
 inline constexpr const char* counter = "{count} / 400";              // ui.describe.counter
 inline constexpr const char* quality = "Quality";                    // ui.generate.quality
-inline constexpr const char* draft = "Draft";                        // ui.generate.draft
-inline constexpr const char* good = "Good";                          // ui.generate.good
-inline constexpr const char* best = "Best";                          // ui.generate.best
-inline constexpr const char* takes = "Takes";                        // ui.generate.takes
-inline constexpr const char* generate = "Generate";                  // ui.generate.generate
-inline constexpr const char* stopping = "Stopping…";                 // ui.generate.stopping
-inline constexpr const char* etaLeft = "{eta} left";                 // ui.generate.etaLeft
-inline constexpr const char* etaUnderMinute = "Less than a minute";  // UX_SPEC §1.1, estimated times
+#if defined(__APPLE__)
+inline constexpr const char* generateShortcut = "⌘↩"; // Generate's shortcut (UX_SPEC §1.1, §10)
+#else
+inline constexpr const char* generateShortcut = "Ctrl+Enter"; // Generate's shortcut (UX_SPEC §1.1, §10)
+#endif
+inline constexpr const char* draft = "Draft";                       // ui.generate.draft
+inline constexpr const char* good = "Good";                         // ui.generate.good
+inline constexpr const char* best = "Best";                         // ui.generate.best
+inline constexpr const char* takes = "Takes";                       // ui.generate.takes
+inline constexpr const char* generate = "Generate";                 // ui.generate.generate
+inline constexpr const char* stopping = "Stopping…";                // ui.generate.stopping
+inline constexpr const char* etaLeft = "{eta} left";                // ui.generate.etaLeft
+inline constexpr const char* etaUnderMinute = "Less than a minute"; // UX_SPEC §1.1, estimated times
 inline constexpr const char* etaMinutes = "About {n} min";
 inline constexpr const char* etaHours = "About {h} h {m} min";
 inline constexpr const char* noSong = "No song yet: Sideman plays the part on its own."; // ui.generate.noSong
@@ -264,8 +292,10 @@ inline constexpr const char* detailsSeed = "Performance: #{seed}";              
 inline constexpr const char* detailsMadeAt = "Made at {bpm} BPM, {metre}, {key}"; // ui.takes.detailsMadeAt
 inline constexpr const char* detailsWhen = "Made {date and time}";                // ui.takes.detailsWhen
 inline constexpr const char* keyNone = "no key";
-inline constexpr const char* undo = "Undo";                             // ui.common.undo
-inline constexpr const char* takeDeleted = "Take {n} deleted.";         // msg.takes.deleted
+inline constexpr const char* undo = "Undo";                     // ui.common.undo
+inline constexpr const char* takeDeleted = "Take {n} deleted."; // msg.takes.deleted
+inline constexpr const char* pressPlay =
+    "Press Play in your DAW to hear Take {n} with your song.";          // msg.takes.pressPlay
 inline constexpr const char* descriptionCopied = "Description copied."; // msg.takes.copied
 inline constexpr const char* takePlaced =
     "Take {n} placed on this track. Undo in REAPER with Ctrl/Cmd+Z.";                   // msg.takes.placed
@@ -380,6 +410,12 @@ inline constexpr const char* instrumentBody =
 inline constexpr const char* suggestionBody =
     "A starting point picked for your song. Click to load it into the description."; // tip.describe.suggestion
 inline constexpr const char* suggestionTip = "Suggestions favour parts your song doesn't have yet.";
+inline constexpr const char* chooseInstrument =
+    "Choose the instrument Sideman should play.";                               // ui.describe.chooseInstrument
+inline constexpr const char* ghostNoInstrument = "Choose an instrument first."; // ui.describe.ghostNoInstrument
+inline constexpr const char* variationsTitle = "Variations";                    // ui.describe.variations
+inline constexpr const char* variationsNeedChips =
+    "Variations need a description with chips. Pick a suggestion first."; // ui.describe.variationsNeedChips
 } // namespace describe
 
 // Tooltips of the catalogue (UX_SPEC §8): a title, a body and, for some, a tip line. Every interactive control has one,
@@ -446,7 +482,31 @@ inline constexpr Tooltip style{
 inline constexpr Tooltip editor{.title = "Description",
                                 .body = "Tell Sideman how the part should sound and be played.",
                                 .hint = "Specific beats vague: “warm fingerstyle bass, laid-back” works better than "
-                                        "“nice bass”."}; // tip.describe.editor
+                                        "“nice bass”."};                       // tip.describe.editor
+inline constexpr Tooltip previousSuggestions{.title = "Previous suggestions"}; // tip.describe.previous
+inline constexpr Tooltip nextSuggestions{.title = "Next suggestions"};         // tip.describe.next
+inline constexpr Tooltip moreSuggestions{.title = "More suggestions",
+                                         .body = "Shows a new set of suggestions."}; // tip.describe.more
+inline constexpr Tooltip counter{.title = "Description length",
+                                 .body = "Descriptions can be up to 400 characters."}; // tip.describe.counter
+inline constexpr Tooltip variations{
+    .title = "Variations",
+    .body = "Three versions of your description, each changing one or two ideas.",
+    .hint = "Generate two variations to hear what a word changes."}; // tip.describe.variations
+inline constexpr Tooltip addSound{
+    .title = "Sound",
+    .body = "The instrument's type and tone, e.g. “upright bass”, “warm”, “punchy”.",
+    .hint = "Texture words like warm, crisp or airy also shape the mix."}; // tip.describe.addSound
+inline constexpr Tooltip addPlaying{
+    .title = "Playing",
+    .body = "Technique and role, e.g. “walking”, “arpeggiated”, “locked to the kick”."}; // tip.describe.addPlaying
+inline constexpr Tooltip addFeel{
+    .title = "Feel",
+    .body = "Rhythm, groove and energy, e.g. “laid-back”, “driving”, “half-time feel”."}; // tip.describe.addFeel
+inline constexpr Tooltip addStyle{
+    .title = "Style",
+    .body = "Genre, era and production, e.g. “70s soul”, “modern trap”, “live recording”.",
+    .hint = "Describe eras and genres rather than specific artists."}; // tip.describe.addStyle
 inline constexpr Tooltip quality{.title = "Quality",
                                  .body = "Draft is quickest for trying ideas; Best is the most detailed.",
                                  .hint =

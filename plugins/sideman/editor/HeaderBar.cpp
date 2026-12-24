@@ -271,8 +271,27 @@ void HeaderBar::showEnginePopover()
 void HeaderBar::paint(juce::Graphics& g)
 {
     const auto& look = ui::lookOf(*this, &fallbackLook.get());
+    const auto& palette = look.palette();
     auto area = getLocalBounds().reduced(static_cast<int>(ui::tokens::spacing::l), 0);
-    g.setColour(look.palette().textPrimary);
+    // The mark: three bars on an accent tile (the prototype's 20 × 20 drawing), then the name.
+    constexpr float markSize = 20.0f;
+    const auto tile =
+        area.removeFromLeft(static_cast<int>(markSize)).toFloat().withSizeKeepingCentre(markSize, markSize);
+    g.setColour(palette.accentFill);
+    g.fillRoundedRectangle(tile, 6.0f);
+    juce::Path bars;
+    const auto x = tile.getX();
+    const auto y = tile.getY();
+    bars.startNewSubPath(x + 6.0f, y + 12.5f);
+    bars.lineTo(x + 6.0f, y + 7.5f);
+    bars.startNewSubPath(x + 10.0f, y + 15.0f);
+    bars.lineTo(x + 10.0f, y + 5.0f);
+    bars.startNewSubPath(x + 14.0f, y + 12.5f);
+    bars.lineTo(x + 14.0f, y + 7.5f);
+    g.setColour(palette.onAccent);
+    g.strokePath(bars, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    area.removeFromLeft(static_cast<int>(ui::tokens::spacing::s));
+    g.setColour(palette.textPrimary);
     g.setFont(juce::Font(look.typography().font(ui::tokens::type::title)));
     g.drawText(juce::String(product::name), area.removeFromLeft(nameWidth), juce::Justification::centredLeft);
 }

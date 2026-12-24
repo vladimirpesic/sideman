@@ -185,6 +185,22 @@ public:
 
     void setDescription(std::string description);
 
+    // A chip of the description (UX_SPEC §6.7): its phrase, on (in the text) or off (dimmed, out of the text), the
+    // phrases its menu offers instead, and where it goes back in when turned on again (its phrase number).
+    struct Chip
+    {
+        std::string phrase;
+        std::string dimension; // sound, playing, feel or style
+        bool on = true;
+        std::vector<std::string> alternatives;
+        int slot = -1; // -1: at the end
+    };
+
+    // The description's chips, kept while the plugin is loaded (the description itself is kept with the project).
+    [[nodiscard]] const std::vector<Chip>& chips() const noexcept { return chipList; }
+
+    void setChips(std::vector<Chip> chips) { chipList = std::move(chips); }
+
     // --- generating (Generate) ---
     [[nodiscard]] std::string quality() const { return qualityName; }
 
@@ -222,6 +238,10 @@ public:
 
     // --- takes (Takes) ---
     [[nodiscard]] const std::vector<TakeInfo>& takes() const noexcept { return store.all(); }
+
+    // The tray's "Press Play" hint (UX_SPEC §5.6): shown while there are takes and the DAW has not played since the
+    // first ones, once per session.
+    [[nodiscard]] bool pressPlayHint();
 
     [[nodiscard]] const std::string& activeTake() const noexcept { return active; }
 
@@ -342,6 +362,8 @@ private:
     std::string analysisJob;
     std::string part = "bass";
     std::string text;
+    std::vector<Chip> chipList;
+    bool takesHeard = false; // the DAW has played while there were takes
     std::string qualityName = "good";
     int count = 2;
     bool settingsChosen = false; // quality and takes come from the project or the user, not the defaults

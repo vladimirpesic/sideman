@@ -33,17 +33,29 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
     , takes(owner.model(), owner.parameters(), toast)
     , welcome(owner.setup())
     , settings(owner.setup(), owner.core(), owner.model(), toast)
-    , shownTakes(owner.model().takes().size())
+    , guide(owner.model(), owner.core())
+    , guideButton(ui::SidemanButton::Kind::icon, utf8(strings::guide::title), ui::tokens::icons::info)
 {
     header.onSettings([this] { showSettings(!settingsOpen); });
     settings.onClose([this] { showSettings(false); });
+    settings.onGuide([this] { showGuide(true); });
+    guide.onClose([this] { showGuide(false); });
+    guide.onUseExample([this](const juce::String& example) { describe.loadText(example); });
+    guideButton.setSmall(true);
+    guideButton.onClick = [this]
+    {
+        showGuide(!guideOpen);
+    };
+    updateGuideButton();
     addChildComponent(settings);
+    addChildComponent(guide);
     addChildComponent(tour); // above everything but the toasts' layer, while it runs
     core.statusBroadcaster().addChangeListener(this);
     preferences->changes().addChangeListener(this);
     applyPreferences();
     setLookAndFeel(&look);
-    for (auto* region : std::initializer_list<juce::Component*>{&header, &listen, &describe, &generate, &takes})
+    for (auto* region :
+         std::initializer_list<juce::Component*>{&header, &listen, &guideButton, &describe, &generate, &takes})
         addAndMakeVisible(region);
     addChildComponent(welcome); // over Listen and Describe while the engine's files are missing
     addChildComponent(toast);   // above the regions and the welcome card
@@ -97,17 +109,6 @@ void SidemanEditor::paint(juce::Graphics& g)
     heading(regions.listen, strings::editor::stepListen);
     heading(regions.describe, strings::editor::stepDescribe);
     heading(regions.generate, strings::editor::stepGenerate);
-    heading(regions.takes, strings::editor::takes);
-    // "Takes" with a count (UX_SPEC §3).
-    if (shownTakes > 0)
-    {
-        const juce::Font font(look.typography().font(ui::tokens::type::sectionHeading));
-        const auto title = utf8(strings::editor::takes).toUpperCase();
-        const int x = padding + juce::roundToInt(juce::GlyphArrangement::getStringWidth(font, title)) + 8;
-        g.setColour(palette.textPrimary);
-        g.drawText(juce::String(shownTakes), regions.takes.withX(x).withWidth(gutter - x).withHeight(40),
-                   juce::Justification::centredLeft);
-    }
 }
 
 void SidemanEditor::resized()
@@ -121,17 +122,38 @@ void SidemanEditor::resized()
     listen.setBounds(body(regions.listen));
     describe.setBounds(body(regions.describe));
     generate.setBounds(body(regions.generate));
-    takes.setBounds(body(regions.takes));
+    // The tray uses the window's whole width, with its own heading (the prototype's takes region).
+    takes.setBounds(regions.takes.reduced(padding, 0).withTrimmedTop(6).withTrimmedBottom(4));
     welcome.setBounds(regions.listen.getUnion(regions.describe));
     tour.setBounds(getLocalBounds());
-    // Settings slides over from the right edge, under the header (UX_SPEC §3.3).
+    // ⓘ under the Describe heading, in the gutter.
+    guideButton.setBounds(padding - 4, regions.describe.getY() + 34, guideButton.idealWidth(),
+                          guideButton.idealWidth());
+    // Settings and the guide slide over from the right edge, under the header (UX_SPEC §3.3).
     settings.setBounds(getLocalBounds()
                            .withTrimmedTop(regions.header.getBottom())
                            .removeFromRight(std::min(SettingsPanel::width, getWidth())));
+    guide.setBounds(settings.getBounds().withWidth(std::min(GuidePanel::width, getWidth())).withRightX(getWidth()));
     // Toasts: bottom centre, above the tray.
     const int toastWidth = std::min(toast.idealWidth(), getWidth() - (2 * padding));
     toast.setBounds(juce::Rectangle<int>(toastWidth, ui::Toast::height)
                         .withCentre({getWidth() / 2, regions.takes.getY() - (ui::Toast::height / 2) - padding}));
+}
+
+bool SidemanEditor::keyPressed(const juce::KeyPress& key)
+{
+    const auto command = juce::ModifierKeys::commandModifier;
+    if (key == juce::KeyPress(juce::KeyPress::returnKey, command, 0))
+    {
+        generate.trigger();
+        return true;
+    }
+    if (key == juce::KeyPress('d', command, 0))
+    {
+        describe.showVariations();
+        return true;
+    }
+    return false;
 }
 
 void SidemanEditor::maybeStartTour()
@@ -139,7 +161,7 @@ void SidemanEditor::maybeStartTour()
     const auto& values = preferences->values();
     const bool ready =
         core.engineStatus().state == SidemanCore::EngineState::ready && setup.state() == ModelSetup::State::ready;
-    if (!values.tips || values.tourSeen || !ready || settingsOpen || welcome.isVisible() || tour.running()
+    if (!values.tips || values.tourSeen || !ready || settingsOpen || guideOpen || welcome.isVisible() || tour.running()
         || getWidth() <= 0)
         return;
     const auto regions = areas();
@@ -160,8 +182,50 @@ void SidemanEditor::maybeStartTour()
                });
 }
 
+void SidemanEditor::updateGuideButton()
+{
+    juce::String instrument;
+    for (const auto& name : strings::instruments)
+    {
+        if (session.instrument() == name.track)
+            instrument = utf8(name.full);
+    }
+    guideButton.setTooltip(utf8(strings::guide::title) + "\n"
+                           + utf8(strings::guide::openBody).replace("{instrument}", instrument));
+}
+
+void SidemanEditor::showGuide(bool show)
+{
+    if (show && settingsOpen)
+    {
+        settingsOpen = false; // one slide-over at a time (UX_SPEC §3.3)
+        settings.setVisible(false);
+    }
+    guideOpen = show;
+    if (!show)
+        maybeStartTour();
+    if (show)
+        guide.refresh();
+    guide.setVisible(show);
+    if (show)
+    {
+        guide.toFront(false);
+        toast.toFront(false);
+        guide.focusClose();
+    }
+    else
+    {
+        guideButton.grabKeyboardFocus(); // focus returns to the opening control (UX_SPEC §3.3)
+    }
+}
+
 void SidemanEditor::showSettings(bool show)
 {
+    if (show && guideOpen)
+    {
+        guideOpen = false;
+        guide.setVisible(false);
+    }
     settingsOpen = show;
     if (!show)
         maybeStartTour(); // Show the tour again starts it after the panel closes
@@ -193,11 +257,7 @@ void SidemanEditor::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
     if (source == &session.changes())
     {
-        if (session.takes().size() != shownTakes)
-        {
-            shownTakes = session.takes().size();
-            repaint(areas().takes.withWidth(gutter));
-        }
+        updateGuideButton();
         return;
     }
     if (source == &preferences->changes())

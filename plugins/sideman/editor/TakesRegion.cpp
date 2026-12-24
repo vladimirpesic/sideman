@@ -6,6 +6,7 @@
 
 #include "SidemanProcessor.h"
 #include "ui/Strings.h"
+#include "ui/Theme.h"
 #include "ui/TooltipText.h"
 
 #include <algorithm>
@@ -22,8 +23,10 @@ juce::String utf8(const char* text)
 constexpr int gap = 8;
 constexpr int cardWidth = 232;
 constexpr int cardHeight = 48; // design/reference/59
-constexpr int controlsHeight = 32;
-constexpr int levelWidth = 220;
+constexpr int headHeight = 28; // the tray's header and footer rows (the prototype's tray-head and tray-foot)
+constexpr int levelWidth = 180;
+constexpr int levelIcon = 14;
+constexpr int rowGap = 12;
 constexpr int dragThreshold = 6; // px before a card lifts (UX_SPEC §6.10)
 constexpr int detailsWidth = 340;
 constexpr int detailsPadding = 14;
@@ -617,14 +620,26 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
     tray.setScrollBarThickness(6);
     tray.setWantsKeyboardFocus(false);
     addAndMakeVisible(tray);
+    place.setSmall(true);
     session.changes().addChangeListener(this);
     playback->sendInitialUpdate();
     rebuild();
+    startTimerHz(2);
 }
 
 TakesRegion::~TakesRegion()
 {
+    stopTimer();
     session.changes().removeChangeListener(this);
+}
+
+void TakesRegion::timerCallback()
+{
+    if (const bool hint = session.pressPlayHint(); hint != pressPlayShown)
+    {
+        pressPlayShown = hint;
+        repaint(footArea);
+    }
 }
 
 void TakesRegion::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
@@ -999,26 +1014,48 @@ void TakesRegion::showBanner(const juce::String& message)
 void TakesRegion::paint(juce::Graphics& g)
 {
     const auto& look = ui::lookOf(*this, &fallbackLook.get());
-    g.setColour(look.palette().textSecondary);
+    const auto& palette = look.palette();
+    // "Takes" with the count (UX_SPEC §3.2).
+    const juce::Font heading(look.typography().font(ui::tokens::type::sectionHeading));
+    const auto title = utf8(strings::editor::takes).toUpperCase();
+    g.setColour(palette.textSecondary);
+    g.setFont(heading);
+    g.drawText(title, headArea, juce::Justification::centredLeft);
+    if (!cards.empty())
+    {
+        const int x = headArea.getX() + juce::roundToInt(juce::GlyphArrangement::getStringWidth(heading, title)) + 6;
+        g.setColour(palette.textPrimary);
+        g.drawText(juce::String(cards.size()), headArea.withLeft(x), juce::Justification::centredLeft);
+    }
+    if (auto icon = ui::icon(ui::tokens::icons::level, palette.textSecondary))
+        icon->drawWithin(g,
+                         juce::Rectangle<int>(level.getX() - levelIcon - 6, level.getY(), levelIcon, level.getHeight())
+                             .toFloat()
+                             .withSizeKeepingCentre(static_cast<float>(levelIcon), static_cast<float>(levelIcon)),
+                         juce::RectanglePlacement::centred, 1.0f);
     if (cards.empty())
     {
+        g.setColour(palette.textSecondary);
         g.setFont(juce::Font(look.typography().font(ui::tokens::type::body)));
-        g.drawText(utf8(strings::editor::takesEmpty), getLocalBounds().withTrimmedTop(36),
-                   juce::Justification::centred);
+        g.drawText(utf8(strings::editor::takesEmpty), tray.getBounds(), juce::Justification::centred);
         return;
     }
-    // In other hosts the drag hint takes Place on track's place.
-    if (!session.canPlace())
+    // The footer: the Press Play hint at the left; in other hosts the drag hint takes Place on track's place.
+    g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
+    g.setColour(palette.textSecondary);
+    if (pressPlayShown)
     {
-        g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
-        const int left = (compare.isVisible() ? compare.getRight() : level.getRight()) + (2 * gap);
-        g.drawText(utf8(strings::editor::dragHint), getLocalBounds().removeFromTop(controlsHeight).withLeft(left),
-                   juce::Justification::centredRight);
+        const auto& all = session.takes();
+        const auto active = std::ranges::find(all, session.activeTake(), &TakeInfo::id);
+        const int number = active != all.end() ? static_cast<int>(active - all.begin()) + 1 : 1;
+        g.drawText(utf8(strings::editor::pressPlay).replace("{n}", juce::String(number)), footArea,
+                   juce::Justification::centredLeft);
     }
+    if (!session.canPlace())
+        g.drawText(utf8(strings::editor::dragHint), footArea, juce::Justification::centredRight);
     if (draggingCard)
     {
-        // While a card is dragged: where it would go, and the trash zone at the tray's right end.
-        const auto& palette = look.palette();
+        // While a card is dragged: where it would go, and the trash zone over the tray's right end.
         if (dropIndex)
         {
             const int x = *dropIndex < cards.size() ? boundsHere(*cards[*dropIndex]).getX() - (gap / 2)
@@ -1026,43 +1063,55 @@ void TakesRegion::paint(juce::Graphics& g)
             g.setColour(palette.accent);
             g.fillRect(x - 1, boundsHere(*cards.front()).getY(), 2, cardHeight);
         }
-        g.setColour(overTrash ? palette.danger.withAlpha(0.3f) : palette.surface2);
-        g.fillRoundedRectangle(trashArea.toFloat(), ui::tokens::radius::medium);
-        g.setColour(palette.danger);
-        g.drawRoundedRectangle(trashArea.toFloat().reduced(1.0f), ui::tokens::radius::medium, 1.0f);
-        g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
-        g.drawFittedText(utf8(strings::editor::trashZone), trashArea.reduced(gap), juce::Justification::centred, 2,
-                         1.0f);
     }
+}
+
+void TakesRegion::paintOverChildren(juce::Graphics& g)
+{
+    if (!draggingCard)
+        return;
+    const auto& look = ui::lookOf(*this, &fallbackLook.get());
+    const auto& palette = look.palette();
+    g.setColour(palette.background.interpolatedWith(palette.danger, overTrash ? 0.25f : 0.1f));
+    g.fillRoundedRectangle(trashArea.toFloat(), ui::tokens::radius::medium);
+    g.setColour(palette.danger);
+    g.drawRoundedRectangle(trashArea.toFloat().reduced(1.0f), ui::tokens::radius::medium, 1.5f);
+    g.setFont(juce::Font(look.typography().font(ui::tokens::type::captionStrong)));
+    g.drawFittedText(utf8(strings::editor::trashZone), trashArea.reduced(gap), juce::Justification::centred, 2, 1.0f);
 }
 
 void TakesRegion::resized()
 {
     auto area = getLocalBounds();
-    auto controls = area.removeFromTop(controlsHeight);
-    monitor.setBounds(controls.removeFromLeft(monitor.idealWidth())
-                          .withSizeKeepingCentre(monitor.idealWidth(), monitor.idealHeight()));
-    controls.removeFromLeft(gap * 2);
-    level.setBounds(controls.removeFromLeft(levelWidth));
-    controls.removeFromLeft(gap * 2);
-    compare.setBounds(controls.removeFromLeft(compare.idealWidth()));
-    place.setBounds(
-        controls.removeFromRight(place.idealWidth()).withSizeKeepingCentre(place.idealWidth(), place.idealHeight()));
-    if (place.isVisible())
-        controls.removeFromRight(gap);
-    fitAll.setBounds(
-        controls.removeFromRight(fitAll.idealWidth()).withSizeKeepingCentre(fitAll.idealWidth(), fitAll.idealHeight()));
-    controls.removeFromRight(gap);
-    muted.setBounds(
-        controls.removeFromRight(muted.idealWidth()).withSizeKeepingCentre(muted.idealWidth(), muted.idealHeight()));
-    area.removeFromTop(4);
+    headArea = area.removeFromTop(headHeight);
+    footArea = area.removeFromBottom(headHeight);
+    area.reduce(0, 2);
+
+    // The header: from the right, Compare, the take level, With song / Alone, Takes muted and Fit all.
+    auto controls = headArea;
+    const auto centred = [&controls](juce::Component& component, int width, int height)
+    {
+        component.setBounds(controls.removeFromRight(width).withSizeKeepingCentre(width, height));
+        if (component.isVisible())
+            controls.removeFromRight(rowGap);
+    };
+    centred(compare, compare.idealWidth(), headHeight);
+    level.setBounds(controls.removeFromRight(levelWidth));
+    controls.removeFromRight(levelIcon + 6 + rowGap);
+    centred(monitor, monitor.idealWidth(), monitor.idealHeight());
+    centred(muted, muted.idealWidth(), muted.idealHeight());
+    centred(fitAll, fitAll.idealWidth(), fitAll.idealHeight());
+    place.setBounds(footArea.withLeft(footArea.getRight() - place.idealWidth())
+                        .withSizeKeepingCentre(place.idealWidth(), place.idealHeight())
+                        .withRightX(footArea.getRight()));
+
     if (banner != nullptr)
     {
         banner->setBounds(area.withHeight(banner->idealHeight(area.getWidth())));
         banner->toFront(false);
     }
-    trashArea = area.removeFromRight(trashWidth);
-    area.removeFromRight(gap);
+    // The cards use the whole width; while one is dragged, the trash zone covers the tray's right end.
+    trashArea = area.withLeft(area.getRight() - trashWidth);
     tray.setBounds(area);
     int x = 0;
     for (auto& card : cards)

@@ -17,8 +17,10 @@ juce::String utf8(const char* text)
     return juce::String::fromUTF8(text);
 }
 
-constexpr int gap = 12;
+constexpr int gap = 16;     // between the row's controls (the prototype's spacing-l)
+constexpr int labelGap = 8; // between a control's label and its segments (spacing-s)
 constexpr int noteGap = 2;
+constexpr int generateHeight = 36;
 constexpr double lowMemoryLongestSeconds = 60.0;
 constexpr int noteHeight = 16; // a caption line
 const std::array<const char*, 3> qualities{"draft", "good", "best"};
@@ -239,6 +241,9 @@ GenerateRegion::GenerateRegion(Session& songSession, SidemanCore& sidemanCore, M
     , options(ui::SidemanButton::Kind::text, utf8(strings::editor::moreOptions), ui::tokens::icons::moreOptions)
 {
     options.setTooltip(utf8(strings::editor::moreOptions) + "\n" + utf8(strings::editor::moreOptionsBody));
+    options.setQuiet(true);
+    options.setTrailingIcon(ui::tokens::icons::chevronDown);
+    generate.setShortcut(utf8(strings::editor::generateShortcut));
     quality.setTooltip(ui::tooltipText(strings::tips::quality));
     takes.setTooltip(ui::tooltipText(strings::tips::takes));
     length.setTooltip(ui::tooltipText(strings::tips::length));
@@ -254,14 +259,7 @@ GenerateRegion::GenerateRegion(Session& songSession, SidemanCore& sidemanCore, M
                     { session.setPartLength(Session::partLengths.at(static_cast<std::size_t>(index))); });
     generate.onClick = [this]
     {
-        banner.reset();
-        const auto& report = setup.report();
-        if (session.song().state == Session::SongState::none && report && report->sketch && !report->sketch->ready())
-        {
-            askForSketch();
-            return;
-        }
-        static_cast<void>(session.generate());
+        trigger();
     };
     cancel.onClick = [this]
     {
@@ -275,6 +273,20 @@ GenerateRegion::GenerateRegion(Session& songSession, SidemanCore& sidemanCore, M
     setup.changes().addChangeListener(this);
     update();
     startTimerHz(2);
+}
+
+void GenerateRegion::trigger()
+{
+    if (!generate.isShowing() || !generate.isEnabled())
+        return;
+    banner.reset();
+    const auto& report = setup.report();
+    if (session.song().state == Session::SongState::none && report && report->sketch && !report->sketch->ready())
+    {
+        askForSketch();
+        return;
+    }
+    static_cast<void>(session.generate());
 }
 
 GenerateRegion::~GenerateRegion()
@@ -492,27 +504,46 @@ juce::Rectangle<int> GenerateRegion::rowArea() const
     return area;
 }
 
-int GenerateRegion::rowEnd() const
-{
-    return options.getRight();
-}
-
 void GenerateRegion::paint(juce::Graphics& g)
 {
     const auto& look = ui::lookOf(*this, &fallbackLook.get());
-    g.setColour(look.palette().textSecondary);
-    g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
-    if (generate.isVisible() && reason.isNotEmpty())
-        g.drawText(reason, rowArea().withLeft(rowEnd() + gap).withRight(generate.getX() - gap),
-                   juce::Justification::centredRight);
+    const juce::Font caption(look.typography().font(ui::tokens::type::caption));
+    if (quality.isVisible() && labelled)
+    {
+        // The controls' labels, left of their segments.
+        g.setColour(look.palette().textSecondary);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::captionStrong)));
+        for (const auto& [control, label] :
+             {std::pair<const ui::SegmentedControl*, const char*>{&quality, strings::editor::quality},
+              std::pair<const ui::SegmentedControl*, const char*>{&takes, strings::editor::takes},
+              std::pair<const ui::SegmentedControl*, const char*>{&length, strings::editor::length}})
+        {
+            if (control->isVisible())
+                g.drawText(utf8(label), control->getBounds().withRightX(control->getX() - labelGap).withX(0),
+                           juce::Justification::centredRight);
+        }
+    }
+    g.setFont(caption);
     if (generate.isVisible() && spanText.isNotEmpty())
+    {
+        g.setColour(look.palette().textSecondary);
         g.drawText(spanText, rowArea().withLeft(takes.getRight() + gap).withRight(generate.getX() - gap),
                    juce::Justification::centredLeft);
-    if (quality.isVisible() && note.isNotEmpty())
-        g.drawText(note, getLocalBounds().withTop(quality.getBottom() + noteGap), juce::Justification::topLeft);
+    }
+    // Under Quality: why Generate cannot run yet, else the time per take or the line without a song (UX_SPEC §5.5).
+    if (quality.isVisible())
+    {
+        const auto line = reason.isNotEmpty() ? reason : note;
+        g.setColour(reason.isNotEmpty() ? look.palette().textPrimary : look.palette().textSecondary);
+        g.drawText(line, getLocalBounds().withTop(quality.getBottom() + noteGap).withRight(generate.getX() - gap),
+                   juce::Justification::topLeft, true);
+    }
     if (cancel.isVisible() && eta.isNotEmpty())
+    {
+        g.setColour(look.palette().textSecondary);
         g.drawText(eta, getLocalBounds().withLeft(phases.getRight() + gap).withRight(cancel.getX() - gap),
                    juce::Justification::centredRight);
+    }
 }
 
 void GenerateRegion::resized()
@@ -523,30 +554,51 @@ void GenerateRegion::resized()
         banner->setBounds(area.withHeight(banner->idealHeight(area.getWidth())));
         banner->toFront(false);
     }
+    const auto& look = ui::lookOf(*this, &fallbackLook.get());
+    const juce::Font labels(look.typography().font(ui::tokens::type::captionStrong));
+    const auto labelWidth = [&labels](const char* label)
+    {
+        return static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(labels, utf8(label)))) + labelGap;
+    };
+    const juce::Font caption(look.typography().font(ui::tokens::type::caption));
+    const int spanWidth =
+        spanText.isNotEmpty()
+            ? static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(caption, spanText))) + gap
+            : 0;
+    const auto generateWidth = std::max(generate.idealWidth(), 140);
+    // The labels show when the window is not narrow and the row has room for them (UX_SPEC §3.4).
+    const int controls = quality.idealWidth() + gap + takes.idealWidth() + gap
+                         + (length.isVisible() ? length.idealWidth() + gap : 0) + spanWidth + options.idealWidth();
+    const int withLabels = controls + labelWidth(strings::editor::quality) + labelWidth(strings::editor::takes)
+                           + (length.isVisible() ? labelWidth(strings::editor::length) : 0);
+    const int window = getParentWidth() > 0 ? getParentWidth() : getWidth();
+    labelled = window >= ui::tokens::layout::narrowWidth && withLabels + gap + generateWidth <= area.getWidth();
+
     const auto row = rowArea();
     const auto centreY = row.getCentreY();
-    quality.setBounds(quality.idealWidth() > 0 ? juce::Rectangle<int>(0, centreY - (quality.idealHeight() / 2),
-                                                                      quality.idealWidth(), quality.idealHeight())
-                                               : juce::Rectangle<int>());
-    takes.setBounds(quality.getRight() + gap, centreY - (takes.idealHeight() / 2), takes.idealWidth(),
-                    takes.idealHeight());
-    length.setBounds(takes.getRight() + gap, centreY - (length.idealHeight() / 2), length.idealWidth(),
-                     length.idealHeight());
-    // After Length, or after the selection's or loop's length when the part covers one.
-    int optionsX = (length.isVisible() ? length.getRight() : takes.getRight()) + gap;
-    if (spanText.isNotEmpty())
+    int x = 0;
+    const auto place = [&](ui::SegmentedControl& control, const char* label)
     {
-        const juce::Font caption(ui::lookOf(*this, &fallbackLook.get()).typography().font(ui::tokens::type::caption));
-        optionsX += static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(caption, spanText))) + gap;
-    }
-    options.setBounds(optionsX, centreY - (options.idealHeight() / 2), options.idealWidth(), options.idealHeight());
-    const auto generateWidth = std::max(generate.idealWidth(), 140);
-    generate.setBounds(area.getRight() - generateWidth, centreY - (generate.idealHeight() / 2), generateWidth,
-                       generate.idealHeight());
-    ring.setTopLeftPosition(0, centreY - (ring.getHeight() / 2));
-    phases.setBounds(ring.getRight() + gap, centreY - (ui::PhaseList::idealHeight() / 2), 280,
+        if (labelled)
+            x += labelWidth(label);
+        control.setBounds(x, centreY - (control.idealHeight() / 2), control.idealWidth(), control.idealHeight());
+        if (control.isVisible())
+            x = control.getRight() + gap;
+    };
+    place(quality, strings::editor::quality);
+    place(takes, strings::editor::takes);
+    if (length.isVisible())
+        place(length, strings::editor::length);
+    // After Length, or after the selection's or loop's length when the part covers one.
+    x += spanWidth;
+    options.setBounds(x, centreY - (options.idealHeight() / 2), options.idealWidth(), options.idealHeight());
+    // Generate spans the row and the line under it (the prototype's two grid rows).
+    generate.setBounds(area.getRight() - generateWidth, area.getCentreY() - (generateHeight / 2), generateWidth,
+                       generateHeight);
+    ring.setTopLeftPosition(0, area.getCentreY() - (ring.getHeight() / 2));
+    phases.setBounds(ring.getRight() + gap, area.getCentreY() - (ui::PhaseList::idealHeight() / 2), 280,
                      ui::PhaseList::idealHeight());
-    cancel.setBounds(area.getRight() - cancel.idealWidth(), centreY - (cancel.idealHeight() / 2), cancel.idealWidth(),
-                     cancel.idealHeight());
+    cancel.setBounds(area.getRight() - cancel.idealWidth(), area.getCentreY() - (cancel.idealHeight() / 2),
+                     cancel.idealWidth(), cancel.idealHeight());
 }
 } // namespace sideman

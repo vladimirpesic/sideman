@@ -75,7 +75,7 @@ public:
         , core(sidemanCore)
         , session(songSession)
         , toast(toasts)
-        , showFolder(ui::SidemanButton::Kind::text, utf8(strings::common::showInFolder), ui::tokens::icons::folder)
+        , showFolder(ui::SidemanButton::Kind::text, utf8(strings::common::showInFolder))
         , notesAuto(utf8(copy::notesAuto))
         , midiTiming(utf8(copy::midiTiming), {utf8(copy::asPlayed), utf8(copy::quantised)},
                      ui::SegmentedControl::Size::small)
@@ -87,10 +87,11 @@ public:
         , motion(utf8(copy::reduceMotion), {utf8(copy::matchSystem), utf8(copy::on), utf8(copy::off)},
                  ui::SegmentedControl::Size::small)
         , tips(utf8(copy::tips))
+        , guide(ui::SidemanButton::Kind::text, utf8(strings::guide::title))
         , tour(ui::SidemanButton::Kind::text, utf8(copy::tour))
-        , userGuide(ui::SidemanButton::Kind::text, utf8(copy::userGuide), ui::tokens::icons::userGuide)
+        , userGuide(ui::SidemanButton::Kind::text, utf8(copy::userGuide))
         , licences(ui::SidemanButton::Kind::text, utf8(copy::licences))
-        , diagnostics(ui::SidemanButton::Kind::text, utf8(copy::diagnostics), ui::tokens::icons::copy)
+        , diagnostics(ui::SidemanButton::Kind::text, utf8(copy::diagnostics))
     {
         showFolder.setTooltip(withBody(strings::common::showInFolder, copy::showFolderBody));
         showFolder.onClick = [this]
@@ -171,6 +172,12 @@ public:
                 values.tips = on;
                 preferences->set(values);
             });
+        guide.setTooltip(utf8(strings::guide::title) + "\n" + utf8(strings::guide::settingsBody));
+        guide.onClick = [this]
+        {
+            if (auto* panel = findParentComponentOfClass<SettingsPanel>())
+                panel->openGuide();
+        };
         tour.setTooltip(utf8(copy::tour));
         tour.onClick = [this]
         {
@@ -186,9 +193,9 @@ public:
         userGuide.onClick = [this]
         {
             // The guide installed with Sideman, never a web address (UX_SPEC D14).
-            const auto guide = documentInPluginPackage(
+            const auto document = documentInPluginPackage(
                 juce::File::getSpecialLocation(juce::File::currentExecutableFile), "USER_GUIDE.md");
-            if (!guide.existsAsFile() || !guide.startAsProcess())
+            if (!document.existsAsFile() || !document.startAsProcess())
                 toast.show(utf8(copy::licencesMissing).replace("{document}", utf8(copy::userGuide)));
         };
         licences.setTooltip(withBody(copy::licences, copy::licencesBody));
@@ -203,7 +210,7 @@ public:
         };
         for (auto* component : std::initializer_list<juce::Component*>{
                  &showFolder, &device, &quality, &memory, &notesAuto, &midiTiming, &pitchBends, &autoSelect, &embed,
-                 &theme, &motion, &tips, &tour, &userGuide, &licences, &diagnostics})
+                 &theme, &motion, &tips, &guide, &tour, &userGuide, &licences, &diagnostics})
             addAndMakeVisible(component);
         setup.changes().addChangeListener(this);
         session.changes().addChangeListener(this);
@@ -310,6 +317,8 @@ public:
         control(motion, motion.idealHeight(), copy::reduceMotion);
         text(utf8(copy::sectionHelp), true);
         control(tips, rowHeight);
+        guide.setBounds(0, y, guide.idealWidth(), guide.idealHeight());
+        y += guide.idealHeight() + 4;
         tour.setBounds(0, y, tour.idealWidth(), tour.idealHeight());
         y += tour.idealHeight() + 4;
         userGuide.setBounds(0, y, userGuide.idealWidth(), userGuide.idealHeight());
@@ -581,6 +590,7 @@ private:
     ui::SegmentedControl theme;
     ui::SegmentedControl motion;
     ui::Toggle tips;
+    ui::SidemanButton guide;
     ui::SidemanButton tour;
     ui::SidemanButton userGuide;
     ui::SidemanButton licences;
@@ -643,7 +653,7 @@ void SettingsPanel::paint(juce::Graphics& g)
     g.setColour(palette.hairline);
     g.fillRect(getLocalBounds().withWidth(1));
     g.setColour(palette.textPrimary);
-    g.setFont(juce::Font(look.typography().font(ui::tokens::type::title)));
+    g.setFont(juce::Font(look.typography().font(ui::tokens::type::heading)));
     g.drawText(utf8(copy::title), getLocalBounds().removeFromTop(headerHeight).reduced(padding, 0),
                juce::Justification::centredLeft);
 }
@@ -663,6 +673,12 @@ void SettingsPanel::requestClose()
 {
     if (closed)
         closed();
+}
+
+void SettingsPanel::openGuide()
+{
+    if (guideOpener)
+        guideOpener();
 }
 
 bool SettingsPanel::keyPressed(const juce::KeyPress& key)

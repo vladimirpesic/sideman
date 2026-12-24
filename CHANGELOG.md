@@ -202,6 +202,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Fuzzing (P10.3): libFuzzer targets for saved states, notes files (and the MIDI and scores written from them), WAV
   files, API request bodies and the transcriber's weights; a nightly workflow runs them with the transcription accuracy
   test (ADR-066).
+- The description editor shows its phrases as chips (click to turn one off or on, × to remove it, right-click for
+  alternatives), underlines them and the words a hint is about; "+ Sound", "+ Playing", "+ Feel" and "+ Style" open
+  searchable menus of the instrument's phrases (also from an empty balance dot and the "Add…" hint); Variations
+  (Ctrl/Cmd+D) offers three versions of the description; undo and redo cover typing, chips, suggestions, fixes and
+  variations; ‹ › page through the suggestions and ↻ shows a new set; choosing an instrument loads its top suggestion
+  into an empty or unchanged description. The description check also returns the chips (P7.4).
+- Generate shows its shortcut (Ctrl+Enter, ⌘↩ on macOS) and Ctrl/Cmd+Enter generates from anywhere in the window;
+  Quality, Takes and Length show their labels when the row has room; *More options* has its icon and chevron; the
+  reason Generate is waiting is shown under Quality (P7.5).
+- *How to describe a part* (ⓘ beside the Describe heading, or Settings → Help): a slide-over for the selected
+  instrument with an instrument switcher, the four dimensions with examples, what works well and what to avoid, and
+  examples that load into the description with one click (P7.4).
+- The header shows the Sideman mark. The Takes tray uses the window's width as designed: "Takes" with the count and
+  the playback controls above the cards, and under them "Press Play in your DAW to hear Take n with your song." until
+  the DAW first plays, with *Place on track* or the drag hint (P7.6).
 
 ### Changed
 

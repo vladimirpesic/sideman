@@ -106,6 +106,15 @@ HostPosition Session::hostNow() const
     return host.latest();
 }
 
+bool Session::pressPlayHint()
+{
+    if (store.all().empty())
+        return false;
+    if (hostNow().playing)
+        takesHeard = true;
+    return !takesHeard;
+}
+
 // --- restoring and saving ---------------------------------------------------------------------------------------
 
 void Session::restore(const SessionState& state)

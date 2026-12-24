@@ -5,6 +5,7 @@
 //   sideman-editor-preview                 opens the window
 //   sideman-editor-preview --render PNG    opens it, waits for the engine and the suggestions, writes it at 200 %
 //   … --settings                           opens Settings first
+//   … --guide                              opens the "How to describe a part" guide first
 //   … --takes FOLDER                       restores the WAV files in FOLDER as takes (the first one selected)
 
 #include "SidemanProcessor.h"
@@ -60,6 +61,11 @@ public:
         {
             if (auto* settings = findButton(*window->getContentComponent(), "Settings"))
                 settings->triggerClick();
+        }
+        if (arguments.contains("--guide"))
+        {
+            if (auto* guide = findButton(*window->getContentComponent(), "How to describe a part"))
+                guide->triggerClick();
         }
         const auto at = arguments.indexOf("--render");
         if (at < 0)

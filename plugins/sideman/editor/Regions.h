@@ -3,6 +3,7 @@
 #include "ModelSetup.h"
 #include "Session.h"
 #include "SidemanCore.h"
+#include "common/Json.h"
 #include "ui/BalanceDots.h"
 #include "ui/Banner.h"
 #include "ui/Buttons.h"
@@ -21,6 +22,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -147,6 +149,11 @@ public:
     // Called when × or Esc closes it.
     void onClose(std::function<void()> handler) { closed = std::move(handler); }
 
+    // Called when Help → How to describe a part asks for the guide.
+    void onGuide(std::function<void()> handler) { guideOpener = std::move(handler); }
+
+    void openGuide();
+
     // Reads the engine's settings again (when the panel opens).
     void refresh();
     // Puts keyboard focus on the close button, so that Esc closes the panel.
@@ -164,9 +171,58 @@ private:
 
     ModelSetup& setup;
     std::function<void()> closed;
+    std::function<void()> guideOpener;
     std::unique_ptr<Body> body;
     juce::Viewport viewport;
     ui::SidemanButton close;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
+
+// The "How to describe a part" guide (UX_SPEC §7.5; task P7.4): a slide-over for the selected instrument with the
+// instruments as a compact switcher, the four dimensions with examples, what works well and what to avoid, and two
+// vague → specific examples that load into the description. Esc or × closes it.
+class GuidePanel final
+    : public juce::Component
+    , private juce::ChangeListener
+{
+public:
+    GuidePanel(Session& songSession, SidemanCore& sidemanCore);
+    ~GuidePanel() override;
+
+    GuidePanel(const GuidePanel&) = delete;
+    GuidePanel& operator=(const GuidePanel&) = delete;
+    GuidePanel(GuidePanel&&) = delete;
+    GuidePanel& operator=(GuidePanel&&) = delete;
+
+    static constexpr int width = 360;
+
+    // Called when × or Esc closes it.
+    void onClose(std::function<void()> handler) { closed = std::move(handler); }
+
+    // Called with the specific example the user clicked.
+    void onUseExample(std::function<void(const juce::String&)> handler);
+    // Asks the engine for the selected instrument's guide (when the panel opens or the instrument changes).
+    void refresh();
+    // Puts keyboard focus on the close button, so that Esc closes the panel.
+    void focusClose();
+    void requestClose();
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    bool keyPressed(const juce::KeyPress& key) override;
+
+private:
+    class Body;
+
+    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+
+    Session& session;
+    SidemanCore& core;
+    std::function<void()> closed;
+    std::unique_ptr<Body> body;
+    juce::Viewport viewport;
+    ui::SidemanButton close;
+    std::string shownFor; // the instrument whose guide is shown
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
 
@@ -243,7 +299,8 @@ private:
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
 
-// Describe: instrument tiles, suggestions, the description and its check (UX_SPEC §3.2, §6.6–§6.9).
+// Describe: the instrument tiles, the suggestion carousel, the description editor with its chips, and the guidance
+// strip (balance dots, dimension menus, check line) (UX_SPEC §3.2, §6.6, §6.7, §7).
 class DescribeRegion final
     : public juce::Component
     , private juce::ChangeListener
@@ -258,10 +315,21 @@ public:
     DescribeRegion(DescribeRegion&&) = delete;
     DescribeRegion& operator=(DescribeRegion&&) = delete;
 
+    // Ctrl/Cmd+D (UX_SPEC §6.7, §10): three variations of the description in a popover.
+    void showVariations();
+    // A description from elsewhere (the guide's examples), as one undoable step; its chips come from its check.
+    void loadText(const juce::String& text);
+    // Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z in the editor: typing, chip changes, loaded suggestions, fixes and variations.
+    bool undo();
+    bool redo();
+
     void paint(juce::Graphics& g) override;
     void resized() override;
 
 private:
+    class Field;
+    class ChipRow;
+
     struct Hint
     {
         std::string id;
@@ -276,6 +344,7 @@ private:
             std::string label;
             std::string replacement;
             std::string instrument;
+            std::string dimension;
             int spanStart = 0;
             int spanEnd = 0;
         };
@@ -283,29 +352,90 @@ private:
         std::vector<Fix> fixes;
     };
 
+    struct Suggestion
+    {
+        std::string title;
+        std::string caption;
+        std::vector<Session::Chip> chips;
+    };
+
+    struct MenuPhrase
+    {
+        std::string phrase;
+        std::string tooltip;
+    };
+
+    // The description and its chips, as undo and redo restore them.
+    struct Snapshot
+    {
+        std::string text;
+        std::vector<Session::Chip> chips;
+    };
+
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     void timerCallback() override;
     void requestSuggestions();
+    void showSuggestions(const std::string& json);
     void requestGuide();
+    void showGuide(const std::string& json);
     void requestCheck();
     void showCheck(const std::string& json);
     void applyFix(int hint, int fix);
     void dismiss(int hint);
-    void layoutCards();
+    void chooseInstrument(const std::string& track);
+
+    // The suggestion carousel (UX_SPEC §6.6): a page of cards, ‹ › page through the set, ↻ shows a new set.
+    [[nodiscard]] int cardsPerPage() const;
+    [[nodiscard]] std::vector<int> pageOrder() const;
+    void showPage();
+    void turnPage(int step);
+    void loadSuggestion(std::size_t index);
+
+    // Description changes: every one is a step that undo restores.
+    void setDescription(const juce::String& text, std::vector<Session::Chip> chips);
+    void typed();
+    void toggleChip(std::size_t index);
+    void removeChip(std::size_t index);
+    void showAlternatives(std::size_t index);
+    void replaceChip(std::size_t index, const std::string& phrase, const std::string& replacement);
+    void openMenu(int dimension);
+    void togglePhrase(const std::string& phrase, int dimension);
+    // A chip's own alternatives, or else the other phrases of its dimension's menu.
+    [[nodiscard]] std::vector<std::string> alternativesFor(const Session::Chip& chip) const;
+    void adoptChips(const json::Value& list);
+    void remember();
+    void restore(const Snapshot& snapshot);
+    void updateChips();
+    void updateMarks();
 
     Session& session;
     SidemanCore& core;
     std::unique_ptr<ui::InstrumentTiles> tiles;
+    ui::SidemanButton previous;
+    ui::SidemanButton next;
+    ui::SidemanButton more;
     std::vector<std::unique_ptr<ui::SuggestionCard>> cards;
-    std::vector<std::string> cardCaptions;
-    juce::TextEditor editor;
+    std::vector<Suggestion> suggestions;
+    int page = 0;
+    int set = 0;
+    std::unique_ptr<Field> editor;
+    std::unique_ptr<ChipRow> chipRow;
+    juce::Rectangle<int> box; // the editor's box: the text, the chips and Variations
+    ui::SidemanButton variations;
     ui::BalanceDots dots;
+    std::array<std::unique_ptr<ui::SidemanButton>, 4> menuButtons;
     ui::CheckLine checkLine;
+    std::array<std::vector<MenuPhrase>, 4> menus; // the instrument's phrases by dimension, from the guide
     std::vector<Hint> hints;
     std::vector<std::string> dismissed; // hint ids dismissed for this description
     std::string suggestedFor;           // instrument and song the suggestions were made for
-    std::string checkedText;
-    bool editing = false;
+    std::string guideFor;               // the instrument the menus are for
+    std::string loadedCaption;          // the suggestion last loaded, as loaded
+    std::string adoptFor;               // the text whose check gives the chips (a description loaded without them)
+    bool loadTop = false;               // load the top suggestion once the instrument's suggestions arrive
+    std::vector<Snapshot> undoSteps;
+    std::vector<Snapshot> redoSteps;
+    double typingSince = -1.0; // when the current run of typing began (one undo step per run)
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
 
@@ -324,6 +454,9 @@ public:
     GenerateRegion(GenerateRegion&&) = delete;
     GenerateRegion& operator=(GenerateRegion&&) = delete;
 
+    // Ctrl/Cmd+Enter (UX_SPEC §10): Generate, when it can.
+    void trigger();
+
     void paint(juce::Graphics& g) override;
     void resized() override;
 
@@ -337,7 +470,6 @@ private:
     void requestEstimate();
     // The row of controls: all of the region, less the note line under it.
     [[nodiscard]] juce::Rectangle<int> rowArea() const;
-    [[nodiscard]] int rowEnd() const;
     void showProgress();
     void showFailure();
     // Without a song and without the sketch performer: the popover that offers its download (UX_SPEC §6.8).
@@ -364,6 +496,7 @@ private:
     ui::PhaseList phases;
     juce::String reason;
     juce::String eta;
+    bool labelled = true; // Quality, Takes and Length show their labels when the row has room (UX_SPEC §3.4)
     std::unique_ptr<ui::Banner> banner;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };
@@ -374,6 +507,7 @@ class TakesRegion final
     , public juce::DragAndDropContainer
     , public juce::DragAndDropTarget
     , private juce::ChangeListener
+    , private juce::Timer
 {
 public:
     TakesRegion(Session& songSession, juce::AudioProcessorValueTreeState& state, ui::Toast& toasts);
@@ -385,12 +519,15 @@ public:
     TakesRegion& operator=(TakesRegion&&) = delete;
 
     void paint(juce::Graphics& g) override;
+    void paintOverChildren(juce::Graphics& g) override;
     void resized() override;
 
 private:
     class Card;
 
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+    // The Press Play hint follows the host's transport.
+    void timerCallback() override;
     void rebuild();
     // Reorder (UX_SPEC §6.9): cards dragged along the tray, onto the trash zone, or out of the window as a WAV.
     bool isInterestedInDragSource(const SourceDetails& details) override;
@@ -443,6 +580,9 @@ private:
     bool overTrash = false;
     bool draggingCard = false;
     juce::Rectangle<int> trashArea;
+    juce::Rectangle<int> headArea; // "Takes" with the count, and the playback controls
+    juce::Rectangle<int> footArea; // the Press Play hint, and Place on track or the drag hint
+    bool pressPlayShown = false;
     std::unique_ptr<juce::ParameterAttachment> playback;
     std::unique_ptr<ui::Banner> banner;
     std::vector<std::unique_ptr<Card>> cards;

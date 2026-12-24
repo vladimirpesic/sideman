@@ -99,3 +99,84 @@ TEST_CASE("Buttons are as tall as the design: 32 px, 28 px small, with the focus
     CHECK(close.idealHeight() == tokens::layout::hitTarget);
     CHECK(close.idealWidth() == tokens::layout::hitTarget);
 }
+
+namespace
+{
+// The average saturation of a button's drawn pixels: grey text for a quiet button, the accent colour otherwise.
+float saturation(SidemanButton& button)
+{
+    button.setSize(button.idealWidth(), button.idealHeight());
+    const auto image = button.createComponentSnapshot(button.getLocalBounds(), true, 2.0f);
+    float total = 0.0f;
+    int drawn = 0;
+    for (int y = 0; y < image.getHeight(); ++y)
+    {
+        for (int x = 0; x < image.getWidth(); ++x)
+        {
+            const auto pixel = image.getPixelAt(x, y);
+            if (pixel.getAlpha() > 128)
+            {
+                total += pixel.getSaturation();
+                ++drawn;
+            }
+        }
+    }
+    return drawn > 0 ? total / static_cast<float>(drawn) : -1.0f;
+}
+} // namespace
+
+TEST_CASE("Quiet text buttons are grey, with room for their icon and chevron", "[buttons]")
+{
+    SidemanLookAndFeel look(tokens::dark);
+    SidemanButton accent(SidemanButton::Kind::text, "+ Sound");
+    SidemanButton quiet(SidemanButton::Kind::text, "+ Sound");
+    accent.setLookAndFeel(&look);
+    quiet.setLookAndFeel(&look);
+    quiet.setQuiet(true);
+    CHECK(quiet.isQuiet());
+    CHECK(saturation(quiet) >= 0.0f);
+    CHECK(saturation(quiet) < 0.15f);
+    CHECK(saturation(accent) > 0.3f);
+
+    SidemanButton options(SidemanButton::Kind::text, "More options", tokens::icons::moreOptions);
+    SidemanButton plain(SidemanButton::Kind::text, "More options");
+    options.setLookAndFeel(&look);
+    plain.setLookAndFeel(&look);
+    const int withIcon = options.idealWidth();
+    CHECK(withIcon == plain.idealWidth() + 20); // a 14 px icon and a 6 px gap
+    options.setTrailingIcon(tokens::icons::chevronDown);
+    CHECK(options.idealWidth() == withIcon + 20);
+    options.setTrailingFlipped(true); // the popover is open: drawn turned over, same size
+    CHECK(options.idealWidth() == withIcon + 20);
+    for (auto* button : {&accent, &quiet, &options, &plain})
+        button->setLookAndFeel(nullptr);
+}
+
+TEST_CASE("A filled button shows its shortcut after its label", "[buttons]")
+{
+    SidemanLookAndFeel look(tokens::dark);
+    SidemanButton generate(SidemanButton::Kind::primary, "Generate");
+    generate.setLookAndFeel(&look);
+    const int bare = generate.idealWidth();
+    generate.setShortcut("Ctrl+Enter");
+    CHECK(generate.shortcutText() == "Ctrl+Enter");
+    CHECK(generate.idealWidth() > bare + 40);
+    generate.setSize(generate.idealWidth(), generate.idealHeight());
+    // Drawn in one piece: the label's and the shortcut's pixels on both halves of the button.
+    const auto image = generate.createComponentSnapshot(generate.getLocalBounds(), true, 1.0f);
+    const auto textIn = [&image](int from, int to)
+    {
+        for (int x = from; x < to; ++x)
+        {
+            for (int y = 0; y < image.getHeight(); ++y)
+            {
+                if (image.getPixelAt(x, y).getBrightness() > 0.95f)
+                    return true;
+            }
+        }
+        return false;
+    };
+    CHECK(textIn(0, image.getWidth() / 2));
+    CHECK(textIn(image.getWidth() / 2, image.getWidth()));
+    generate.setLookAndFeel(nullptr);
+}

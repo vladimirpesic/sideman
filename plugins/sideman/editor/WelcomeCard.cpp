@@ -52,8 +52,8 @@ WelcomeCard::WelcomeCard(ModelSetup& modelSetup)
     : setup(modelSetup)
     , download(ui::SidemanButton::Kind::primary, {}, ui::tokens::icons::download)
     , notNow(ui::SidemanButton::Kind::secondary, utf8(strings::welcome::notNow))
-    , included(ui::SidemanButton::Kind::text, utf8(strings::welcome::included), ui::tokens::icons::chevronDown)
-    , openFolder(ui::SidemanButton::Kind::text, utf8(strings::common::openFolder), ui::tokens::icons::folder)
+    , included(ui::SidemanButton::Kind::text, utf8(strings::welcome::included))
+    , openFolder(ui::SidemanButton::Kind::text, utf8(strings::common::openFolder))
 {
     download.onClick = [this]
     {
@@ -66,6 +66,7 @@ WelcomeCard::WelcomeCard(ModelSetup& modelSetup)
     included.onClick = [this]
     {
         showDetails = !showDetails;
+        included.setTrailingFlipped(showDetails);
         resized();
         repaint();
     };
@@ -81,6 +82,8 @@ WelcomeCard::WelcomeCard(ModelSetup& modelSetup)
     download.setTooltip(ui::tooltipText(strings::tips::welcomeDownload));
     openFolder.setTooltip(utf8(strings::common::openFolder) + "\n" + utf8(strings::settings::showFolderBody));
     included.setTooltip(ui::tooltipText(strings::tips::welcomeIncluded));
+    included.setQuiet(true);
+    included.setTrailingIcon(ui::tokens::icons::chevronDown);
     setup.changes().addChangeListener(this);
     update();
 }

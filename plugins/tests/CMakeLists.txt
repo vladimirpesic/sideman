@@ -161,6 +161,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             unit/DescriptionChipTests.cpp
             unit/InstrumentTilesTests.cpp
             unit/PhaseListTests.cpp
+            unit/PhraseMenuTests.cpp
             unit/ProgressRingTests.cpp
             unit/SegmentedControlTests.cpp
             unit/SongChipTests.cpp
@@ -178,6 +179,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             ../sideman/ui/InstrumentTiles.cpp
             ../sideman/ui/Motion.cpp
             ../sideman/ui/PhaseList.cpp
+            ../sideman/ui/PhraseMenu.cpp
             ../sideman/ui/ProgressRing.cpp
             ../sideman/ui/SegmentedControl.cpp
             ../sideman/ui/SidemanLookAndFeel.cpp
@@ -272,6 +274,7 @@ if(SIDEMAN_BUILD_PLUGINS)
         LABEL unit
         PREFIX editor
         SOURCES
+            editor/DescriptionTextTests.cpp
             editor/TooltipCoverageTests.cpp
             support/GuiTestSession.cpp
             ${SIDEMAN_PLUGIN_SOURCES}

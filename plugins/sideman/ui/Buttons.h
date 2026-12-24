@@ -44,6 +44,20 @@ public:
 
     [[nodiscard]] bool isSmall() const noexcept { return small; }
 
+    // A text button in the secondary text colour, primary on hover (the dimension menus, More options); otherwise
+    // text buttons use the accent colour.
+    void setQuiet(bool quiet);
+
+    [[nodiscard]] bool isQuiet() const noexcept { return quiet; }
+
+    // A text button's icon after its label (More options' chevron), turned over while `flipped` (its popover open).
+    void setTrailingIcon(std::string_view name);
+    void setTrailingFlipped(bool flipped);
+    // The shortcut a filled button shows after its label ("Ctrl+Enter", "⌘↩").
+    void setShortcut(const juce::String& keys);
+
+    [[nodiscard]] const juce::String& shortcutText() const noexcept { return shortcut; }
+
     // How far the hover state is drawn now (0…1).
     [[nodiscard]] float hoverAmount() const;
     // The width the button needs for its label (text and primary/secondary), or the icon target.
@@ -65,8 +79,12 @@ private:
     Kind buttonKind;
     std::string icon;
     Clock now;
+    std::string trailing;
+    juce::String shortcut;
     bool busy = false;
     bool small = false;
+    bool quiet = false;
+    bool trailingFlipped = false;
     bool hovered = false;
     TransitionClock hoverClock;
     juce::VBlankAttachment frames;
