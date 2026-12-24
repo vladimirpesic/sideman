@@ -198,6 +198,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Documentation (P11.1): a user guide, a DAW setup guide with the sidechain routing of each host and a troubleshooting
   page, installed with the plugin and opened from Settings → Help → *User guide* and from the Listen hint's *How to set
   it up*; architecture and API overviews for developers.
+- A nightly smoke test opens and exports every score the notation tests write with MuseScore Studio (P8.5).
 - Fuzzing (P10.3): libFuzzer targets for saved states, notes files (and the MIDI and scores written from them), WAV
   files, API request bodies and the transcriber's weights; a nightly workflow runs them with the transcription accuracy
   test (ADR-066).

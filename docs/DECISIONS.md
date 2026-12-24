@@ -1693,6 +1693,9 @@ Status values: proposed | accepted | superseded by ADR-NNN.
     starts and stops on it.
 - **Consequences:** if MuseScore Studio shows the octave clefs an octave off, the writer adds a `<transpose>` or writes
   the octave the clef expects; the owner's check decides (P8.8).
+- **Update (2026-12-24):** MuseScore Studio 4.7.8 opens all ten test scores (`tools/ci/musescore_smoke.sh`, nightly).
+  A bass score shows the bass clef with the 8 below and each note an octave above its sounding pitch, as intended. The
+  owner's own check stays open.
 
 ## ADR-063: The transcriber's reference, weights and port
 

@@ -1,5 +1,6 @@
-# Nightly (plan §10.2, §11): the transcriber's accuracy on the fixture stems (T3a, task P8.3) and the fuzz targets
-# (T10, task P10.3), ten minutes each. Runs at 02:17 UTC and by hand.
+# Nightly (plan §10.2, §11): the transcriber's accuracy on the fixture stems (T3a, task P8.3), the MuseScore smoke
+# test of the scores the notation tests write (task P8.5) and the fuzz targets (T10, task P10.3), ten minutes each.
+# Runs at 02:17 UTC and by hand.
 
 name: Nightly
 
@@ -21,7 +22,7 @@ env:
 
 jobs:
   accuracy:
-    name: Transcription accuracy (T3a)
+    name: Transcription accuracy (T3a) and scores in MuseScore
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -33,7 +34,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config python3 libvulkan-dev spirv-headers \
-            $JUCE_LINUX_PACKAGES
+            libjack-jackd2-0 libpipewire-0.3-0 libnss3 libopengl0 libegl1 libxkbcommon0 $JUCE_LINUX_PACKAGES
       - name: Cache the Vulkan SDK shader compiler
         id: glslc-cache
         uses: actions/cache@v6
@@ -54,6 +55,17 @@ jobs:
         run: cmake --build --preset ci-linux --target sideman-engine-accuracy-tests
       - name: Every pitched fixture stem against its exact notes
         run: ctest --preset ci-linux -L accuracy --output-on-failure
+      - name: Build the notation tests
+        run: cmake --build --preset ci-linux --target sideman-notation-tests
+      - name: Write the test scores
+        run: ctest --preset ci-linux -R "^notation\\." --output-on-failure
+      - name: Cache MuseScore Studio
+        uses: actions/cache@v6
+        with:
+          path: ~/musescore
+          key: musescore-studio-4.7.8-x86_64
+      - name: MuseScore Studio opens and exports every score
+        run: tools/ci/musescore_smoke.sh build/ci-linux/test-output/notation ~/musescore
 
   fuzz:
     name: Fuzzing (T10)
