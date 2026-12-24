@@ -23,18 +23,26 @@ Sideman needs to hear the part of your song it will play along with: 10 seconds 
 - **Drop a bounce:** drag a WAV, AIFF, FLAC, MP3 or OGG file onto the window and say where it starts: at the playhead
   or at bar 1. Longer files are cut to their first 4 minutes.
 - **Grab from project** (REAPER): reads your other tracks instantly, without playing them, over the time selection,
-  else the loop, else up to 4 minutes from the start. Mute the tracks you don't want Sideman to hear; it uses the
+  else the loop, else up to 4 minutes from the start; the line under the button says which. It reads every unmuted
+  track; the ▾ beside it lets you tick the tracks Sideman hears instead (kept with the project). It uses the
   recordings without their effects.
 
-The song card then shows the waveform, tempo, time signature and key. Tempo and time signature come from your project.
-The key comes from Sideman listening to the song; when it isn't sure the chip says "Key ?". Click the key chip to set
-it yourself. *Replace* starts again with another song; your takes stay.
+The song card then shows the waveform with its place in your project, and the tempo, time signature and key. Tempo and
+time signature come from your project; an amber mark means Sideman plays them differently (its tooltip says how). The
+key comes from Sideman listening to the song; when it isn't sure the chip says "Key ?", and "changes key" when the
+song moves between keys. Click the key chip to choose a major or minor key yourself, or *Let Sideman decide*; your
+choice shows a pin. The style chip shows everything Sideman heard. *Replace* lets you capture another song; the current
+one stays until the new one arrives (*Cancel* keeps it), and your takes stay.
 
 ## 2. Describe
 
 Choose the instrument, then describe the part.
 
-- **Suggestions** are starting points picked for your song. Click one to load it, then make it yours.
+- **Suggestions** are starting points picked for your song. Click one to load it, then make it yours; ‹ › show more,
+  ↻ a new set. Choosing an instrument loads its top suggestion when the description is empty or unchanged.
+- **Chips** under the text are its phrases: click one to leave it out or bring it back, × removes it, right-click for
+  alternatives. *+ Sound*, *+ Playing*, *+ Feel* and *+ Style* add phrases from searchable lists; the shuffle button
+  (Ctrl/Cmd+D) offers three variations. Ctrl/Cmd+Z undoes any change to the description.
 - **The description** works best when it covers four things, shown by the dots under it:
   - *Sound*: the instrument and its tone ("warm fingerstyle electric bass").
   - *Playing*: what it does ("locked to the kick", "muted funk chops").
@@ -57,6 +65,7 @@ Choose the instrument, then describe the part.
   10 seconds to 4 minutes long, else for the length you choose (15 s to 2 min) from the bar at the playhead.
 - **More options → Performance:** *New each time*, or *Keep* a performance so only your new words change the result.
 - *Cancel* stops writing the part; finished takes are kept.
+- **Ctrl/Cmd+Enter** generates from anywhere in Sideman's window.
 
 ## Takes
 
