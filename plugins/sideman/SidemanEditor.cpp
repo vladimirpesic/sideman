@@ -4,6 +4,8 @@
 #include "ui/Format.h"
 #include "ui/Strings.h"
 
+#include <utility>
+
 namespace sideman
 {
 namespace
@@ -246,7 +248,9 @@ void SidemanEditor::showSettings(bool show)
         guideOpen = false;
         guide.setVisible(false);
     }
-    settingsOpen = show;
+    const bool wasOpen = std::exchange(settingsOpen, show);
+    if (!show && wasOpen)
+        header.focusSettings(); // focus returns to the opening control (UX_SPEC §3.3)
     if (!show)
         maybeStartTour(); // Show the tour again starts it after the panel closes
     if (show)

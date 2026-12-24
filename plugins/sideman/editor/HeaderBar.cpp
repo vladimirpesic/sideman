@@ -268,6 +268,12 @@ void HeaderBar::showEnginePopover()
     juce::CallOutBox::launchAsynchronously(std::move(popover), chip.getScreenBounds(), nullptr);
 }
 
+void HeaderBar::focusSettings()
+{
+    if (settings.isShowing())
+        settings.grabKeyboardFocus();
+}
+
 void HeaderBar::paint(juce::Graphics& g)
 {
     const auto& look = ui::lookOf(*this, &fallbackLook.get());

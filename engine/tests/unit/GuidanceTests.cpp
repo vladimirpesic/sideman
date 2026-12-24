@@ -68,26 +68,35 @@ void checkGuideSchema(const std::string& instrument)
     CHECK_FALSE(schema.value()->validate(guide.value().root()).has_value());
 }
 
+using Menus = std::array<std::pair<Dimension, const std::vector<std::string>*>, 4>;
+
+// The dimension of the first menu that lists `phrase`, else `fallback`.
+Dimension firstMenuOf(const Menus& menus, const std::string& phrase, Dimension fallback)
+{
+    for (const auto& [dimension, list] : menus)
+    {
+        if (std::ranges::find(*list, phrase) != list->end())
+            return dimension;
+    }
+    return fallback;
+}
+
 // Each menu phrase of `instrument`, checked alone, is one chip of its menu's dimension: of the first menu that lists it
 // (brass has "punchy" for its sound and its feel).
 void checkMenuChips(const std::string& instrument)
 {
     const auto* chips = vocabulary().chips(instrument);
     REQUIRE(chips != nullptr);
-    const std::array<std::pair<Dimension, const std::vector<std::string>*>, 4> menus{
-        std::pair{Dimension::sound, &chips->sound}, std::pair{Dimension::playing, &chips->playing},
-        std::pair{Dimension::feel, &chips->feel}, std::pair{Dimension::style, &chips->style}};
+    const Menus menus{std::pair{Dimension::sound, &chips->sound}, std::pair{Dimension::playing, &chips->playing},
+                      std::pair{Dimension::feel, &chips->feel}, std::pair{Dimension::style, &chips->style}};
     for (const auto& [dimension, phrases] : menus)
     {
         for (const auto& phrase : *phrases)
         {
             INFO(instrument << ": " << phrase);
-            const auto* const first =
-                std::ranges::find_if(menus, [&phrase](const auto& menu)
-                                     { return std::ranges::find(*menu.second, phrase) != menu.second->end(); });
             const auto result = checked(instrument, phrase);
             REQUIRE(result.chips.size() == 1);
-            CHECK(result.chips[0].dimension == first->first);
+            CHECK(result.chips[0].dimension == firstMenuOf(menus, phrase, dimension));
         }
     }
 }

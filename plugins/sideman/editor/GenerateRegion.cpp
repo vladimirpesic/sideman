@@ -589,7 +589,8 @@ void GenerateRegion::resized()
                          + (length.isVisible() ? length.idealWidth() + gap : 0) + spanWidth + options.idealWidth();
     const int withLabels = controls + labelWidth(strings::editor::quality) + labelWidth(strings::editor::takes)
                            + (length.isVisible() ? labelWidth(strings::editor::length) : 0);
-    const int window = getParentWidth() > 0 ? getParentWidth() : getWidth();
+    const auto* parent = getParentComponent();
+    const int window = parent != nullptr ? parent->getWidth() : getWidth();
     labelled = window >= ui::tokens::layout::narrowWidth && withLabels + gap + generateWidth <= area.getWidth();
 
     const auto row = rowArea();

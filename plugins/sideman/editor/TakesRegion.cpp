@@ -180,6 +180,19 @@ public:
 
     [[nodiscard]] const std::string& takeId() const noexcept { return id; }
 
+    // A list item for screen readers: pressing it chooses the take (UX_SPEC §11).
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return std::make_unique<juce::AccessibilityHandler>(
+            *this, juce::AccessibilityRole::listItem,
+            juce::AccessibilityActions().addAction(juce::AccessibilityActionType::press,
+                                                   [this]
+                                                   {
+                                                       if (!missing)
+                                                           owner.cardClicked(id);
+                                                   }));
+    }
+
     // The notes preview in place of the description (N, or a click on the ♪ chip).
     void togglePreview()
     {

@@ -283,8 +283,9 @@ TEST_CASE("When the engine stops while notes are written out, the take reports i
         CHECK(session.takeNotesFailure() == std::optional<std::string>("long-take"));
         CHECK(take.getSize() == before);
 
+        // The whole 180 s take is transcribed again: minutes under the thread sanitizer on a shared runner.
         session.writeNotes("long-take");
-        REQUIRE(runUntil(written, 3min));
+        REQUIRE(runUntil(written, 10min));
         CHECK(session.notesState("long-take") == sideman::Session::NotesState::ready);
     }
     stopEngine(storage.locations());

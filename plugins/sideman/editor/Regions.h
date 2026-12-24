@@ -49,6 +49,9 @@ public:
     // The Settings button was pressed.
     void onSettings(std::function<void()> handler) { settingsPressed = std::move(handler); }
 
+    // Focus back on the Settings button when Settings closes (UX_SPEC §3.3, §11).
+    void focusSettings();
+
     ~HeaderBar() override;
 
     HeaderBar(const HeaderBar&) = delete;
@@ -601,8 +604,18 @@ private:
     std::unique_ptr<juce::ParameterAttachment> playback;
     std::unique_ptr<ui::Banner> banner;
     std::vector<std::unique_ptr<Card>> cards;
-    juce::Viewport tray;     // the horizontally scrolling row of take cards (UX_SPEC §3)
-    juce::Component cardRow; // the cards, inside the tray
+    juce::Viewport tray; // the horizontally scrolling row of take cards (UX_SPEC §3)
+
+    // The cards, inside the tray: a list for screen readers, each card one of its items (UX_SPEC §11).
+    class CardList final : public juce::Component
+    {
+        std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+        {
+            return std::make_unique<juce::AccessibilityHandler>(*this, juce::AccessibilityRole::list);
+        }
+    };
+
+    CardList cardRow;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };

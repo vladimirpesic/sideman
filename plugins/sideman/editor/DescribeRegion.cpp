@@ -668,7 +668,9 @@ void DescribeRegion::showSuggestions(const std::string& json)
 int DescribeRegion::cardsPerPage() const
 {
     // By the window's width (UX_SPEC §3.4): two below 900 px, six from 1280 px.
-    const int window = getParentWidth() > 0 ? getParentWidth() : getWidth();
+    // The window's width when in it (getParentWidth() would ask the monitor before then).
+    const auto* parent = getParentComponent();
+    const int window = parent != nullptr ? parent->getWidth() : getWidth();
     if (window < ui::tokens::layout::narrowWidth)
         return ui::tokens::layout::suggestionCardsNarrow;
     if (window >= ui::tokens::layout::wideWidth)
