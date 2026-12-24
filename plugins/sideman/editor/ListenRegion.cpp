@@ -1,5 +1,7 @@
 #include "editor/Regions.h"
 
+#include "Preferences.h"
+
 #include "common/EngineLauncher.h"
 
 #include "ui/Format.h"
@@ -100,6 +102,156 @@ std::optional<juce::String> playedMetre(const TimeSignature& signature)
         return std::nullopt;
     return juce::String("4/4");
 }
+
+// A key in the key chooser: its keynote on a small tile, filled when it is the song's key.
+class KeyCell final : public juce::Button
+{
+public:
+    KeyCell(const juce::String& note, const std::string& value, bool selected)
+        : juce::Button(note)
+        , keyscale(value)
+    {
+        setToggleState(selected, juce::dontSendNotification);
+        setTitle(keyText(value));
+        setTooltip(keyText(value) + "\n"
+                   + juce::String::fromUTF8(strings::editor::keyChoiceBody).replace("{key}", keyText(value)));
+        setWantsKeyboardFocus(true);
+    }
+
+    [[nodiscard]] const std::string& value() const noexcept { return keyscale; }
+
+    void paintButton(juce::Graphics& g, bool highlighted, bool down) override
+    {
+        const auto& look = ui::lookOf(*this, &fallbackLook.get());
+        const auto& palette = look.palette();
+        const auto box = getLocalBounds().toFloat().reduced(0.5f);
+        const bool selected = getToggleState();
+        auto fill = selected ? palette.accentFill : palette.surface2;
+        if (!selected && (highlighted || down))
+            fill = fill.brighter(0.08f);
+        g.setColour(fill);
+        g.fillRoundedRectangle(box, 6.0f);
+        if (!selected)
+        {
+            g.setColour(hasKeyboardFocus(false) ? palette.accent : palette.hairline);
+            g.drawRoundedRectangle(box, 6.0f, hasKeyboardFocus(false) ? 2.0f : 1.0f);
+        }
+        g.setColour(selected ? palette.onAccent : palette.textPrimary);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
+        g.drawText(getButtonText(), getLocalBounds(), juce::Justification::centred);
+    }
+
+private:
+    std::string keyscale;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
+
+// The key chooser (UX_SPEC §6.5): the 12 keynotes in a Major and a Minor row, Let Sideman decide, and the tip for modal
+// songs; a choice is the user's (pinned) and closes the popover.
+class KeyChooser final : public juce::Component
+{
+public:
+    static constexpr int width = 420;
+    static constexpr int padding = 12;
+    static constexpr int labelWidth = 52;
+    static constexpr int cellHeight = 28;
+    static constexpr int cellGap = 3;
+    static constexpr int tipHeight = 32;
+
+    KeyChooser(Session& songSession, bool tipsShown)
+        : session(songSession)
+        , automatic(ui::SidemanButton::Kind::secondary, juce::String::fromUTF8(strings::tips::keyAuto.title))
+        , showTip(tipsShown)
+    {
+        // The keynotes as UX_SPEC §6.5 lists them; each row plays them as its mode's key.
+        constexpr std::array<const char*, 12> notes{
+            "C", "C\xe2\x99\xaf", "D", "E\xe2\x99\xad", "E", "F", "F\xe2\x99\xaf",
+            "G", "A\xe2\x99\xad", "A", "B\xe2\x99\xad", "B"};
+        const auto& song = session.song();
+        for (const auto* mode : {"major", "minor"})
+        {
+            const auto& values = std::string_view(mode) == "major" ? majorKeys : minorKeys;
+            for (std::size_t i = 0; i < notes.size(); ++i)
+            {
+                const auto value = std::string(values.at(i)) + " " + mode;
+                auto& cell = *cells.emplace_back(
+                    std::make_unique<KeyCell>(juce::String::fromUTF8(notes.at(i)), value, song.keyscale == value));
+                cell.onClick = [this, &cell]
+                {
+                    choose(cell.value());
+                };
+                addAndMakeVisible(cell);
+            }
+        }
+        automatic.setSmall(true);
+        automatic.setTooltip(ui::tooltipText(strings::tips::keyAuto));
+        automatic.onClick = [this]
+        {
+            choose(std::nullopt);
+        };
+        addAndMakeVisible(automatic);
+        setTitle(juce::String::fromUTF8(strings::tips::key.title));
+        setSize(width, padding + (2 * cellHeight) + cellGap + 10 + automatic.idealHeight() + (showTip ? tipHeight : 0)
+                           + padding);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& look = ui::lookOf(*this, &fallbackLook.get());
+        const auto& palette = look.palette();
+        g.setColour(palette.textSecondary);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::captionStrong)));
+        auto area = getLocalBounds().reduced(padding);
+        g.drawText(juce::String::fromUTF8(strings::editor::keyMajor),
+                   area.removeFromTop(cellHeight).withWidth(labelWidth), juce::Justification::centredLeft);
+        area.removeFromTop(cellGap);
+        g.drawText(juce::String::fromUTF8(strings::editor::keyMinor),
+                   area.removeFromTop(cellHeight).withWidth(labelWidth), juce::Justification::centredLeft);
+        if (showTip)
+        {
+            auto tip = getLocalBounds().reduced(padding).removeFromBottom(tipHeight).withTrimmedTop(8);
+            if (auto bulb = ui::icon(ui::tokens::icons::tip, palette.accentText))
+                bulb->drawWithin(g, tip.removeFromLeft(14).toFloat().withSizeKeepingCentre(14.0f, 14.0f),
+                                 juce::RectanglePlacement::centred, 1.0f);
+            tip.removeFromLeft(6);
+            g.setColour(palette.accentText);
+            g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
+            g.drawText(juce::String::fromUTF8(strings::editor::keyModalTip), tip, juce::Justification::centredLeft);
+        }
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced(padding);
+        const int cellWidth = (area.getWidth() - labelWidth - (11 * cellGap)) / 12;
+        for (std::size_t row = 0; row < 2; ++row)
+        {
+            auto line = area.removeFromTop(cellHeight).withTrimmedLeft(labelWidth);
+            for (std::size_t i = 0; i < 12; ++i)
+            {
+                cells[(row * 12) + i]->setBounds(line.removeFromLeft(cellWidth));
+                line.removeFromLeft(cellGap);
+            }
+            area.removeFromTop(cellGap);
+        }
+        area.removeFromTop(10 - cellGap);
+        automatic.setBounds(area.removeFromTop(automatic.idealHeight()).withWidth(automatic.idealWidth()));
+    }
+
+private:
+    void choose(std::optional<std::string> value)
+    {
+        if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+            box->dismiss();
+        session.setKey(std::move(value));
+    }
+
+    Session& session;
+    std::vector<std::unique_ptr<KeyCell>> cells;
+    ui::SidemanButton automatic;
+    bool showTip = true;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
 
 // A track in the track picker: a tick box, the track's number and name, and "(muted)" for a muted track.
 class TrackRow final : public juce::Button
@@ -563,21 +715,9 @@ void ListenRegion::paintStrip(juce::Graphics& g) const
 
 void ListenRegion::chooseKey()
 {
-    juce::PopupMenu menu;
-    menu.addItem(utf8(strings::tips::keyAuto.title), [this] { session.setKey(std::nullopt); });
-    menu.addSeparator();
-    for (const auto* mode : {"major", "minor"})
-    {
-        const auto& notes = std::string_view(mode) == "major" ? majorKeys : minorKeys;
-        for (const auto* note : notes)
-        {
-            const auto value = std::string(note) + " " + mode;
-            menu.addItem(keyText(value), true, session.song().keyscale == value,
-                         [this, value] { session.setKey(value); });
-        }
-        menu.addSeparator();
-    }
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&key));
+    const juce::SharedResourcePointer<Preferences> preferences;
+    juce::CallOutBox::launchAsynchronously(std::make_unique<KeyChooser>(session, preferences->values().tips),
+                                           key.getScreenBounds(), nullptr);
 }
 
 void ListenRegion::showTrackPicker()
@@ -839,12 +979,14 @@ void ListenRegion::update()
         tempo.setValue(juce::String::fromUTF8("\xe2\x99\xa9 ") + juce::String(juce::roundToInt(song.bpm)));
         metre.setValue(juce::String(song.signature.numerator) + "/" + juce::String(song.signature.denominator));
         showChipWarnings(song);
+        // A key the user chose carries a pin (UX_SPEC §6.5).
+        const auto pin = song.keyPinned ? ui::tokens::icons::pinned : std::string_view{};
         if (song.keyscale)
-            key.setValue(keyText(*song.keyscale));
+            key.setValue(keyText(*song.keyscale), pin);
         else if (song.state == Session::SongState::analysing)
             key.setLoading(ui::SongChip::Skeleton::regular);
         else
-            key.setValue(utf8(strings::editor::keyUnknown));
+            key.setValue(utf8(strings::editor::keyUnknown), pin);
         if (song.state == Session::SongState::analysing)
         {
             style.setLoading(ui::SongChip::Skeleton::wide);

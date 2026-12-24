@@ -234,6 +234,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - *Replace* no longer drops the song at once: the ways in show while the song stays until a new one is captured,
   *Cancel* brings the song card back, and a new song says "New song ready. Your takes are kept." The style chip
   opens *What Sideman heard*, the full description from listening (UX_SPEC §6.5).
+- The key chooser is a grid of the 12 keynotes in a Major and a Minor row with *Let Sideman decide* and the tip for
+  modal songs; a key the user chose shows a pin, is kept with the project and is no longer replaced when the song's
+  analysis finishes (UX_SPEC §6.5).
 - The suggestion carousel works from the keyboard: ←/→ move between the cards and turn the page at either end, Home
   and End go to the first and last card; Home and End choose the first and last take in the tray.
 

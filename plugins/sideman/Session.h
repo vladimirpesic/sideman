@@ -62,6 +62,7 @@ public:
         TimeSignature signature;
         std::optional<std::string> keyscale; // nothing until known, or when the estimate is unsure
         double keyConfidence = 0.0;
+        bool keyPinned = false;          // the user chose the key, or Let Sideman decide: the analysis leaves it
         std::string caption;             // what Sideman heard (style)
         std::vector<std::string> genres; // the style chip
         std::string analysisId;

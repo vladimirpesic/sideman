@@ -208,7 +208,12 @@ inline constexpr const char* replace = "Replace";                    // ui.song.
 inline constexpr const char* keyUnknown = "Key ?";                   // ui.song.keyUnknown
 inline constexpr const char* cancelReplace = "Cancel";               // ui.song.cancelReplace
 inline constexpr const char* cancelReplaceBody = "Keeps the song you have.";
-inline constexpr const char* songReplaced = "New song ready. Your takes are kept.";      // msg.song.replaced
+inline constexpr const char* songReplaced = "New song ready. Your takes are kept."; // msg.song.replaced
+inline constexpr const char* keyMajor = "Major";                                    // ui.song.keyMajor
+inline constexpr const char* keyMinor = "Minor";                                    // ui.song.keyMinor
+inline constexpr const char* keyModalTip =
+    "For modal songs, choose the closest major or minor key.";                           // ui.song.keyModalTip
+inline constexpr const char* keyChoiceBody = "Sideman plays the part in {key}.";         // tip.song.keyChoice
 inline constexpr const char* heardTitle = "What Sideman heard";                          // ui.song.heardTitle
 inline constexpr const char* heardNote = "These words shape the suggestions.";           // ui.song.heardNote
 inline constexpr const char* pickerTitle = "Tracks Sideman hears";                       // ui.grab.pickerTitle

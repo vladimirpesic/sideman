@@ -130,6 +130,7 @@ void Session::restoreSong(const json::Value& root)
                          .denominator = static_cast<int>(root["denominator"].asInt64().value_or(4))};
     current.keyscale = root["keyscale"].asString();
     current.keyConfidence = root["key_confidence"].asNumber().value_or(0.0);
+    current.keyPinned = root["key_pinned"].asBool().value_or(false);
     current.caption = root["caption"].asString().value_or("");
     for (std::size_t i = 0; i < root["genres"].size(); ++i)
         current.genres.push_back(root["genres"].at(i).asString().value_or(""));
@@ -209,6 +210,7 @@ void Session::persist()
         .set("numerator", current.signature.numerator)
         .set("denominator", current.signature.denominator)
         .set("key_confidence", current.keyConfidence)
+        .set("key_pinned", current.keyPinned)
         .set("caption", current.caption)
         .set("analysis_id", current.analysisId)
         .set("instrument", part)
@@ -535,6 +537,7 @@ void Session::setKey(std::optional<std::string> keyscale)
 {
     current.keyscale = std::move(keyscale);
     current.keyConfidence = 1.0; // the user's choice
+    current.keyPinned = true;
     persist();
     announce();
 }
@@ -848,7 +851,7 @@ void Session::onAnalysisJob(const TrackedJob& job)
         if (auto partial = json::Document::parse(*status.partialResult); partial.ok())
         {
             const auto key = partial.value().root()["key"];
-            if (key.exists() && !current.keyscale)
+            if (key.exists() && !current.keyscale && !current.keyPinned)
             {
                 current.keyscale = key["keyscale"].asString();
                 current.keyConfidence = key["confidence"].asNumber().value_or(0.0);
@@ -864,8 +867,11 @@ void Session::onAnalysisJob(const TrackedJob& job)
         {
             const auto root = result.value().root();
             current.analysisId = root["analysis_id"].asString().value_or("");
-            current.keyscale = root["key"]["keyscale"].asString();
-            current.keyConfidence = root["key"]["confidence"].asNumber().value_or(0.0);
+            if (!current.keyPinned) // a key the user chose stays (UX_SPEC §6.5)
+            {
+                current.keyscale = root["key"]["keyscale"].asString();
+                current.keyConfidence = root["key"]["confidence"].asNumber().value_or(0.0);
+            }
             current.caption = root["caption"].asString().value_or("");
             current.genres.clear();
             const auto genres = root["tags"]["genres"];

@@ -143,3 +143,38 @@ TEST_CASE("Replace shows the ways in and keeps the song until a new one comes; C
     CHECK(songChips(*editor).front()->isVisible());
     CHECK_FALSE(cancel->isVisible());
 }
+
+TEST_CASE("A key the user chose carries a pin, kept with the project", "[editor][song]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const sideman::test::TemporaryFolder folder;
+    juce::MemoryBlock saved;
+    int pinnedWidth = 0;
+    {
+        sideman::SidemanProcessor processor;
+        processor.prepareToPlay(48'000.0, 512);
+        const std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+        REQUIRE(editor != nullptr);
+        editor->setSize(sideman::SidemanEditor::defaultWidth, sideman::SidemanEditor::defaultHeight);
+        processor.model().restore(songState(folder.path(), 100.0, 4, 4)); // E minor, as Sideman heard it
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+        const int heardWidth = songChips(*editor).at(2)->idealWidth();
+
+        processor.model().setKey("E minor"); // the same key, now the user's
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+        const auto* key = songChips(*editor).at(2);
+        CHECK(key->value() == "E minor");
+        pinnedWidth = key->idealWidth();
+        CHECK(pinnedWidth > heardWidth); // the pin
+        processor.getStateInformation(saved);
+    }
+    sideman::SidemanProcessor reopened;
+    reopened.prepareToPlay(48'000.0, 512);
+    reopened.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    const std::unique_ptr<juce::AudioProcessorEditor> editor(reopened.createEditor());
+    REQUIRE(editor != nullptr);
+    editor->setSize(sideman::SidemanEditor::defaultWidth, sideman::SidemanEditor::defaultHeight);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+    CHECK(reopened.model().song().keyPinned);
+    CHECK(songChips(*editor).at(2)->idealWidth() == pinnedWidth);
+}
