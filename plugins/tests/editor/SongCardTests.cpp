@@ -178,3 +178,38 @@ TEST_CASE("A key the user chose carries a pin, kept with the project", "[editor]
     CHECK(reopened.model().song().keyPinned);
     CHECK(songChips(*editor).at(2)->idealWidth() == pinnedWidth);
 }
+
+TEST_CASE("A song that changes key says so on its key chip, with the keys and their times", "[editor][song]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const sideman::test::TemporaryFolder folder;
+    sideman::SidemanProcessor processor;
+    processor.prepareToPlay(48'000.0, 512);
+    const std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    REQUIRE(editor != nullptr);
+    editor->setSize(sideman::SidemanEditor::defaultWidth, sideman::SidemanEditor::defaultHeight);
+
+    // The song of songState(), with a key timeline: E minor, then G major.
+    auto state = songState(folder.path(), 100.0, 4, 4);
+    const auto song = sideman::json::Document::parse(state.songJson.value_or(""));
+    REQUIRE(song.ok());
+    const sideman::json::Writer json;
+    auto root = json.root();
+    song.value().root().forEachMember([&root](std::string_view name, sideman::json::Value value)
+                                      { root.set(name, value); });
+    auto timeline = root.setObject("key_timeline");
+    timeline.set("changes_key", true);
+    auto segments = timeline.setArray("segments");
+    segments.appendObject().set("start_s", 0.0).set("end_s", 64.0).set("keyscale", "E minor");
+    segments.appendObject().set("start_s", 64.0).set("end_s", 96.0).set("keyscale", "G major");
+    state.songJson = json.toString();
+    processor.model().restore(state);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+
+    auto* key = songChips(*editor).at(2);
+    CHECK(key->value() == juce::String::fromUTF8("E minor · changes key"));
+    CHECK(key->hasWarning());
+    CHECK(key->getTooltip().contains(
+        juce::String::fromUTF8("The song changes key: E minor 0:00–1:04, G major 1:04–1:36.")));
+    CHECK(key->getTooltip().contains("Sideman plays the part in E minor."));
+}

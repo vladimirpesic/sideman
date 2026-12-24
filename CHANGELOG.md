@@ -236,7 +236,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   opens *What Sideman heard*, the full description from listening (UX_SPEC §6.5).
 - The key chooser is a grid of the 12 keynotes in a Major and a Minor row with *Let Sideman decide* and the tip for
   modal songs; a key the user chose shows a pin, is kept with the project and is no longer replaced when the song's
-  analysis finishes (UX_SPEC §6.5).
+  analysis finishes. When the song changes key the chip says "{key} · changes key" with the amber icon, and its
+  tooltip lists the keys with their times in the project (UX_SPEC §6.5).
 - The suggestion carousel works from the keyboard: ←/→ move between the cards and turn the page at either end, Home
   and End go to the first and last card; Home and End choose the first and last take in the tray.
 

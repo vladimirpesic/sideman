@@ -209,8 +209,12 @@ inline constexpr const char* keyUnknown = "Key ?";                   // ui.song.
 inline constexpr const char* cancelReplace = "Cancel";               // ui.song.cancelReplace
 inline constexpr const char* cancelReplaceBody = "Keeps the song you have.";
 inline constexpr const char* songReplaced = "New song ready. Your takes are kept."; // msg.song.replaced
-inline constexpr const char* keyMajor = "Major";                                    // ui.song.keyMajor
-inline constexpr const char* keyMinor = "Minor";                                    // ui.song.keyMinor
+inline constexpr const char* keyChanges = "{key} · changes key";                    // ui.song.keyChanges
+inline constexpr const char* keyChangesTip =
+    "The song changes key: {keys}. Sideman plays the part in {key}. For a part of the song in another key, select it "
+    "in your DAW and generate it on its own.";   // tip.song.keyChanges
+inline constexpr const char* keyMajor = "Major"; // ui.song.keyMajor
+inline constexpr const char* keyMinor = "Minor"; // ui.song.keyMinor
 inline constexpr const char* keyModalTip =
     "For modal songs, choose the closest major or minor key.";                           // ui.song.keyModalTip
 inline constexpr const char* keyChoiceBody = "Sideman plays the part in {key}.";         // tip.song.keyChoice

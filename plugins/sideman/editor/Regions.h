@@ -276,6 +276,8 @@ private:
     void paintStrip(juce::Graphics& g) const;
     void describeSong(const Session::Song& song, Session::SongState before);
     void showChipWarnings(const Session::Song& song);
+    void showKey(const Session::Song& song);
+    void showKeyChanges(const Session::Song& song);
     void showTrackPicker();
     // "What Sideman heard" (UX_SPEC §6.5): the full description from listening, from the style chip.
     void showHeard();

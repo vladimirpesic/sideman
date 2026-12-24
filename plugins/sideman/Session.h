@@ -62,7 +62,19 @@ public:
         TimeSignature signature;
         std::optional<std::string> keyscale; // nothing until known, or when the estimate is unsure
         double keyConfidence = 0.0;
-        bool keyPinned = false;          // the user chose the key, or Let Sideman decide: the analysis leaves it
+        bool keyPinned = false; // the user chose the key, or Let Sideman decide: the analysis leaves it
+        // The song changes key (the main key covers less than 80 % of it), and its key timeline: seconds from the
+        // song's start and the key of each part.
+        bool changesKey = false;
+
+        struct KeySegment
+        {
+            double startSeconds = 0.0;
+            double endSeconds = 0.0;
+            std::string keyscale;
+        };
+
+        std::vector<KeySegment> keySegments;
         std::string caption;             // what Sideman heard (style)
         std::vector<std::string> genres; // the style chip
         std::string analysisId;
@@ -369,6 +381,8 @@ private:
     [[nodiscard]] juce::File newInputFolder() const;
     [[nodiscard]] HostPosition hostNow() const;
     void restoreSong(const json::Value& root);
+    // A key timeline in the form of the analysis's key object: changes_key and segments.
+    void readKeyTimeline(const json::Value& key);
     void announce();
 
     SidemanCore& core;

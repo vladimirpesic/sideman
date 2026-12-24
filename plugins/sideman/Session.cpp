@@ -131,6 +131,7 @@ void Session::restoreSong(const json::Value& root)
     current.keyscale = root["keyscale"].asString();
     current.keyConfidence = root["key_confidence"].asNumber().value_or(0.0);
     current.keyPinned = root["key_pinned"].asBool().value_or(false);
+    readKeyTimeline(root["key_timeline"]);
     current.caption = root["caption"].asString().value_or("");
     for (std::size_t i = 0; i < root["genres"].size(); ++i)
         current.genres.push_back(root["genres"].at(i).asString().value_or(""));
@@ -226,6 +227,14 @@ void Session::persist()
         root.set("keyscale", *current.keyscale);
     else
         root.setNull("keyscale");
+    auto timeline = root.setObject("key_timeline");
+    timeline.set("changes_key", current.changesKey);
+    auto segments = timeline.setArray("segments");
+    for (const auto& segment : current.keySegments)
+    {
+        auto entry = segments.appendObject();
+        entry.set("start_s", segment.startSeconds).set("end_s", segment.endSeconds).set("keyscale", segment.keyscale);
+    }
     if (grabChoice)
     {
         auto tracks = root.setArray("grab_tracks");
@@ -842,6 +851,20 @@ std::string Session::tempoState() const
     return state;
 }
 
+void Session::readKeyTimeline(const json::Value& key)
+{
+    current.changesKey = key["changes_key"].asBool().value_or(false);
+    current.keySegments.clear();
+    const auto segments = key["segments"];
+    for (std::size_t i = 0; i < segments.size(); ++i)
+    {
+        const auto segment = segments.at(i);
+        current.keySegments.push_back({.startSeconds = segment["start_s"].asNumber().value_or(0.0),
+                                       .endSeconds = segment["end_s"].asNumber().value_or(0.0),
+                                       .keyscale = segment["keyscale"].asString().value_or("")});
+    }
+}
+
 void Session::onAnalysisJob(const TrackedJob& job)
 {
     const auto& status = job.status;
@@ -872,6 +895,7 @@ void Session::onAnalysisJob(const TrackedJob& job)
                 current.keyscale = root["key"]["keyscale"].asString();
                 current.keyConfidence = root["key"]["confidence"].asNumber().value_or(0.0);
             }
+            readKeyTimeline(root["key"]);
             current.caption = root["caption"].asString().value_or("");
             current.genres.clear();
             const auto genres = root["tags"]["genres"];

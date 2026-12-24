@@ -819,6 +819,43 @@ void ListenRegion::openSetupGuide()
 
 // The song card's tooltip and the song as screen readers hear it, and the end of the analysis (UX_SPEC §6.5, §9.5,
 // §11).
+// The key chip: the key (with the pin when the user chose it, and the mark when the song changes key), the
+// skeleton while it is not known yet, or "Key ?" (UX_SPEC §6.5).
+void ListenRegion::showKey(const Session::Song& song)
+{
+    const auto pin = song.keyPinned ? ui::tokens::icons::pinned : std::string_view{};
+    showKeyChanges(song);
+    if (song.keyscale && song.changesKey)
+        key.setValue(utf8(strings::editor::keyChanges).replace("{key}", keyText(*song.keyscale)), pin);
+    else if (song.keyscale)
+        key.setValue(keyText(*song.keyscale), pin);
+    else if (song.state == Session::SongState::analysing)
+        key.setLoading(ui::SongChip::Skeleton::regular);
+    else
+        key.setValue(utf8(strings::editor::keyUnknown), pin);
+}
+
+// The key chip's warning and tooltip when the song changes key: the keys with their times in the project.
+void ListenRegion::showKeyChanges(const Session::Song& song)
+{
+    const bool changes = song.changesKey && song.keyscale.has_value() && !song.keySegments.empty();
+    key.setWarning(changes);
+    if (!changes)
+    {
+        key.setTooltip(ui::tooltipText(strings::tips::key));
+        return;
+    }
+    juce::StringArray keys;
+    for (const auto& segment : song.keySegments)
+        keys.add(keyText(segment.keyscale) + " " + ui::minutesAndSeconds(song.startSeconds + segment.startSeconds)
+                 + juce::String::fromUTF8("\xe2\x80\x93")
+                 + ui::minutesAndSeconds(song.startSeconds + segment.endSeconds));
+    key.setTooltip(ui::tooltipText(strings::tips::key) + "\n"
+                   + utf8(strings::editor::keyChangesTip)
+                         .replace("{keys}", keys.joinIntoString(", "))
+                         .replace("{key}", keyText(song.keyscale.value_or(""))));
+}
+
 // A tempo outside 30–300 BPM and a time signature Sideman plays as another are flagged on their chips (UX_SPEC §6.5).
 void ListenRegion::showChipWarnings(const Session::Song& song)
 {
@@ -979,14 +1016,7 @@ void ListenRegion::update()
         tempo.setValue(juce::String::fromUTF8("\xe2\x99\xa9 ") + juce::String(juce::roundToInt(song.bpm)));
         metre.setValue(juce::String(song.signature.numerator) + "/" + juce::String(song.signature.denominator));
         showChipWarnings(song);
-        // A key the user chose carries a pin (UX_SPEC §6.5).
-        const auto pin = song.keyPinned ? ui::tokens::icons::pinned : std::string_view{};
-        if (song.keyscale)
-            key.setValue(keyText(*song.keyscale), pin);
-        else if (song.state == Session::SongState::analysing)
-            key.setLoading(ui::SongChip::Skeleton::regular);
-        else
-            key.setValue(utf8(strings::editor::keyUnknown), pin);
+        showKey(song);
         if (song.state == Session::SongState::analysing)
         {
             style.setLoading(ui::SongChip::Skeleton::wide);
