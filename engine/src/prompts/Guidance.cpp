@@ -5,6 +5,7 @@
 #include "prompts/EmbeddedTexts.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 namespace sideman::engine
@@ -51,6 +52,74 @@ std::string fill(std::string text, const std::map<std::string, std::string, std:
             text.replace(at, marker.size(), value);
     }
     return text;
+}
+
+constexpr std::size_t maxChipWords = 5;
+
+bool sameIgnoringCase(std::string_view a, std::string_view b)
+{
+    return std::ranges::equal(
+        a, b, [](char x, char y)
+        { return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y)); });
+}
+
+// The dimension of a phrase for an instrument: one of its menu phrases, else the first dimension the phrase covers.
+std::optional<Dimension> dimensionOf(const Vocabulary& vocabulary, std::string_view phrase, std::string_view instrument)
+{
+    if (const auto* chips = vocabulary.chips(instrument))
+    {
+        const std::array<std::pair<Dimension, const std::vector<std::string>*>, 4> menus{
+            std::pair{Dimension::sound, &chips->sound}, std::pair{Dimension::playing, &chips->playing},
+            std::pair{Dimension::feel, &chips->feel}, std::pair{Dimension::style, &chips->style}};
+        for (const auto& [dimension, list] : menus)
+        {
+            if (std::ranges::any_of(*list,
+                                    [phrase](const std::string& entry) { return sameIgnoringCase(entry, phrase); }))
+                return dimension;
+        }
+    }
+    const auto reading = vocabulary.read(phrase, instrument);
+    for (const auto dimension : checkedDimensions)
+    {
+        if (reading.covered.at(static_cast<std::size_t>(dimension)))
+            return dimension;
+    }
+    return std::nullopt;
+}
+
+bool isSpace(char c)
+{
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+// The chips of a description written as comma-separated phrases (UX_SPEC §6.7); longer free text stays plain text.
+std::vector<ChipPhrase> chipsOf(const Vocabulary& vocabulary, std::string_view caption, std::string_view instrument)
+{
+    std::vector<ChipPhrase> chips;
+    std::size_t start = 0;
+    while (start <= caption.size())
+    {
+        const auto comma = caption.find(',', start);
+        auto end = comma == std::string_view::npos ? caption.size() : comma;
+        auto begin = start;
+        while (begin < end && isSpace(caption[begin]))
+            ++begin;
+        while (end > begin && isSpace(caption[end - 1]))
+            --end;
+        const auto phrase = caption.substr(begin, end - begin);
+        const auto words = wordsOf(phrase).size();
+        if (words > 0 && words <= maxChipWords)
+        {
+            if (const auto dimension = dimensionOf(vocabulary, phrase, instrument))
+                chips.push_back({.phrase = std::string(phrase),
+                                 .dimension = *dimension,
+                                 .span = charactersOf(caption, begin, end)});
+        }
+        if (comma == std::string_view::npos)
+            break;
+        start = comma + 1;
+    }
+    return chips;
 }
 
 int ruleNumber(std::string_view rule)
@@ -416,6 +485,7 @@ DescriptionCheck Guidance::check(const Vocabulary& vocabulary, const CheckReques
         result.coverage[i] = pass.reading.covered[static_cast<std::size_t>(checkedDimensions[i])];
     if (pass.words.empty())
         return result; // the editor shows its ghost text instead
+    result.chips = chipsOf(vocabulary, request.caption, request.instrument);
     checkProjectFields(pass);
     checkVocals(pass);
     checkOtherInstruments(pass);
@@ -499,6 +569,14 @@ std::string checkJson(const DescriptionCheck& result)
         auto fixes = entry.setArray("fixes");
         for (const auto& fix : made.fixes)
             writeFix(fixes, fix);
+    }
+    auto chips = root.setArray("chips");
+    for (const auto& chip : result.chips)
+    {
+        auto entry = chips.appendObject();
+        entry.set("phrase", chip.phrase).set("dimension", toString(chip.dimension));
+        auto span = entry.setArray("span");
+        span.append(static_cast<std::int64_t>(chip.span.begin)).append(static_cast<std::int64_t>(chip.span.end));
     }
     return writer.toString();
 }

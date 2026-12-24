@@ -19,7 +19,7 @@ the plugin maps codes to its own copy and never shows the message.
 | `POST /v1/models/download` | `models-download.json` → a `models.download` job |
 | `POST /v1/models/delete` | `models-delete.json` → `models-delete-result.json`: a set's files removed after the models are unloaded; refused while jobs run (409) |
 | `POST /v1/prompts/suggest` | `prompts-suggest.json` → `prompts-suggest-result.json`: ranked description suggestions |
-| `POST /v1/prompts/check` | `prompts-check.json` → `prompts-check-result.json`: coverage of the four dimensions and hints |
+| `POST /v1/prompts/check` | `prompts-check.json` → `prompts-check-result.json`: coverage of the four dimensions, hints and the chips |
 | `GET /v1/prompts/guide` | → `prompts-guide-result.json`: works-well and avoid lists, examples per instrument |
 | `POST /v1/jobs` | `job-request.json` (`{type, params}`) → `job-created.json` (`{job_id}`) |
 | `GET /v1/jobs/{id}?wait_ms=&since=` | → `job-status.json`, long-polled until its version exceeds `since` |

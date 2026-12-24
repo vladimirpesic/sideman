@@ -68,6 +68,30 @@ void checkGuideSchema(const std::string& instrument)
     CHECK_FALSE(schema.value()->validate(guide.value().root()).has_value());
 }
 
+// Each menu phrase of `instrument`, checked alone, is one chip of its menu's dimension: of the first menu that lists it
+// (brass has "punchy" for its sound and its feel).
+void checkMenuChips(const std::string& instrument)
+{
+    const auto* chips = vocabulary().chips(instrument);
+    REQUIRE(chips != nullptr);
+    const std::array<std::pair<Dimension, const std::vector<std::string>*>, 4> menus{
+        std::pair{Dimension::sound, &chips->sound}, std::pair{Dimension::playing, &chips->playing},
+        std::pair{Dimension::feel, &chips->feel}, std::pair{Dimension::style, &chips->style}};
+    for (const auto& [dimension, phrases] : menus)
+    {
+        for (const auto& phrase : *phrases)
+        {
+            INFO(instrument << ": " << phrase);
+            const auto* const first =
+                std::ranges::find_if(menus, [&phrase](const auto& menu)
+                                     { return std::ranges::find(*menu.second, phrase) != menu.second->end(); });
+            const auto result = checked(instrument, phrase);
+            REQUIRE(result.chips.size() == 1);
+            CHECK(result.chips[0].dimension == first->first);
+        }
+    }
+}
+
 // Every caption a template can give, at a tempo it is made for.
 void checkTemplate(const PromptTemplate& entry)
 {
@@ -219,6 +243,39 @@ TEST_CASE("The check's JSON and the guide follow their schemas", "[guidance]")
           == "Bass notes land together with the kick drum.");
     CHECK(bass.value().root()["examples"].at(1)["vague"].asString() == "funky bass");
     CHECK(Guidance::parse("{}").error().code == "invalid_guidance");
+}
+
+TEST_CASE("The check lists the description's chips with their dimension and span", "[guidance]")
+{
+    const auto bass = checked("bass", "synth bass, root notes with octave jumps, driving, 80s synth-pop");
+    REQUIRE(bass.chips.size() == 4);
+    CHECK(bass.chips[0].phrase == "synth bass");
+    CHECK(bass.chips[0].dimension == Dimension::sound);
+    CHECK(bass.chips[0].span.begin == 0);
+    CHECK(bass.chips[0].span.end == 10);
+    CHECK(bass.chips[1].phrase == "root notes with octave jumps");
+    CHECK(bass.chips[1].dimension == Dimension::playing);
+    CHECK(bass.chips[2].dimension == Dimension::feel);
+    CHECK(bass.chips[3].dimension == Dimension::style);
+    CHECK(bass.chips[3].span.end == 64);
+
+    // Spans count characters; free text of more than five words and words Sideman does not know stay plain text.
+    const auto percussion = checked("percussion", "cajón,  groovy , something I would like to hear here, zzzz, ");
+    REQUIRE(percussion.chips.size() == 2);
+    CHECK(percussion.chips[0].phrase == "cajón");
+    CHECK(percussion.chips[0].span.begin == 0);
+    CHECK(percussion.chips[0].span.end == 5);
+    CHECK(percussion.chips[1].phrase == "groovy");
+    CHECK(percussion.chips[1].span.begin == 8);
+    CHECK(percussion.chips[1].span.end == 14);
+    CHECK(checked("bass", "   ").chips.empty());
+}
+
+TEST_CASE("Every menu phrase is a chip of its menu's dimension", "[guidance]")
+{
+    for (const auto* instrument :
+         {"drums", "bass", "guitar", "keyboard", "strings", "synth", "brass", "woodwinds", "percussion", "fx"})
+        checkMenuChips(instrument);
 }
 
 TEST_CASE("A check takes well under 20 ms", "[guidance]")

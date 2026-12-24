@@ -42,10 +42,20 @@ struct Hint
     std::vector<HintFix> fixes;
 };
 
+// A phrase of the description that the editor shows as a chip (UX_SPEC §6.7): a comma-separated phrase of at most
+// five words whose dimension Sideman recognises (the instrument's menu phrases first, then the vocabulary).
+struct ChipPhrase
+{
+    std::string phrase;
+    Dimension dimension = Dimension::sound;
+    CharacterSpan span;
+};
+
 struct DescriptionCheck
 {
     std::array<bool, 4> coverage{}; // sound, playing, feel, style
     std::vector<Hint> hints;        // warnings first, then by rule and position
+    std::vector<ChipPhrase> chips;  // in the order of the text
 };
 
 struct CheckRequest
@@ -126,6 +136,6 @@ private:
     std::map<std::string, std::vector<std::pair<std::string, std::string>>, std::less<>> examples;
 };
 
-// {coverage, hints} as in prompts-check-result.json.
+// {coverage, hints, chips} as in prompts-check-result.json.
 std::string checkJson(const DescriptionCheck& result);
 } // namespace sideman::engine

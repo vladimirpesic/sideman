@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "prompts-check-result.json",
   "title": "POST /v1/prompts/check response (plan §6.4, §6.9, task P5.5), also the check of a polished description",
-  "description": "coverage: the four dimensions the description covers (the balance dots). hints: rules G1–G8, warnings first, then by rule and position; the plugin shows two at a time. span is [start, end) in characters (Unicode code points) of the description; id is the copy id of UX_SPEC §7.4. Each fix is a button: remove the hint's span, replace it with replacement, switch to instrument, remove_other removes its own span (\"Keep a\"), add opens the menu of dimension.",
+  "description": "coverage: the four dimensions the description covers (the balance dots). hints: rules G1–G8, warnings first, then by rule and position; the plugin shows two at a time. span is [start, end) in characters (Unicode code points) of the description; id is the copy id of UX_SPEC §7.4. Each fix is a button: remove the hint's span, replace it with replacement, switch to instrument, remove_other removes its own span (\"Keep a\"), add opens the menu of dimension. chips: the comma-separated phrases of at most five words whose dimension Sideman recognises, in the order of the text, with their span; the editor shows them as chips (UX_SPEC §6.7).",
   "$defs": {
     "span": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0 } },
     "check": {
@@ -50,9 +50,22 @@
             "required": ["id", "rule", "severity", "message", "span", "fixes"],
             "additionalProperties": false
           }
+        },
+        "chips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "phrase": { "type": "string", "minLength": 1 },
+              "dimension": { "enum": ["sound", "playing", "feel", "style"] },
+              "span": { "$ref": "#/$defs/span" }
+            },
+            "required": ["phrase", "dimension", "span"],
+            "additionalProperties": false
+          }
         }
       },
-      "required": ["coverage", "hints"],
+      "required": ["coverage", "hints", "chips"],
       "additionalProperties": false
     }
   },
