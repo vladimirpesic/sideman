@@ -346,6 +346,8 @@ public:
     // The carousel's keys (UX_SPEC §10): ←/→ move between the cards and turn the page at either end, Home and End
     // go to the first and last card of the page.
     bool keyPressed(const juce::KeyPress& key) override;
+    // The tile row's fade edges while it scrolls.
+    void paintOverChildren(juce::Graphics& g) override;
     // A description from elsewhere (the guide's examples), as one undoable step; its chips come from its check.
     void loadText(const juce::String& text);
     // Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z in the editor: typing, chip changes, loaded suggestions, fixes and variations.
@@ -412,6 +414,8 @@ private:
     void applyFix(int hint, int fix);
     void dismiss(int hint);
     void chooseInstrument(const std::string& track);
+    // Scrolls the tile row so that the selected tile is in view.
+    void revealTile();
 
     // The suggestion carousel (UX_SPEC §6.6): a page of cards, ‹ › page through the set, ↻ shows a new set.
     [[nodiscard]] int cardsPerPage() const;
@@ -440,6 +444,7 @@ private:
     Session& session;
     SidemanCore& core;
     std::unique_ptr<ui::InstrumentTiles> tiles;
+    juce::Viewport tilesView; // the tiles, scrolling sideways in narrow windows (UX_SPEC §3.4)
     ui::SidemanButton previous;
     ui::SidemanButton next;
     ui::SidemanButton more;

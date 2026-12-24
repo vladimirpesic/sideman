@@ -15,6 +15,7 @@ namespace layout = ui::tokens::layout;
 constexpr int gutter = 88; // the step headings' column (the prototype's --gutter)
 constexpr int padding = 16;
 constexpr int regionPadding = 10;
+constexpr int listenShort = 100; // the Listen region of a short window (UX_SPEC §3.4)
 
 juce::String utf8(const char* text)
 {
@@ -85,8 +86,10 @@ SidemanEditor::Areas SidemanEditor::areas() const
     auto area = getLocalBounds();
     Areas result;
     result.header = area.removeFromTop(layout::regionHeader);
-    result.listen = area.removeFromTop(layout::regionListen);
-    result.takes = area.removeFromBottom(layout::regionTakes);
+    // Short windows (UX_SPEC §3.4): the song card's waveform drops to 28 px, so Listen is 100 px; the tray 112 px.
+    const bool isShort = getHeight() < layout::shortHeight;
+    result.listen = area.removeFromTop(isShort ? listenShort : layout::regionListen);
+    result.takes = area.removeFromBottom(isShort ? layout::regionTakesShort : layout::regionTakes);
     result.generate = area.removeFromBottom(layout::regionGenerate);
     result.describe = area; // the Describe region takes the extra height (UX_SPEC §3.1)
     return result;

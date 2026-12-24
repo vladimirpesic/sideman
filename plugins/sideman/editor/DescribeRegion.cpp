@@ -450,7 +450,10 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
     tiles->setSelected(tileIndex(session.instrument()), juce::dontSendNotification);
     tiles->onSelect([this](int index)
                     { chooseInstrument(strings::instruments.at(static_cast<std::size_t>(index)).track); });
-    addAndMakeVisible(*tiles);
+    tilesView.setViewedComponent(tiles.get(), false);
+    tilesView.setScrollBarsShown(false, false, false, true);
+    tilesView.setWantsKeyboardFocus(false);
+    addAndMakeVisible(tilesView);
 
     for (auto* button : {&previous, &next, &more})
     {
@@ -547,6 +550,7 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
 
 DescribeRegion::~DescribeRegion()
 {
+    tilesView.setViewedComponent(nullptr, false);
     stopTimer();
     session.changes().removeChangeListener(this);
     core.statusBroadcaster().removeChangeListener(this);
@@ -575,8 +579,44 @@ void DescribeRegion::changeListenerCallback(juce::ChangeBroadcaster* source)
         requestCheck();
     }
     tiles->setSelected(tileIndex(session.instrument()), juce::dontSendNotification);
+    revealTile();
     requestSuggestions();
     requestGuide();
+}
+
+void DescribeRegion::revealTile()
+{
+    const auto* selected = tiles->tile(tileIndex(session.instrument()));
+    if (selected == nullptr)
+        return;
+    const auto bounds = selected->getBounds();
+    const auto view = tilesView.getViewPosition();
+    const int width = tilesView.getViewWidth();
+    if (bounds.getX() < view.x)
+        tilesView.setViewPosition(bounds.getX(), 0);
+    else if (bounds.getRight() > view.x + width)
+        tilesView.setViewPosition(bounds.getRight() - width, 0);
+    repaint(tilesView.getBounds());
+}
+
+void DescribeRegion::paintOverChildren(juce::Graphics& g)
+{
+    // Fade edges where more tiles are out of view.
+    const auto area = tilesView.getBounds().toFloat();
+    const auto background = ui::lookOf(*this, &fallbackLook.get()).palette().background;
+    constexpr float fade = 24.0f;
+    if (tilesView.getViewPositionX() > 0)
+    {
+        g.setGradientFill(juce::ColourGradient(background, area.getX(), 0.0f, background.withAlpha(0.0f),
+                                               area.getX() + fade, 0.0f, false));
+        g.fillRect(area.withWidth(fade));
+    }
+    if (tilesView.getViewPositionX() + tilesView.getViewWidth() < tiles->getWidth())
+    {
+        g.setGradientFill(juce::ColourGradient(background.withAlpha(0.0f), area.getRight() - fade, 0.0f, background,
+                                               area.getRight(), 0.0f, false));
+        g.fillRect(area.withLeft(area.getRight() - fade));
+    }
 }
 
 void DescribeRegion::timerCallback()
@@ -1297,12 +1337,23 @@ void DescribeRegion::paint(juce::Graphics& g)
 
 void DescribeRegion::resized()
 {
+    // Short windows (UX_SPEC §3.4): shorter tiles, one-line suggestion cards, tighter spacing, and the check line in
+    // the guidance strip, so the editor keeps two lines.
+    const auto* parent = getParentComponent();
+    const bool isShort = (parent != nullptr ? parent->getHeight() : getHeight()) < ui::tokens::layout::shortHeight;
+    const int space = isShort ? 2 : gap;
+    const int boxInset = isShort ? 2 : boxPadding / 2;
     auto area = getLocalBounds();
-    tiles->setBounds(area.removeFromTop(tiles->idealHeight()));
-    area.removeFromTop(gap);
+    tiles->setShort(isShort);
+    tilesView.setBounds(area.removeFromTop(tiles->idealHeight()));
+    tiles->setSize(std::max(tilesView.getWidth(), tiles->idealWidth()), tiles->idealHeight());
+    revealTile();
+    area.removeFromTop(space);
 
     // The carousel: ‹, the cards, › and ↻.
-    auto carousel = area.removeFromTop(ui::SuggestionCard::idealHeight(false));
+    for (auto& card : cards)
+        card->setShort(isShort);
+    auto carousel = area.removeFromTop(ui::SuggestionCard::idealHeight(isShort));
     const int button = previous.idealWidth();
     previous.setBounds(carousel.removeFromLeft(button).withSizeKeepingCentre(button, button));
     more.setBounds(carousel.removeFromRight(button).withSizeKeepingCentre(button, button));
@@ -1320,31 +1371,35 @@ void DescribeRegion::resized()
         }
     }
     showPage();
-    area.removeFromTop(gap);
+    area.removeFromTop(space);
 
-    // The guidance strip and the check line under the editor (UX_SPEC §3.2, D22).
-    checkLine.setBounds(area.removeFromBottom(ui::CheckLine::lineHeight));
-    auto strip = area.removeFromBottom(stripHeight);
-    dots.setBounds(strip.removeFromLeft(dots.idealWidth()));
+    // The guidance strip, and the check line under it, or in it between the dots and the menus when short
+    // (UX_SPEC §3.2, D22).
+    if (!isShort)
+        checkLine.setBounds(area.removeFromBottom(ui::CheckLine::lineHeight));
+    auto strip = area.removeFromBottom(isShort ? std::max(stripHeight, ui::CheckLine::lineHeight) : stripHeight);
+    dots.setBounds(strip.removeFromLeft(dots.idealWidth()).withSizeKeepingCentre(dots.idealWidth(), stripHeight));
     for (const auto& menuButton : std::views::reverse(menuButtons))
     {
         menuButton->setBounds(strip.removeFromRight(menuButton->idealWidth())
                                   .withSizeKeepingCentre(menuButton->idealWidth(), menuButton->idealHeight()));
         strip.removeFromRight(menuGap);
     }
-    area.removeFromBottom(4);
+    if (isShort)
+        checkLine.setBounds(strip.withTrimmedLeft(menuGap));
+    area.removeFromBottom(space / 2);
 
     // The editor's box: the text, then the chips with the counter and Variations.
     box = area;
-    auto inside = area.reduced(boxPadding / 2);
-    auto actions = inside.removeFromBottom(ui::DescriptionChip::height).withTrimmedLeft(boxPadding / 2);
+    auto inside = area.reduced(boxInset);
+    auto actions = inside.removeFromBottom(ui::DescriptionChip::height).withTrimmedLeft(boxInset);
     variations.setBounds(actions.removeFromRight(ui::DescriptionChip::height));
     const juce::Font caption(ui::lookOf(*this, &fallbackLook.get()).typography().font(ui::tokens::type::caption));
     const auto counterWidth = static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(
         caption, utf8(strings::editor::counter).replace("{count}", juce::String(maxCharacters)))));
     actions.removeFromRight(chipGap + counterWidth + chipGap);
     chipRow->setBounds(actions);
-    inside.removeFromBottom(boxPadding / 2);
+    inside.removeFromBottom(isShort ? 0 : boxPadding / 2);
     editor->setBounds(inside);
 }
 } // namespace sideman

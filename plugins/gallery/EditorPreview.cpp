@@ -8,6 +8,7 @@
 //   … --guide                              opens the "How to describe a part" guide first
 //   … --takes FOLDER                       restores the WAV files in FOLDER as takes (the first one selected)
 //   … --song WAV                           restores WAV as the song, at 100 BPM in 4/4, E minor (the song card)
+//   … --size WxH                           opens the window at this size (UX_SPEC §3.4: narrow and short windows)
 
 #include "SidemanProcessor.h"
 #include "common/Json.h"
@@ -55,6 +56,13 @@ public:
                                                         juce::DocumentWindow::allButtons);
         window->setUsingNativeTitleBar(true);
         window->setContentOwned(processor->createEditor(), true);
+        if (const auto sizeAt = arguments.indexOf("--size"); sizeAt >= 0)
+        {
+            const auto& size = arguments[sizeAt + 1];
+            if (auto* editor = window->getContentComponent())
+                editor->setSize(size.upToFirstOccurrenceOf("x", false, false).getIntValue(),
+                                size.fromFirstOccurrenceOf("x", false, false).getIntValue());
+        }
         window->setResizable(true, false);
         window->centreWithSize(window->getWidth(), window->getHeight());
         window->setVisible(true);

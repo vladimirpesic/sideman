@@ -288,6 +288,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   has opened (the take is prepared again at the new rate).
 - A damaged notes file can no longer upset the MIDI and score writers: the notes reader refuses values outside the
   ranges a notes file can hold (found by fuzzing).
+- Short and narrow windows keep every control (UX_SPEC §3.4): below 600 px high the Listen region and the tray shrink,
+  the tiles and suggestion cards get shorter, the check line moves into the guidance strip and the description keeps
+  two lines; below 900 px wide the instrument tiles scroll sideways with fade edges and keep the chosen one in view.
+  At the smallest size, 760 × 520, the description editor and its chips were hidden before.
 - The nightly MuseScore check runs MuseScore under a virtual display, which it needs even to convert scores.
 - The plugin window no longer crashes when it opens on a computer without a display server's monitor information (the
   suggestion carousel asked the monitor for the window's width before it was in the window).
