@@ -499,6 +499,7 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
     editor->setReturnKeyStartsNewLine(false);
     editor->setInputRestrictions(maxCharacters);
     editor->setText(utf8(session.description()), false);
+    written = session.description();
     editor->onTextChange = [this]
     {
         typed();
@@ -569,10 +570,12 @@ void DescribeRegion::changeListenerCallback(juce::ChangeBroadcaster* source)
         }
         return;
     }
-    // The description changed elsewhere (a take refined, a project restored): its chips come from its check.
-    if (editor->getText() != utf8(session.description()))
+    // The description changed elsewhere (a take refined, a project restored): its chips come from its check. Compared
+    // with what this region last wrote, not the editor's text, which may hold typing not yet passed on.
+    if (session.description() != written)
     {
-        editor->setText(utf8(session.description()), false);
+        written = session.description();
+        editor->setText(utf8(written), false);
         session.setChips({});
         adoptFor = session.description();
         updateChips();
@@ -1018,6 +1021,7 @@ void DescribeRegion::restore(const Snapshot& snapshot)
 {
     session.setChips(snapshot.chips);
     editor->setText(utf8(snapshot.text), false);
+    written = snapshot.text;
     session.setDescription(snapshot.text);
     dismissed.clear();
     updateChips();
@@ -1048,7 +1052,8 @@ void DescribeRegion::typed()
     std::erase_if(chips, [&text](const Session::Chip& chip)
                   { return chip.on && !description::contains(text, utf8(chip.phrase)); });
     session.setChips(std::move(chips));
-    session.setDescription(text.toStdString());
+    written = text.toStdString();
+    session.setDescription(written);
     dismissed.clear();
     updateChips();
     updateMarks();

@@ -466,6 +466,7 @@ private:
     std::string guideFor;               // the instrument the menus are for
     std::string loadedCaption;          // the suggestion last loaded, as loaded
     std::string adoptFor;               // the text whose check gives the chips (a description loaded without them)
+    std::string written;                // the description this region last wrote to the session, or took from it
     bool loadTop = false;               // load the top suggestion once the instrument's suggestions arrive
     std::vector<Snapshot> undoSteps;
     std::vector<Snapshot> redoSteps;

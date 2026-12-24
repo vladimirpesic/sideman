@@ -274,6 +274,7 @@ if(SIDEMAN_BUILD_PLUGINS)
         LABEL unit
         PREFIX editor
         SOURCES
+            editor/DescribeTests.cpp
             editor/DescriptionTextTests.cpp
             editor/GrabChoiceTests.cpp
             editor/ShortcutTests.cpp
