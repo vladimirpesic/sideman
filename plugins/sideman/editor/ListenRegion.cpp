@@ -295,9 +295,10 @@ public:
 };
 } // namespace
 
-ListenRegion::ListenRegion(Session& songSession, ModelSetup& modelSetup)
+ListenRegion::ListenRegion(Session& songSession, ModelSetup& modelSetup, ui::Toast& toasts)
     : session(songSession)
     , setup(modelSetup)
+    , toast(toasts)
     , stripAction(ui::SidemanButton::Kind::secondary, {})
     , grab(ui::SidemanButton::Kind::primary, utf8(strings::editor::grab), ui::tokens::icons::grab)
     , pickTracks(ui::SidemanButton::Kind::icon, utf8(strings::editor::pickerTitle), ui::tokens::icons::chevronDown)
@@ -308,6 +309,7 @@ ListenRegion::ListenRegion(Session& songSession, ModelSetup& modelSetup)
     , cancelListening(ui::SidemanButton::Kind::text, utf8(strings::editor::cancel))
     , setupGuide(ui::SidemanButton::Kind::text, utf8(strings::editor::howToSetUp))
     , replace(ui::SidemanButton::Kind::text, utf8(strings::editor::replace))
+    , cancelReplace(ui::SidemanButton::Kind::text, utf8(strings::editor::cancelReplace))
 {
     pickTracks.setFilled(true);
     pickTracks.setTooltip(ui::tooltipText(strings::tips::trackPicker));
@@ -351,11 +353,26 @@ ListenRegion::ListenRegion(Session& songSession, ModelSetup& modelSetup)
         if (auto grabbed = session.grabFromProject(); !grabbed.ok())
             showError(grabbed.error(), {});
     };
+    // Replace shows the ways in again; the song stays until a new one is captured, or Cancel brings it back.
     replace.onClick = [this]
     {
         banner.reset();
-        session.clearSong();
+        replacing = true;
+        replacedFile = session.song().file.getFullPathName();
+        update();
+        resized();
+        repaint();
     };
+    cancelReplace.setTooltip(utf8(strings::editor::cancelReplace) + "\n" + utf8(strings::editor::cancelReplaceBody));
+    cancelReplace.onClick = [this]
+    {
+        replacing = false;
+        update();
+        resized();
+        repaint();
+    };
+    addChildComponent(cancelReplace);
+    style.onOpen([this] { showHeard(); });
     stripAction.setSmall(true);
     stripAction.onClick = [this]
     {
@@ -710,10 +727,88 @@ void ListenRegion::describeSong(const Session::Song& song, Session::SongState be
                               .replace("{source}", source));
 }
 
+bool ListenRegion::songShown() const
+{
+    return session.song().state != Session::SongState::none && !replacing;
+}
+
+namespace
+{
+// A read-only popover (UX_SPEC §6.5): the title, the description from listening and the note.
+class HeardPopover final : public juce::Component
+{
+public:
+    explicit HeardPopover(juce::String heard)
+        : words(std::move(heard))
+    {
+        setTitle(juce::String::fromUTF8(strings::editor::heardTitle));
+        textHeight = static_cast<int>(std::ceil(layoutOf(width - (2 * padding)).getHeight()));
+        setSize(width, padding + titleHeight + textHeight + gapAbove + noteHeight + padding);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& look = ui::lookOf(*this, &fallbackLook.get());
+        auto area = getLocalBounds().reduced(padding);
+        g.setColour(look.palette().textPrimary);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::bodyStrong)));
+        g.drawText(getTitle(), area.removeFromTop(titleHeight), juce::Justification::centredLeft);
+        layoutOf(area.getWidth()).draw(g, area.removeFromTop(textHeight).toFloat());
+        area.removeFromTop(gapAbove);
+        g.setColour(look.palette().textSecondary);
+        g.setFont(juce::Font(look.typography().font(ui::tokens::type::caption)));
+        g.drawText(juce::String::fromUTF8(strings::editor::heardNote), area, juce::Justification::centredLeft);
+    }
+
+private:
+    [[nodiscard]] juce::TextLayout layoutOf(int available) const
+    {
+        const auto& look = ui::lookOf(*this, &fallbackLook.get());
+        juce::AttributedString text(words);
+        text.setFont(juce::Font(look.typography().font(ui::tokens::type::body)));
+        text.setColour(look.palette().textPrimary);
+        text.setWordWrap(juce::AttributedString::byWord);
+        juce::TextLayout layout;
+        layout.createLayout(text, static_cast<float>(available));
+        return layout;
+    }
+
+    static constexpr int width = 320;
+    static constexpr int padding = 12;
+    static constexpr int titleHeight = 22;
+    static constexpr int gapAbove = 8;
+    static constexpr int noteHeight = 16;
+    juce::String words;
+    int textHeight = 0;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
+} // namespace
+
+void ListenRegion::finishReplacing(const Session::Song& song)
+{
+    // A new song in place of the one being replaced: the card is back, with the takes kept (UX_SPEC §6.5).
+    if (!replacing || (song.state != Session::SongState::none && song.file.getFullPathName() == replacedFile))
+        return;
+    if (song.state != Session::SongState::none && !session.takes().empty())
+        toast.show(utf8(strings::editor::songReplaced));
+    replacing = false;
+}
+
+void ListenRegion::showHeard()
+{
+    const auto& song = session.song();
+    if (song.caption.empty())
+        return;
+    juce::CallOutBox::launchAsynchronously(std::make_unique<HeardPopover>(juce::String::fromUTF8(song.caption.c_str())),
+                                           style.getScreenBounds(), nullptr);
+}
+
 void ListenRegion::update()
 {
     const auto& song = session.song();
-    const bool hasSong = song.state != Session::SongState::none;
+    finishReplacing(song);
+    const bool hasSong = songShown();
+
     const auto listening = session.listenState();
     const bool idle = listening == Session::ListenState::idle;
     grab.setVisible(!hasSong && idle && session.canGrab());
@@ -732,6 +827,8 @@ void ListenRegion::update()
     if (auto problem = session.takeListenError())
         showError(*problem, {}, true); // a listen that brought no song offers to listen again
     replace.setVisible(hasSong);
+    cancelReplace.setVisible(replacing && idle);
+    style.setInteractive(hasSong && !song.caption.empty());
     wave->setVisible(hasSong);
     const auto heardBefore = std::exchange(heardState, song.state);
     for (auto* chip : {&tempo, &metre, &key, &style})
@@ -962,7 +1059,7 @@ void ListenRegion::paint(juce::Graphics& g)
     }
     if (stripShown())
         paintStrip(g);
-    if (song.state == Session::SongState::none)
+    if (!songShown())
     {
         if (session.listenState() != Session::ListenState::idle)
         {
@@ -1113,7 +1210,7 @@ void ListenRegion::resized()
     }
     if (banner != nullptr)
         banner->setBounds(area.removeFromTop(banner->idealHeight(area.getWidth())));
-    if (session.song().state == Session::SongState::none)
+    if (!songShown())
     {
         // The ways in, or the row of Listen while playing with the hint under it.
         // A line goes under the buttons: the listening hint, or what Grab reads.
@@ -1134,7 +1231,7 @@ void ListenRegion::resized()
                     x = pickTracks.getRight() + gap;
             }
         }
-        for (auto* button : {&stopListening, &cancelListening})
+        for (auto* button : {&stopListening, &cancelListening, &cancelReplace})
         {
             button->setBounds(area.getRight() - button->idealWidth(), centreY - (button->idealHeight() / 2),
                               button->idealWidth(), button->idealHeight());

@@ -64,6 +64,24 @@ std::vector<sideman::ui::SongChip*> songChips(juce::Component& root)
     std::ranges::sort(chips, {}, [](const auto* chip) { return chip->getX(); });
     return chips;
 }
+
+// The Listen region's button whose tooltip begins with `tip` (two buttons there say "Cancel").
+juce::Button* listenButton(juce::Component& root, const juce::String& tip)
+{
+    std::vector<juce::Component*> pending{&root};
+    while (!pending.empty())
+    {
+        auto* component = pending.back();
+        pending.pop_back();
+        if (auto* found = dynamic_cast<juce::Button*>(component);
+            found != nullptr && found->getTooltip().startsWith(tip)
+            && dynamic_cast<sideman::ListenRegion*>(found->getParentComponent()) != nullptr)
+            return found;
+        for (auto* child : component->getChildren())
+            pending.push_back(child);
+    }
+    return nullptr;
+}
 } // namespace
 
 TEST_CASE("The tempo and time signature chips warn when Sideman plays the song differently", "[editor][song]")
@@ -92,4 +110,36 @@ TEST_CASE("The tempo and time signature chips warn when Sideman plays the song d
     CHECK_FALSE(chips[0]->hasWarning());
     CHECK_FALSE(chips[1]->hasWarning());
     CHECK_FALSE(chips[1]->getTooltip().contains("Sideman plays"));
+}
+
+TEST_CASE("Replace shows the ways in and keeps the song until a new one comes; Cancel brings the card back",
+          "[editor][song]")
+{
+    const sideman::test::ScopedTestStorage storage;
+    const sideman::test::TemporaryFolder folder;
+    sideman::SidemanProcessor processor;
+    processor.prepareToPlay(48'000.0, 512);
+    const std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    REQUIRE(editor != nullptr);
+    editor->setSize(sideman::SidemanEditor::defaultWidth, sideman::SidemanEditor::defaultHeight);
+    processor.model().restore(songState(folder.path(), 100.0, 4, 4));
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+
+    auto* replace = listenButton(*editor, "Replace the song");
+    auto* cancel = listenButton(*editor, "Cancel\nKeeps the song you have.");
+    REQUIRE(replace != nullptr);
+    REQUIRE(cancel != nullptr);
+    CHECK(replace->isVisible());
+    CHECK_FALSE(cancel->isVisible());
+
+    replace->triggerClick();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+    CHECK_FALSE(songChips(*editor).front()->isVisible()); // the ways in, not the card
+    CHECK(cancel->isVisible());
+    CHECK(processor.model().song().state != sideman::Session::SongState::none); // the song stays
+
+    cancel->triggerClick();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+    CHECK(songChips(*editor).front()->isVisible());
+    CHECK_FALSE(cancel->isVisible());
 }

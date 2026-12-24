@@ -240,7 +240,7 @@ class ListenRegion final
     , private juce::Timer
 {
 public:
-    ListenRegion(Session& songSession, ModelSetup& modelSetup);
+    ListenRegion(Session& songSession, ModelSetup& modelSetup, ui::Toast& toasts);
     ~ListenRegion() override;
 
     ListenRegion(const ListenRegion&) = delete;
@@ -277,11 +277,17 @@ private:
     void describeSong(const Session::Song& song, Session::SongState before);
     void showChipWarnings(const Session::Song& song);
     void showTrackPicker();
+    // "What Sideman heard" (UX_SPEC §6.5): the full description from listening, from the style chip.
+    void showHeard();
+    void finishReplacing(const Session::Song& song);
+    // The song card, or the ways in while there is no song or the user is replacing it (UX_SPEC §6.5).
+    [[nodiscard]] bool songShown() const;
     // What Grab from project would read, under its button (UX_SPEC §6.2); true when it changed.
     bool updateGrabCaption();
 
     Session& session;
     ModelSetup& setup;
+    ui::Toast& toast;
     ui::SidemanButton stripAction;
     std::unique_ptr<ui::Banner> downloadBanner;
     enum class Drag
@@ -301,6 +307,9 @@ private:
     ui::SidemanButton cancelListening;
     ui::SidemanButton setupGuide; // How to set it up, beside the hint that nothing reaches the Song input
     ui::SidemanButton replace;
+    ui::SidemanButton cancelReplace; // back to the song card while replacing it
+    bool replacing = false;          // Replace pressed: the ways in show, the song stays until a new one comes
+    juce::String replacedFile;       // the song being replaced
     ui::SongChip tempo;
     ui::SongChip metre;
     ui::SongChip key;
