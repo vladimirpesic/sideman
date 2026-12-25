@@ -182,8 +182,11 @@ void SidemanProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 
 juce::AudioProcessorEditor* SidemanProcessor::createEditor()
 {
-    nameFromReaper();                // REAPER may add the instance to its track after constructing it
-    return new SidemanEditor(*this); // NOLINT(cppcoreguidelines-owning-memory): the host takes ownership
+    nameFromReaper();                        // REAPER may add the instance to its track after constructing it
+    auto* editor = new SidemanEditor(*this); // NOLINT(cppcoreguidelines-owning-memory): the host takes ownership
+    if (!fonts)
+        fonts.emplace(); // the typeface the window has just loaded stays for the next window
+    return editor;
 }
 
 void SidemanProcessor::getStateInformation(juce::MemoryBlock& destination)

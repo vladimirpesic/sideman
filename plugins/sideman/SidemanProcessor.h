@@ -16,6 +16,7 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <optional>
 
 namespace sideman
 {
@@ -144,9 +145,9 @@ private:
     SongRecorder songRecorder;
     Session songSession;
     ModelSetup modelSetup{sidemanCore};
-    // The window's typeface, loaded with the plugin and kept while an instance lives, so the window opens without
-    // loading it (plan §10.4: first frame within 250 ms).
-    juce::SharedResourcePointer<ui::Typography> fonts;
+    // The window's typeface, kept from the first window on, so the next windows open without loading it again
+    // (plan §10.4). Not loaded before a window opens: a host that only processes audio never needs it.
+    std::optional<juce::SharedResourcePointer<ui::Typography>> fonts;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
 };
 } // namespace sideman

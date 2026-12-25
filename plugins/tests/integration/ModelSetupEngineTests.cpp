@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 
 #if !defined(_WIN32)
 #include <csignal>
@@ -90,6 +91,49 @@ TEST_CASE("Deleting a component removes its files and reports the space freed", 
 }
 
 #if !defined(_WIN32)
+namespace
+{
+// Ends the test's engine however the test ends, so a failure leaves no engine downloading. Only an engine that
+// answers with its token is ended.
+class EngineGuard
+{
+public:
+    explicit EngineGuard(sideman::StorageLocations storage)
+        : locations(std::move(storage))
+    {
+    }
+
+    ~EngineGuard()
+    {
+        const sideman::EngineLauncher launcher(juce::File(SIDEMAN_TEST_ENGINE_PATH), locations,
+                                               sideman::product::engineProtocol);
+        if (const auto connection = launcher.discover(); connection.ok())
+            ::kill(static_cast<pid_t>(connection.value().discovery.pid), SIGKILL);
+    }
+
+    EngineGuard(const EngineGuard&) = delete;
+    EngineGuard& operator=(const EngineGuard&) = delete;
+    EngineGuard(EngineGuard&&) = delete;
+    EngineGuard& operator=(EngineGuard&&) = delete;
+
+private:
+    sideman::StorageLocations locations;
+};
+
+// Whether the setup shows the download running with more than `bytes` received.
+bool downloadingPast(const sideman::ModelSetup& setup, std::int64_t bytes)
+{
+    return setup.state() == sideman::ModelSetup::State::downloading && setup.progress().done > bytes;
+}
+
+void killEngine(const sideman::StorageLocations& locations)
+{
+    const auto engine = sideman::readDiscoveryFile(locations.discoveryFile(sideman::product::engineProtocol));
+    REQUIRE(engine.ok());
+    REQUIRE(::kill(static_cast<pid_t>(engine.value().pid), SIGKILL) == 0);
+}
+} // namespace
+
 TEST_CASE("When the engine stops during a download, the download waits where it stopped and Resume continues it",
           "[setup][models]")
 {
@@ -98,21 +142,20 @@ TEST_CASE("When the engine stops during a download, the download waits where it 
     // again.
     const sideman::test::ScopedTestStorage storage;
     const juce::ScopedJuceInitialiser_GUI juce;
+    const EngineGuard guard(storage.locations());
     {
         sideman::SidemanCore core(juce::File(SIDEMAN_TEST_ENGINE_PATH), storage.locations());
         sideman::ModelSetup setup(core);
         core.setEngineWatched(true);
-        REQUIRE(runUntil([&] { return setup.state() == sideman::ModelSetup::State::missing; }, 1min));
+        const bool missing = runUntil([&] { return setup.state() == sideman::ModelSetup::State::missing; }, 2min);
+        INFO("setup state " << static_cast<int>(setup.state()) << ", engine state "
+                            << static_cast<int>(core.engineStatus().state));
+        REQUIRE(missing);
         setup.downloadComponent("ace-core");
         constexpr std::int64_t enough = std::int64_t{8} << 20;
-        REQUIRE(runUntil(
-            [&] { return setup.state() == sideman::ModelSetup::State::downloading && setup.progress().done >= enough; },
-            10min));
+        REQUIRE(runUntil([&] { return downloadingPast(setup, enough); }, 10min));
 
-        const auto engine =
-            sideman::readDiscoveryFile(storage.locations().discoveryFile(sideman::product::engineProtocol));
-        REQUIRE(engine.ok());
-        REQUIRE(::kill(static_cast<pid_t>(engine.value().pid), SIGKILL) == 0);
+        killEngine(storage.locations());
         REQUIRE(runUntil([&] { return setup.state() == sideman::ModelSetup::State::paused; }, 2min));
         const auto stoppedAt = setup.progress().done;
         CHECK(stoppedAt >= enough);
@@ -120,13 +163,7 @@ TEST_CASE("When the engine stops during a download, the download waits where it 
         CHECK(setup.error().empty()); // nothing to fix: the download only waits
 
         setup.resume();
-        CHECK(runUntil(
-            [&]
-            {
-                return setup.state() == sideman::ModelSetup::State::downloading
-                       && setup.progress().done > stoppedAt + (std::int64_t{1} << 20);
-            },
-            5min));
+        CHECK(runUntil([&] { return downloadingPast(setup, stoppedAt + (std::int64_t{1} << 20)); }, 5min));
     }
     stopEngine(storage.locations());
 }

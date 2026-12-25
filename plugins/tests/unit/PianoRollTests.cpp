@@ -43,10 +43,11 @@ sideman::notation::Notes denseTake()
 TEST_CASE("A frame of a long take's notes preview is drawn within the time budget", "[ui][pianoroll]")
 {
     // Plan §10.4: the notes preview draws in at most 2 ms a frame (optimised builds), here at 200 % on the card's
-    // waveform area, with the playhead moving as while the DAW plays.
+    // waveform area, with the playhead moving as while the DAW plays. JUCE's software renderer is the measure on every
+    // system: a CI runner has no graphics card for Direct2D or Core Graphics to draw with.
     const auto notes = denseTake();
     const auto palette = sideman::ui::paletteOf(sideman::ui::tokens::dark);
-    const juce::Image frame(juce::Image::ARGB, 720, 80, true);
+    const juce::Image frame(juce::Image::ARGB, 720, 80, true, juce::SoftwareImageType());
     constexpr int frames = 60;
     const auto started = std::chrono::steady_clock::now();
     for (int i = 0; i < frames; ++i)
