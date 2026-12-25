@@ -212,6 +212,15 @@ class Measurements(unittest.TestCase):
         self.assertIsNone(evaluate.scale_of(None))
         self.assertIsNone(evaluate.scale_of("unsure"))
 
+    def test_notes_in_a_key_are_counted_by_their_time(self) -> None:
+        notes = [{"pitch": 57, "start_s": 0.0, "end_s": 3.0},   # A, in A major
+                 {"pitch": 61, "start_s": 3.0, "end_s": 4.0},   # C#, in A major
+                 {"pitch": 60, "start_s": 4.0, "end_s": 5.0}]   # C, not in A major
+        self.assertAlmostEqual(evaluate.in_scale_share(notes, "A major"), 0.8)
+        self.assertAlmostEqual(evaluate.in_scale_share(notes, "A minor"), 0.8)  # A and C in, C# out
+        self.assertIsNone(evaluate.in_scale_share(notes, None))
+        self.assertIsNone(evaluate.in_scale_share([], "A major"))
+
     def test_each_condition_has_its_reference(self) -> None:
         self.assertIsNone(evaluate.reference_of("base"))
         self.assertEqual(evaluate.reference_of("guidance_5"), "base")

@@ -14,7 +14,7 @@ the most important factors are complete first.
 
 `report` measures every finished run once (measures.json: dominance, alignment, tempo and time from the records; the
 takes' onsets against the 16th-note grid, rhythm likeness of two takes, and with --engine the key estimator on the
-pitched takes) and writes report.md and report.json: one row per condition, compared with the run that differs only in
+pitched takes and the share of their written-out notes in each key's scale) and writes report.md and report.json: one row per condition, compared with the run that differs only in
 its setting. `listen` serves a blind A/B page on this computer (pairs drawn once into listen-plan.json, each take
 played over its song) and keeps the answers in ratings.json, which the report counts.
 
@@ -725,14 +725,66 @@ def measure(record: dict, study: Study, executable: pathlib.Path | None) -> dict
     return measured
 
 
+def in_scale_share(notes: list[dict], keyscale: str | None) -> float | None:
+    """The share of the notes' time on pitches of the key's scale."""
+    scale = scale_of(keyscale)
+    lengths = [(note["pitch"] % 12, max(0.0, note["end_s"] - note["start_s"])) for note in notes]
+    total = sum(length for _, length in lengths)
+    if scale is None or total <= 0:
+        return None
+    return sum(length for pitch, length in lengths if pitch in scale) / total
+
+
+def add_note_measures(study: Study, records: list[dict], measures: dict[str, dict], executable: pathlib.Path,
+                      save) -> None:
+    """For the pitched takes: their notes written out by an engine of the report's own, and the share of the notes'
+    time in the scale of the song's key and of the key asked for."""
+    pending = [record for record in records
+               if record.get("state") == "succeeded" and record.get("files") and record["track"] != "drums"
+               and record["id"] in measures and "notes_in_song_key" not in measures[record["id"]]]
+    if not pending:
+        return
+    # The report's own messages stay out of the study's journal, which a running study writes.
+    engine = Engine(executable, study.out / "report-engine", default_models_folder(),
+                    lambda message: print(message, flush=True))
+    engine.start()
+    try:
+        for record in pending:
+            folder = engine.cache / "inputs" / str(uuid.uuid5(NAMESPACE, record["id"]))
+            folder.mkdir(parents=True, exist_ok=True)
+            take = folder / "take.wav"
+            shutil.copyfile(study.out / record["files"][0], take)
+            params = record["params"]
+            status = engine.job("audio.transcribe", {"take_path": str(take), "take_id": str(uuid.uuid4()),
+                                                     "instrument": record["track"], "bpm": params["bpm"],
+                                                     "time_signature": params["time_signature"], "start_bar": 1,
+                                                     "start_beat_offset": 0.0, "keyscale": None})
+            if status.get("state") != "succeeded":
+                print(f"notes of {record['id']} failed: {status.get('error')}", flush=True)
+                continue
+            played = json.loads(pathlib.Path(status["result"]["notes_path"]).read_text(encoding="utf-8"))["played"]
+            truth = load_truth(record["song"])
+            measures[record["id"]]["notes_in_song_key"] = in_scale_share(played, truth["keyscale"])
+            measures[record["id"]]["notes_in_asked_key"] = in_scale_share(played, params.get("keyscale"))
+            save()
+    finally:
+        engine.stop()
+
+
 def load_measures(study: Study, records: list[dict], executable: pathlib.Path | None) -> dict[str, dict]:
     """The measurements of every run, measured once and kept in measures.json."""
     path = study.out / "measures.json"
     measures = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+    def save() -> None:
+        path.write_text(json.dumps(measures, indent=1), encoding="utf-8")
+
     for record in records:
         if record.get("state") == "succeeded" and record["id"] not in measures:
             measures[record["id"]] = measure(record, study, executable)
-            path.write_text(json.dumps(measures, indent=1), encoding="utf-8")
+            save()
+    if executable is not None:
+        add_note_measures(study, records, measures, executable, save)
     return measures
 
 
@@ -752,7 +804,7 @@ def summary(records: list[dict], measures: dict[str, dict], truths: dict[str, di
         reference = reference_of(condition)
         row: dict = {"condition": condition, "reference": reference, "runs": len(members)}
         for name in ("dominance", "offset_ms", "alignment_strength", "grid_ms", "tempo_error_pct", "seconds",
-                     "hints", "seed_similarity"):
+                     "hints", "seed_similarity", "notes_in_song_key", "notes_in_asked_key"):
             row[name] = median_of([measures.get(record["id"], {}).get(name) for record in members])
             if reference:
                 changes = []
@@ -813,11 +865,12 @@ def report_markdown(study_definition: dict, rows: list[dict], ratings: dict, run
              "energy (higher is more of the asked part). Grid: the onsets' distance from the 16th-note grid. Offset: "
              "the measured misalignment before locking. Seconds: the time per take (without the study's measuring). Key: "
              "the share of pitched takes whose estimated key has the scale of the song's key, and of the one asked "
-             "for (relative keys count as the same). Ratings: the share of rated pairs where the condition's take was "
+             "for (relative keys count as the same). Notes in key: the share of the pitched takes' note time on the "
+             "scale of the song's key and of the one asked for (from their written-out notes). Ratings: the share of rated pairs where the condition's take was "
              "preferred, then the reference's.", "",
              "| Condition | Against | Runs | Dominance (Δ) | Grid ms (Δ) | Offset ms | Tempo % | Seconds (Δ) | Key song "
-             "/ asked | Rhythm alike | Fits song | Follows description |",
-             "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+             "/ asked | Notes in key song / asked | Rhythm alike | Fits song | Follows description |",
+             "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for row in rows:
         alike = row.get("same_performance", row.get("seed_similarity"))
         fits = rating_shares(ratings, row["condition"], "fits")
@@ -830,6 +883,8 @@ def report_markdown(study_definition: dict, rows: list[dict], ratings: dict, run
             f"{format_cell(row['grid_ms'], 1)} ({format_cell(row.get('grid_ms_change'), 1)}) | "
             f"{format_cell(row['offset_ms'], 1)} | {format_cell(row['tempo_error_pct'], 2)} | "
             f"{format_cell(row['seconds'], 0)} ({format_cell(row.get('seconds_change'), 0)}) | {key} | "
+            f"{format_cell(row.get('notes_in_song_key'), percent=True)} / "
+            f"{format_cell(row.get('notes_in_asked_key'), percent=True)} | "
             f"{format_cell(alike)} | "
             f"{f'{format_cell(fits[0], percent=True)} / {format_cell(fits[1], percent=True)} ({fits[2]})' if fits else '–'} | "
             f"{f'{format_cell(follows[0], percent=True)} / {format_cell(follows[1], percent=True)} ({follows[2]})' if follows else '–'} |")
