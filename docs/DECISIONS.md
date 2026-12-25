@@ -1675,7 +1675,7 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 
 ## ADR-062: The notation library's writers and quantiser settings
 
-- **Date:** 2026-12-23 · **Status:** proposed (the owner checks three scores in MuseScore Studio, P8.5/P8.8) · **Tasks:**
+- **Date:** 2026-12-23 · **Status:** accepted (owner, 2026-12-25, on the MuseScore Studio evidence below) · **Tasks:**
   P8.4, P8.5
 - **Context:** plan §8.10.2 names `juce::MidiFile` and `juce::XmlElement` for the writers, and §8.10.5 leaves the
   triplet penalty to P8.4 and asks to verify how the octave clefs of bass and guitar render.
@@ -1814,7 +1814,8 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 
 ## ADR-067: Deleting a sound engine component
 
-- **Date:** 2026-12-23 · **Status:** proposed (the owner checks the new message) · **Task:** P7.7
+- **Date:** 2026-12-23 · **Status:** accepted (owner, 2026-12-25: the message as written, now `err.deleteWhileWriting` in
+  UX_SPEC §9.4) · **Task:** P7.7
 - **Context:** UX_SPEC §6.13 offers *Delete* for a ready component with a confirmation and the toast "{component}
   deleted: {size} freed." Model files can be shared between sets, and loaded models hold their files.
 - **Decision:** `POST /v1/models/delete {set}` is refused while any job is queued or running (409 `jobs_running`).
@@ -1837,3 +1838,19 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   settings, so the plugin state stays at version 2; without the field Grab reads every unmuted track as before.
 - **Consequences:** the plugin and the balance dots read phrases with the same vocabulary, and no vocabulary ships
   in the plugin. Older projects open unchanged.
+
+## ADR-069: Owner decisions of 2026-12-25
+
+- **Date:** 2026-12-25 · **Status:** accepted · **Tasks:** P7.6, P7.4, P6.5, P5.6, P7.10
+- **Context:** questions left open after the night of 2026-12-23/24.
+- **Decision:**
+  - *Compare* is the toggle button of design/reference/59 and the prototype ("⇆ Compare", filled while on), not a
+    switch.
+  - The track-name keywords of UX_SPEC §6.6 live in `engine/prompts/vocabulary.json` (`track_keywords` per
+    instrument, schema-checked) and the plugin embeds that table at build time, so a new instance chooses its
+    instrument before the engine is ready; a name with no keyword, or keywords of two instruments, selects nothing.
+  - Popovers stay separate windows and close when the plugin window closes or the plugin is removed.
+  - The settings study (P5.6) runs on from 2026-12-25 to its end.
+  - The T7 baselines are recorded after *Compare* and *Polish* (ADR-052) are built and the owner has seen the renders
+    of every state.
+- **Consequences:** P7.10 closes with the baselines.

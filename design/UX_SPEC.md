@@ -1244,6 +1244,7 @@ engine text never reaches the screen and goes only to the log and *Copy diagnost
 | `err.fitFailed` | `audio.fit_tempo` fails | Sideman couldn't fit Take {n} to {bpm} BPM: the sound engine reported a problem. The take still plays at its old tempo. | Try again | Takes banner |
 | `err.notesFailed` | `audio.transcribe` fails | Sideman couldn't write out the notes for Take {n}. The audio take is fine. | Write out notes again | ♪ chip, Takes banner |
 | `err.placeNotesFailed` | REAPER rejects the new track or item | Sideman couldn't place the notes: REAPER didn't accept the new track. Try again. | Try again | Takes banner |
+| `err.deleteWhileWriting` | Delete is chosen while a part is being written | Sideman can delete {component} once it has finished writing the part. Try again then. | none | Settings |
 | `err.deleteFailed` | a component cannot be deleted | Sideman couldn't delete {component}: its files are in use or read-only. Close other Sideman windows, then try again. | Try again | Settings |
 | `err.fileMissingFromInstall` | the licence notices or user guide are missing | Sideman couldn't open {document}: the file is missing from this installation. Reinstall Sideman to restore it. | none | Settings |
 | `err.unknown` | any other error | Something went wrong in the sound engine, and Sideman saved the details for support. Try again; if it keeps happening, copy the diagnostics. | Try again; Copy diagnostics | region banner |

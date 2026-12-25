@@ -699,7 +699,7 @@ inline constexpr const char* deleteConfirm =
     "Delete {component} ({size})? Sideman downloads it again when it's needed.";      // ui.settings.deleteConfirm
 inline constexpr const char* componentDeleted = "{component} deleted: {size} freed."; // msg.settings.componentDeleted
 inline constexpr const char* deleteWhileWriting =
-    "Sideman can delete {component} once it has finished writing the part. Try again then.";
+    "Sideman can delete {component} once it has finished writing the part. Try again then."; // err.deleteWhileWriting
 inline constexpr const char* deleteFailed =
     "Sideman couldn't delete {component}: its files are in use or the folder is read-only. Close other programs "
     "using the sound engine folder, then try again.";                                     // err.componentDeleteFailed
