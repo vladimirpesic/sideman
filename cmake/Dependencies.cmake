@@ -56,6 +56,15 @@ function(sideman_acestep_portable_float_parser)
     set_property(TARGET acestep-core PROPERTY SOURCES ${sources})
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${original}")
 endfunction()
+# cpp-httplib sends with no flags, so on Linux a send on a connection the peer has closed raises SIGPIPE, which ends
+# the process: in the plugin, the host. Every send carries MSG_NOSIGNAL instead (macOS: SO_NOSIGPIPE on the plugin's
+# sockets, plugins/common/EngineClient.cpp; Windows has no SIGPIPE).
+function(sideman_httplib_without_sigpipe)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_compile_definitions(httplib PUBLIC CPPHTTPLIB_SEND_FLAGS=MSG_NOSIGNAL)
+    endif()
+endfunction()
+
 set(SIDEMAN_ACESTEP_DIR "${SIDEMAN_EXTERNAL_DIR}/acestep.cpp")
 set(SIDEMAN_ACESTEP_BINARY_DIR "${PROJECT_BINARY_DIR}/external/acestep.cpp")
 
@@ -92,6 +101,7 @@ if(SIDEMAN_BUILD_ENGINE OR SIDEMAN_BUILD_ACESTEP_TOOLS)
     add_subdirectory("${SIDEMAN_ACESTEP_DIR}" "${SIDEMAN_ACESTEP_BINARY_DIR}" EXCLUDE_FROM_ALL)
     set_directory_properties(PROPERTIES COMPILE_OPTIONS "${sideman_saved_compile_options}")
     unset(BUILD_SHARED_LIBS)
+    sideman_httplib_without_sigpipe()
 
     # acestep.cpp adds its own source and binary directories through CMAKE_SOURCE_DIR and CMAKE_BINARY_DIR, which point at
     # Sideman's directories when it is a subproject. Its headers include "mp3/…" from its root and "version.h" from its
@@ -121,6 +131,7 @@ else()
     # built the way acestep.cpp builds them, without configuring acestep.cpp and ggml.
     add_library(httplib STATIC "${SIDEMAN_ACESTEP_DIR}/vendor/cpp-httplib/httplib.cpp")
     target_include_directories(httplib PUBLIC "${SIDEMAN_ACESTEP_DIR}/vendor/cpp-httplib")
+    sideman_httplib_without_sigpipe()
     add_library(yyjson STATIC "${SIDEMAN_ACESTEP_DIR}/vendor/yyjson/yyjson.c")
     target_include_directories(yyjson PUBLIC "${SIDEMAN_ACESTEP_DIR}/vendor/yyjson")
     foreach(library httplib yyjson)

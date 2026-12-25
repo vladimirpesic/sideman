@@ -305,6 +305,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the tiles and suggestion cards get shorter, the check line moves into the guidance strip and the description keeps
   two lines; below 900 px wide the instrument tiles scroll sideways with fade edges and keep the chosen one in view.
   At the smallest size, 760 × 520, the description editor and its chips were hidden before.
+- On Linux and macOS, the sound engine closing a connection while Sideman sends to it can no longer end the DAW: the
+  request fails and Sideman carries on.
 - A take keeps the instrument it was generated for when another instrument is chosen while it is written.
 - A description written while the suggestions are still loading is no longer replaced by the top suggestion when
   they arrive.

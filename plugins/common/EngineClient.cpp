@@ -25,6 +25,11 @@ httplib::Client makeClient(int port, const std::string& token)
     client.set_read_timeout(readTimeoutSeconds);
     client.set_write_timeout(readTimeoutSeconds);
     client.set_bearer_token_auth(token);
+#if defined(SO_NOSIGPIPE)
+    // A request on a connection the engine has just closed must not raise SIGPIPE, which would end the host (macOS;
+    // on Linux every send carries MSG_NOSIGNAL, cmake/Dependencies.cmake).
+    client.set_socket_options([](socket_t sock) { httplib::set_socket_opt(sock, SOL_SOCKET, SO_NOSIGPIPE, 1); });
+#endif
     return client;
 }
 
