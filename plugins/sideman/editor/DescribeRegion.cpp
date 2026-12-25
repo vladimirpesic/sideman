@@ -4,6 +4,7 @@
 #include "editor/DescriptionText.h"
 #include "ui/DescriptionChip.h"
 #include "ui/PhraseMenu.h"
+#include "ui/Popovers.h"
 #include "ui/Strings.h"
 #include "ui/Theme.h"
 #include "ui/TooltipText.h"
@@ -1205,8 +1206,7 @@ void DescribeRegion::openMenu(int dimension)
                 self->togglePhrase(phrase.toStdString(), dimension);
         });
     const juce::Component::SafePointer<ui::PhraseMenu> shown(menu.get());
-    juce::CallOutBox::launchAsynchronously(
-        std::move(menu), menuButtons.at(static_cast<std::size_t>(dimension))->getScreenBounds(), nullptr);
+    ui::Popovers::open(std::move(menu), *menuButtons.at(static_cast<std::size_t>(dimension)));
     juce::MessageManager::callAsync(
         [shown]
         {
@@ -1271,7 +1271,7 @@ void DescribeRegion::showVariations()
             }
             self->changeDescription(description::tidy(parts.joinIntoString(", ")), std::move(chips));
         });
-    juce::CallOutBox::launchAsynchronously(std::move(popover), variations.getScreenBounds(), nullptr);
+    ui::Popovers::open(std::move(popover), variations);
 }
 
 // --- drawing -------------------------------------------------------------------------------------------------------

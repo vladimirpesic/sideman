@@ -2,6 +2,7 @@
 
 #include "common/Json.h"
 #include "ui/Format.h"
+#include "ui/Popovers.h"
 #include "ui/Strings.h"
 #include "ui/TooltipText.h"
 
@@ -437,14 +438,13 @@ void GenerateRegion::showOptions()
 {
     // The chevron points up while the popover is open.
     options.setTrailingFlipped(true);
-    juce::CallOutBox::launchAsynchronously(
-        std::make_unique<OptionsPopover>(session,
-                                         [safe = juce::Component::SafePointer<GenerateRegion>(this)]
-                                         {
-                                             if (auto* self = safe.getComponent())
-                                                 self->options.setTrailingFlipped(false);
-                                         }),
-        options.getScreenBounds(), nullptr);
+    ui::Popovers::open(std::make_unique<OptionsPopover>(session,
+                                                        [safe = juce::Component::SafePointer<GenerateRegion>(this)]
+                                                        {
+                                                            if (auto* self = safe.getComponent())
+                                                                self->options.setTrailingFlipped(false);
+                                                        }),
+                       options);
 }
 
 void GenerateRegion::askForSketch()
@@ -455,7 +455,7 @@ void GenerateRegion::askForSketch()
     auto prompt = std::make_unique<SketchPrompt>(
         ui::sizeText(report->sketch->sizeBytes - report->sketch->onDiskBytes),
         [this] { setup.downloadSketch([&session = session] { static_cast<void>(session.generate()); }); });
-    juce::CallOutBox::launchAsynchronously(std::move(prompt), generate.getScreenBounds(), nullptr);
+    ui::Popovers::open(std::move(prompt), generate);
 }
 
 void GenerateRegion::showProgress()

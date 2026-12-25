@@ -5,6 +5,7 @@
 #include "ui/PianoRoll.h"
 
 #include "SidemanProcessor.h"
+#include "ui/Popovers.h"
 #include "ui/Strings.h"
 #include "ui/Theme.h"
 #include "ui/TooltipText.h"
@@ -994,7 +995,7 @@ void TakesRegion::showDetails(const std::string& id, int number, juce::Component
         return;
     auto details = std::make_unique<TakeDetails>(
         *found, number, [this, id] { copyDescription(id); }, [this, id] { refineTake(id); });
-    juce::CallOutBox::launchAsynchronously(std::move(details), card.getScreenBounds(), nullptr);
+    ui::Popovers::open(std::move(details), card);
 }
 
 void TakesRegion::showInFolder(const std::string& id)

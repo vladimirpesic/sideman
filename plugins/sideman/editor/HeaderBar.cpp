@@ -1,6 +1,7 @@
 #include "editor/Regions.h"
 
 #include "ui/Format.h"
+#include "ui/Popovers.h"
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/Strings.h"
 #include "ui/TooltipText.h"
@@ -265,7 +266,7 @@ void HeaderBar::showEnginePopover()
             if (settingsPressed)
                 settingsPressed();
         });
-    juce::CallOutBox::launchAsynchronously(std::move(popover), chip.getScreenBounds(), nullptr);
+    ui::Popovers::open(std::move(popover), chip);
 }
 
 void HeaderBar::focusSettings()

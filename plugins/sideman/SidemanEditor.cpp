@@ -2,6 +2,7 @@
 
 #include "SidemanProcessor.h"
 #include "ui/Format.h"
+#include "ui/Popovers.h"
 #include "ui/Strings.h"
 
 #include <utility>
@@ -69,10 +70,12 @@ SidemanEditor::SidemanEditor(SidemanProcessor& owner)
                     layout::windowMaximumHeight);
     setSize(defaultWidth, defaultHeight);
     core.setEngineWatched(true);
+    ui::Popovers::addOwner(*this); // popovers opened in this window close with it (ADR-069)
 }
 
 SidemanEditor::~SidemanEditor()
 {
+    ui::Popovers::closeAll(*this);
     preferences->changes().removeChangeListener(this);
     core.statusBroadcaster().removeChangeListener(this);
     setup.changes().removeChangeListener(this);

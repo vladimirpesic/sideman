@@ -70,6 +70,7 @@ set(SIDEMAN_PLUGIN_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/NotesChip.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/PhaseList.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/PhraseMenu.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/Popovers.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/PianoRoll.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/ProgressRing.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/SegmentedControl.cpp"

@@ -278,6 +278,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             editor/DescriptionTextTests.cpp
             editor/GrabChoiceTests.cpp
             editor/MovedProjectTests.cpp
+            editor/PopoverTests.cpp
             editor/ShortcutTests.cpp
             editor/SongCardTests.cpp
             editor/TooltipCoverageTests.cpp

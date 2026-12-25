@@ -5,6 +5,7 @@
 #include "common/EngineLauncher.h"
 
 #include "ui/Format.h"
+#include "ui/Popovers.h"
 #include "ui/SidemanLookAndFeel.h"
 #include "ui/Strings.h"
 #include "ui/TooltipText.h"
@@ -716,8 +717,7 @@ void ListenRegion::paintStrip(juce::Graphics& g) const
 void ListenRegion::chooseKey()
 {
     const juce::SharedResourcePointer<Preferences> preferences;
-    juce::CallOutBox::launchAsynchronously(std::make_unique<KeyChooser>(session, preferences->values().tips),
-                                           key.getScreenBounds(), nullptr);
+    ui::Popovers::open(std::make_unique<KeyChooser>(session, preferences->values().tips), key);
 }
 
 void ListenRegion::showTrackPicker()
@@ -728,8 +728,7 @@ void ListenRegion::showTrackPicker()
         showError(tracks.error(), {}, false);
         return;
     }
-    juce::CallOutBox::launchAsynchronously(std::make_unique<TrackPicker>(session, tracks.value()),
-                                           pickTracks.getScreenBounds(), nullptr);
+    ui::Popovers::open(std::make_unique<TrackPicker>(session, tracks.value()), pickTracks);
 }
 
 bool ListenRegion::updateGrabCaption()
@@ -976,8 +975,7 @@ void ListenRegion::showHeard()
     const auto& song = session.song();
     if (song.caption.empty())
         return;
-    juce::CallOutBox::launchAsynchronously(std::make_unique<HeardPopover>(juce::String::fromUTF8(song.caption.c_str())),
-                                           style.getScreenBounds(), nullptr);
+    ui::Popovers::open(std::make_unique<HeardPopover>(juce::String::fromUTF8(song.caption.c_str())), style);
 }
 
 void ListenRegion::update()
@@ -1190,7 +1188,7 @@ void ListenRegion::askStart(const juce::File& file)
             if (auto* self = safe.getComponent())
                 self->useFile(file, atPlayhead ? start : 0.0);
         });
-    juce::CallOutBox::launchAsynchronously(std::move(prompt), getScreenBounds().withHeight(getHeight() / 2), nullptr);
+    ui::Popovers::open(std::move(prompt), getScreenBounds().withHeight(getHeight() / 2), *this);
 }
 
 void ListenRegion::useFile(const juce::File& file, double startSeconds)
