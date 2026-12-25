@@ -212,6 +212,22 @@ TEST_CASE("A drum part over a song without its drums lands on its onsets", "[rea
     CHECK(std::abs(measured.delaySeconds) < 0.020);
 }
 
+namespace
+{
+// Whether a description check found other instruments or vocals in its text (rules G2 and G3).
+bool namesOtherParts(const sideman::json::Value& check)
+{
+    const auto hints = check["hints"];
+    for (std::size_t i = 0; i < hints.size(); ++i)
+    {
+        const auto rule = hints.at(i)["rule"].asString().value_or("");
+        if (rule == "G2" || rule == "G3")
+            return true;
+    }
+    return false;
+}
+} // namespace
+
 TEST_CASE("The engine polishes a description into the model's phrasing", "[realmodel][jobs]")
 {
     const auto models = developerModels(); // before the storage folders point at the test's temporary folder
@@ -246,6 +262,8 @@ TEST_CASE("The engine polishes a description into the model's phrasing", "[realm
     REQUIRE(schema.ok());
     INFO("check: " << polished.root()["result"]["check"].toJson());
     CHECK_FALSE(schema.value()->validate(polished.root()["result"]["check"]).has_value());
+    // Filtered to the part (ADR-052): the offered text names no other instrument and no vocals (rules G2 and G3).
+    CHECK_FALSE(namesOtherParts(polished.root()["result"]["check"]));
 }
 
 TEST_CASE("An engine started for the settings study applies its settings and measures dominance", "[realmodel][jobs]")

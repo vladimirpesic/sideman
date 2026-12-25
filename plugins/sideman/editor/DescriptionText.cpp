@@ -187,4 +187,89 @@ std::vector<std::vector<VariationPhrase>> variations(const std::vector<ChipView>
     }
     return result;
 }
+
+namespace
+{
+// Words, runs of spaces and commas, in order.
+juce::StringArray tokensOf(const juce::String& text)
+{
+    juce::StringArray tokens;
+    juce::String current;
+    const auto flush = [&tokens, &current]
+    {
+        if (current.isNotEmpty())
+            tokens.add(current);
+        current.clear();
+    };
+    for (auto it = text.getCharPointer(); !it.isEmpty(); ++it)
+    {
+        const auto c = *it;
+        const bool space = juce::CharacterFunctions::isWhitespace(c);
+        if (c == ',')
+        {
+            flush();
+            tokens.add(",");
+            continue;
+        }
+        if (current.isNotEmpty() && space != juce::CharacterFunctions::isWhitespace(current[0]))
+            flush();
+        current << juce::String::charToString(c);
+    }
+    flush();
+    return tokens;
+}
+} // namespace
+
+std::vector<Change> changes(const juce::String& before, const juce::String& after)
+{
+    const auto a = tokensOf(before);
+    const auto b = tokensOf(after);
+    const auto rows = static_cast<std::size_t>(a.size()) + 1;
+    const auto columns = static_cast<std::size_t>(b.size()) + 1;
+    // The longest common run of tokens, from the end (a description has at most 400 characters).
+    std::vector<int> common(rows * columns, 0);
+    const auto at = [columns](std::size_t i, std::size_t j)
+    {
+        return (i * columns) + j;
+    };
+    for (auto i = rows - 1; i-- > 0;)
+    {
+        for (auto j = columns - 1; j-- > 0;)
+            common[at(i, j)] = a[static_cast<int>(i)] == b[static_cast<int>(j)]
+                                   ? common[at(i + 1, j + 1)] + 1
+                                   : std::max(common[at(i + 1, j)], common[at(i, j + 1)]);
+    }
+    std::vector<Change> result;
+    const auto push = [&result](Change::Kind kind, const juce::String& text)
+    {
+        if (!result.empty() && result.back().kind == kind)
+            result.back().text += text;
+        else
+            result.push_back({.kind = kind, .text = text});
+    };
+    std::size_t i = 0;
+    std::size_t j = 0;
+    while (i + 1 < rows && j + 1 < columns)
+    {
+        if (a[static_cast<int>(i)] == b[static_cast<int>(j)])
+        {
+            push(Change::Kind::same, a[static_cast<int>(i)]);
+            ++i;
+            ++j;
+        }
+        else if (common[at(i + 1, j)] >= common[at(i, j + 1)])
+        {
+            push(Change::Kind::removed, a[static_cast<int>(i++)]);
+        }
+        else
+        {
+            push(Change::Kind::added, b[static_cast<int>(j++)]);
+        }
+    }
+    for (; i + 1 < rows; ++i)
+        push(Change::Kind::removed, a[static_cast<int>(i)]);
+    for (; j + 1 < columns; ++j)
+        push(Change::Kind::added, b[static_cast<int>(j)]);
+    return result;
+}
 } // namespace sideman::description

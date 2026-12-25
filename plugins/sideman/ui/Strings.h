@@ -400,6 +400,8 @@ inline constexpr const char* notesFailed =
     "Sideman couldn't write out the notes for Take {n}. The audio take is fine."; // err.notesFailed
 inline constexpr const char* placeNotesFailed =
     "Sideman couldn't place the notes: REAPER didn't accept the new track. Try again."; // err.placeNotesFailed
+inline constexpr const char* polishFailed = "Sideman couldn't polish this description: the sound engine is busy or "
+                                            "reported a problem. Your text is unchanged."; // err.polishFailed
 } // namespace errors
 
 // Instrument names (UX_SPEC §1.1): the request's track, the tile label, the full name and the part phrase.
@@ -433,7 +435,12 @@ inline constexpr const char* instrumentBody =
 inline constexpr const char* suggestionBody =
     "A starting point picked for your song. Click to load it into the description."; // tip.describe.suggestion
 inline constexpr const char* suggestionTip = "Suggestions favour parts your song doesn't have yet.";
-inline constexpr const char* suggestionsTitle = "Suggestions"; // the carousel's name for screen readers
+inline constexpr const char* suggestionsTitle = "Suggestions";                 // the carousel's name for screen readers
+inline constexpr const char* polish = "Polish";                                // ui.describe.polish
+inline constexpr const char* polishUse = "Use this";                           // ui.describe.polishUse
+inline constexpr const char* polishKeep = "Keep mine";                         // ui.describe.polishKeep
+inline constexpr const char* reasonPolishEmpty = "Write a description first."; // ui.describe.reasonPolishEmpty
+inline constexpr const char* reasonPolishEngine = "Waiting for the sound engine…"; // ui.describe.reasonPolishEngine
 inline constexpr const char* chooseInstrument =
     "Choose the instrument Sideman should play.";                               // ui.describe.chooseInstrument
 inline constexpr const char* ghostNoInstrument = "Choose an instrument first."; // ui.describe.ghostNoInstrument
@@ -546,6 +553,15 @@ inline constexpr Tooltip moreSuggestions{.title = "More suggestions",
                                          .body = "Shows a new set of suggestions."}; // tip.describe.more
 inline constexpr Tooltip counter{.title = "Description length",
                                  .body = "Descriptions can be up to 400 characters."}; // tip.describe.counter
+inline constexpr Tooltip polish{.title = "Polish",
+                                .body =
+                                    "Rewrites your description in the phrasing Sideman understands best. You'll see "
+                                    "the changes and can undo them.",
+                                .hint = "Works best on short descriptions."}; // tip.describe.polish
+inline constexpr Tooltip polishUse{
+    .title = "Use this", .body = "Replaces your description with the polished one."}; // tip.describe.polishUse
+inline constexpr Tooltip polishKeep{.title = "Keep mine",
+                                    .body = "Discards the polished version."}; // tip.describe.polishKeep
 inline constexpr Tooltip variations{
     .title = "Variations",
     .body = "Three versions of your description, each changing one or two ideas.",

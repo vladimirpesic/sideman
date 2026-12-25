@@ -104,7 +104,7 @@ int SidemanButton::idealHeight() const noexcept
 
 void SidemanButton::setBusy(bool shouldBeBusy)
 {
-    busy = shouldBeBusy && buttonKind == Kind::primary;
+    busy = shouldBeBusy && (buttonKind == Kind::primary || buttonKind == Kind::secondary);
     setEnabled(!busy);
     repaint();
 }
@@ -155,6 +155,8 @@ int SidemanButton::idealWidth() const
         extra = shortcutGap
                 + juce::GlyphArrangement::getStringWidth(juce::Font(look.typography().font(tokens::type::caption)),
                                                          shortcut);
+    if (busy && buttonKind == Kind::secondary)
+        extra += spinnerDiameter + textIconGap; // the spinner before the label
     return static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(font, getButtonText()) + padding + extra
                                       + (2.0f * focusRing)));
 }
@@ -212,9 +214,23 @@ void SidemanButton::paintFilled(juce::Graphics& g, juce::Rectangle<float> area, 
         g.setColour(palette.hairline);
         g.drawRoundedRectangle(area.reduced(0.5f), tokens::radius::small, 1.0f);
     }
+    if (busy && primary)
+    {
+        paintSpinner(g, area); // the label gives way to the spinner
+        return;
+    }
     if (busy)
     {
-        paintSpinner(g, area);
+        // A secondary button keeps its label ("Polishing…") with the spinner before it.
+        const juce::Font font(look.typography().font(labelStyle()));
+        const float label = juce::GlyphArrangement::getStringWidth(font, getButtonText());
+        auto row = area.withSizeKeepingCentre(std::min(area.getWidth(), spinnerDiameter + textIconGap + label),
+                                              area.getHeight());
+        paintSpinner(g, row.removeFromLeft(spinnerDiameter));
+        row.removeFromLeft(textIconGap);
+        g.setColour(palette.textPrimary);
+        g.setFont(font);
+        g.drawText(getButtonText(), row, juce::Justification::centredLeft, true);
         return;
     }
     g.setColour(primary ? palette.onAccent : palette.textPrimary);
@@ -341,7 +357,7 @@ void SidemanButton::paintSpinner(juce::Graphics& g, juce::Rectangle<float> area)
     juce::Path arc;
     arc.addCentredArc(circle.getCentreX(), circle.getCentreY(), spinnerDiameter / 2.0f, spinnerDiameter / 2.0f, 0.0f,
                       start, start + spinnerArc, true);
-    g.setColour(look.palette().onAccent);
+    g.setColour(buttonKind == Kind::primary ? look.palette().onAccent : look.palette().textPrimary);
     g.strokePath(arc, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 } // namespace sideman::ui

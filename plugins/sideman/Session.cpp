@@ -25,8 +25,9 @@ constexpr int floatBits = 32;
 constexpr int exportBits = 24;
 constexpr int takeLoadWaitMs = 10'000; // how long closing waits for a take being loaded
 constexpr double secondsPerMinute = 60.0;
-constexpr double partEdgeSeconds = 1e-6; // the last bar is the one the part's last moment is in
-constexpr double unboundedSeconds = 1e9; // longer than any project
+constexpr double partEdgeSeconds = 1e-6;  // the last bar is the one the part's last moment is in
+constexpr double unboundedSeconds = 1e9;  // longer than any project
+constexpr int maxDescriptionLength = 400; // characters (UX_SPEC §6.7), as prompt-polish.json accepts
 
 std::string signatureText(const TimeSignature& signature)
 {
@@ -738,6 +739,63 @@ bool Session::generationWaiting() const
     return job && job->engineJobId && job->status.state == JobStatus::State::queued;
 }
 
+Result<void> Session::polish()
+{
+    if (juce::String(text).trim().isEmpty())
+        return makeError("no_description", "Write a description first.");
+    cancelPolish();
+    const json::Writer writer;
+    auto params = writer.root();
+    params.set("caption", juce::String(text).trim().substring(0, maxDescriptionLength).toStdString())
+        .set("instrument", part);
+    if (!current.analysisId.empty())
+        params.set("analysis_id", current.analysisId);
+    if (const auto bpm = hostNow().bpm; bpm && *bpm > 0.0)
+        params.set("host_bpm", *bpm);
+    polishState = Polish{.jobId = core.submitJob("prompt.polish", writer.toString()),
+                         .source = text,
+                         .result = {},
+                         .checkJson = {},
+                         .error = {}};
+    announce();
+    return {};
+}
+
+void Session::cancelPolish()
+{
+    if (!polishState.jobId.empty())
+    {
+        core.jobs().cancel(polishState.jobId);
+        core.jobs().forget(polishState.jobId);
+    }
+    polishState = {};
+    announce();
+}
+
+void Session::clearPolish()
+{
+    cancelPolish();
+}
+
+void Session::onPolishJob(const TrackedJob& job)
+{
+    if (!job.status.ended())
+        return;
+    if (job.status.state == JobStatus::State::succeeded && job.status.result)
+    {
+        if (auto result = json::Document::parse(*job.status.result); result.ok())
+        {
+            polishState.result = result.value().root()["caption"].asString().value_or("");
+            polishState.checkJson = result.value().root()["check"].toJson();
+        }
+    }
+    if (polishState.result.empty() && job.status.state != JobStatus::State::cancelled)
+        polishState.error = job.status.error ? job.status.error->code : std::string("polish_failed");
+    core.jobs().forget(polishState.jobId);
+    polishState.jobId.clear();
+    announce();
+}
+
 void Session::cancelGeneration()
 {
     if (!running.jobId.empty())
@@ -757,6 +815,11 @@ void Session::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
     {
         if (const auto job = core.jobs().job(running.jobId))
             onGenerationJob(*job);
+    }
+    if (!polishState.jobId.empty())
+    {
+        if (const auto job = core.jobs().job(polishState.jobId))
+            onPolishJob(*job);
     }
     for (const auto& [takeId, jobId] : std::map(fits)) // a copy: onFitJob ends fits
     {

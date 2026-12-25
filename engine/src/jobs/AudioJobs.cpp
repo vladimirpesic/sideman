@@ -16,6 +16,7 @@
 #include "jobs/Scheduler.h"
 #include "models/ModelManager.h"
 #include "prompts/Guidance.h"
+#include "prompts/PolishFilter.h"
 #include "prompts/Suggestions.h"
 #include "prompts/Vocabulary.h"
 #include "storage/CacheStore.h"
@@ -862,24 +863,26 @@ Result<std::string> runPolish(AudioServices& services, const json::Value& params
     files.arranger = arranger.value();
     std::random_device random;
     JobSteering steering(context);
-    const auto polished = services.ace->polish(files, params["caption"].asString().value_or(""),
-                                               analysedSeconds(services, params), random(), steering);
-    if (!polished.ok())
-        return polished.error();
-    const auto caption = tidyPolishedCaption(polished.value());
-    if (caption.empty())
-        return makeError("polish_failed", "The description could not be rewritten. Try again or edit it yourself.");
-    // Re-checked before it is offered (plan §6.3).
     const auto& vocabulary = Vocabulary::embedded();
     const auto& guidance = Guidance::embedded();
     if (!vocabulary.ok())
         return vocabulary.error();
     if (!guidance.ok())
         return guidance.error();
-    const auto checked =
-        guidance.value().check(vocabulary.value(), {.instrument = params["instrument"].asString().value_or(""),
-                                                    .caption = caption,
-                                                    .hostBpm = params["host_bpm"].asNumber()});
+    // Framed as one part of the instrument, and filtered to it (ADR-052): the format pass writes about a whole song.
+    const auto instrument = params["instrument"].asString().value_or("");
+    const auto polished = services.ace->polish(
+        files,
+        framePolishInput(params["caption"].asString().value_or(""), vocabulary.value().instrumentLabel(instrument)),
+        analysedSeconds(services, params), random(), steering);
+    if (!polished.ok())
+        return polished.error();
+    const auto caption = tidyPolishedCaption(keepPart(vocabulary.value(), polished.value(), instrument));
+    if (caption.empty())
+        return makeError("polish_failed", "The description could not be rewritten. Try again or edit it yourself.");
+    // Re-checked before it is offered (plan §6.3).
+    const auto checked = guidance.value().check(
+        vocabulary.value(), {.instrument = instrument, .caption = caption, .hostBpm = params["host_bpm"].asNumber()});
     const json::Writer writer;
     writer.root().set("caption", caption).set("check", json::Document::parse(checkJson(checked)).value().root());
     return writer.toString();

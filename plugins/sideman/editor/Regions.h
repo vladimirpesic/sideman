@@ -360,6 +360,7 @@ public:
 private:
     class Field;
     class ChipRow;
+    class ChangesView;
 
     struct Hint
     {
@@ -440,6 +441,8 @@ private:
     void restore(const Snapshot& snapshot);
     void updateChips();
     void updateMarks();
+    void updatePolish();
+    void usePolish();
 
     Session& session;
     SidemanCore& core;
@@ -457,6 +460,12 @@ private:
     std::unique_ptr<ChipRow> chipRow;
     juce::Rectangle<int> box; // the editor's box: the text, the chips and Variations
     ui::SidemanButton variations;
+    // Polish (UX_SPEC §6.7, ADR-052): the button, or Keep mine and Use this over the changes it offers.
+    ui::SidemanButton polishButton;
+    ui::SidemanButton keepButton;
+    ui::SidemanButton useButton;
+    std::unique_ptr<ChangesView> changesView;
+    std::string shownPolish; // the polished text on screen, once its check is shown
     ui::BalanceDots dots;
     std::array<std::unique_ptr<ui::SidemanButton>, 4> menuButtons;
     ui::CheckLine checkLine;

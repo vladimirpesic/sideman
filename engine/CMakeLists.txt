@@ -89,6 +89,7 @@ add_library(sideman-engine-core STATIC
     src/models/ModelManager.cpp
     src/prompts/EmbeddedTexts.cpp
     src/prompts/Guidance.cpp
+    src/prompts/PolishFilter.cpp
     src/prompts/Suggestions.cpp
     src/prompts/Templates.cpp
     src/prompts/Vocabulary.cpp

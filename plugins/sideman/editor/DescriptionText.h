@@ -58,4 +58,21 @@ struct ChipView
 // chip changed, then two chips changed at once (a third alternative when only one chip has any); none when no chip has
 // an alternative.
 std::vector<std::vector<VariationPhrase>> variations(const std::vector<ChipView>& chips);
+
+// A polished description shown as changes (UX_SPEC §6.7): the words of `before` and `after` in order, each kept,
+// removed (struck through) or added (underlined); spaces and commas are parts of their own.
+struct Change
+{
+    enum class Kind
+    {
+        same,
+        removed,
+        added,
+    };
+
+    Kind kind = Kind::same;
+    juce::String text;
+};
+
+std::vector<Change> changes(const juce::String& before, const juce::String& after);
 } // namespace sideman::description

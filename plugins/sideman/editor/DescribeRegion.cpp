@@ -42,7 +42,8 @@ constexpr int chipGap = 6;
 constexpr int stripHeight = 24;
 constexpr int menuGap = 12;
 constexpr float markThickness = 1.5f;
-constexpr float waveLength = 4.0f; // a warning's wavy underline: one rise and fall every 4 px
+constexpr const char* polishFailedId = "err.polishFailed"; // the check line's hint when Polish failed
+constexpr float waveLength = 4.0f;                         // a warning's wavy underline: one rise and fall every 4 px
 constexpr float waveHeight = 1.5f;
 
 constexpr std::array<const char*, 4> dimensionNames{"sound", "playing", "feel", "style"};
@@ -432,6 +433,66 @@ private:
     std::vector<std::unique_ptr<ui::DescriptionChip>> shown;
 };
 
+// The polished description as changes over the editor (UX_SPEC §6.7): removed words struck through, added words
+// underlined in the accent colour.
+class DescribeRegion::ChangesView final : public juce::Component
+{
+public:
+    void show(const juce::String& before, const juce::String& after)
+    {
+        parts = description::changes(before, after);
+        repaint();
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto& look = ui::lookOf(*this, &fallbackLook.get());
+        const auto& palette = look.palette();
+        const juce::Font body(look.typography().font(ui::tokens::type::body));
+        const auto removed = palette.textSecondary;
+        const auto added = palette.accentText;
+        juce::AttributedString text;
+        text.setWordWrap(juce::AttributedString::byWord);
+        for (const auto& part : parts)
+        {
+            using Kind = description::Change::Kind;
+            auto colour = palette.textPrimary;
+            if (part.kind == Kind::removed)
+                colour = removed;
+            else if (part.kind == Kind::added)
+                colour = added;
+            text.append(part.text, body, colour);
+        }
+        const auto area = getLocalBounds().toFloat().reduced(inset);
+        juce::TextLayout layout;
+        layout.createLayout(text, area.getWidth());
+        layout.draw(g, area);
+        // A line through each removed run and under each added one.
+        for (int l = 0; l < layout.getNumLines(); ++l)
+        {
+            const auto& line = layout.getLine(l);
+            for (const auto* run : line.runs)
+            {
+                if (run->glyphs.isEmpty() || (run->colour != removed && run->colour != added))
+                    continue;
+                const auto& first = run->glyphs.getReference(0);
+                const auto& last = run->glyphs.getReference(run->glyphs.size() - 1);
+                const float left = area.getX() + line.lineOrigin.x + first.anchor.x;
+                const float right = area.getX() + line.lineOrigin.x + last.anchor.x + last.width;
+                const float baseline = area.getY() + line.lineOrigin.y;
+                const float y = run->colour == removed ? baseline - (line.ascent * 0.32f) : baseline + 2.0f;
+                g.setColour(run->colour);
+                g.fillRect(juce::Rectangle<float>(left, y, right - left, 1.0f));
+            }
+        }
+    }
+
+private:
+    static constexpr float inset = 4.0f; // as the editor's text sits in its box
+    std::vector<description::Change> parts;
+    juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
+};
+
 DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
     : session(songSession)
     , core(sidemanCore)
@@ -447,6 +508,10 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
                                                      .remove = [this](std::size_t i) { removeChip(i); },
                                                      .alternatives = [this](std::size_t i) { showAlternatives(i); }}))
     , variations(ui::SidemanButton::Kind::icon, utf8(strings::tips::variations.title), ui::tokens::icons::variations)
+    , polishButton(ui::SidemanButton::Kind::secondary, utf8(strings::describe::polish), ui::tokens::icons::polish)
+    , keepButton(ui::SidemanButton::Kind::secondary, utf8(strings::describe::polishKeep))
+    , useButton(ui::SidemanButton::Kind::primary, utf8(strings::describe::polishUse))
+    , changesView(std::make_unique<ChangesView>())
 {
     tiles->setSelected(tileIndex(session.instrument()), juce::dontSendNotification);
     tiles->onSelect([this](int index)
@@ -516,6 +581,27 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
         showVariations();
     };
     addAndMakeVisible(variations);
+    for (auto* button : {&polishButton, &keepButton, &useButton})
+    {
+        button->setSmall(true);
+        addChildComponent(*button);
+    }
+    keepButton.setTooltip(ui::tooltipText(strings::tips::polishKeep));
+    useButton.setTooltip(ui::tooltipText(strings::tips::polishUse));
+    polishButton.onClick = [this]
+    {
+        static_cast<void>(session.polish());
+    };
+    keepButton.onClick = [this]
+    {
+        session.clearPolish();
+        requestCheck(); // the dots and the check line are the description's again
+    };
+    useButton.onClick = [this]
+    {
+        usePolish();
+    };
+    addChildComponent(*changesView);
 
     addAndMakeVisible(dots);
     dots.onEmptyDotClicked([this](int dimension) { openMenu(dimension); });
@@ -550,6 +636,7 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
     requestSuggestions();
     requestGuide();
     requestCheck();
+    updatePolish(); // Polish's tooltip, or why it cannot be used yet
 }
 
 DescribeRegion::~DescribeRegion()
@@ -571,6 +658,7 @@ void DescribeRegion::changeListenerCallback(juce::ChangeBroadcaster* source)
             requestGuide();
             requestCheck();
         }
+        updatePolish();
         return;
     }
     // The description changed elsewhere (a take refined, a project restored): its chips come from its check. Compared
@@ -588,6 +676,7 @@ void DescribeRegion::changeListenerCallback(juce::ChangeBroadcaster* source)
     revealTile();
     requestSuggestions();
     requestGuide();
+    updatePolish();
 }
 
 void DescribeRegion::revealTile()
@@ -980,6 +1069,13 @@ void DescribeRegion::applyFix(int hintIndex, int fixIndex)
     if (fixIndex < 0 || static_cast<std::size_t>(fixIndex) >= hint.fixes.size())
         return;
     const auto fix = hint.fixes[static_cast<std::size_t>(fixIndex)];
+    if (fix.kind == "polish_again")
+    {
+        hints.clear();
+        checkLine.setHints({});
+        static_cast<void>(session.polish());
+        return;
+    }
     if (fix.kind == "switch_instrument")
     {
         session.setInstrument(fix.instrument); // the text stays (UX_SPEC §7.4)
@@ -1005,6 +1101,13 @@ void DescribeRegion::applyFix(int hintIndex, int fixIndex)
 
 void DescribeRegion::dismiss(int hintIndex)
 {
+    if (!session.polishing().error.empty())
+    {
+        hints.clear();
+        session.clearPolish(); // the failure is read: the check line is the description's again
+        requestCheck();
+        return;
+    }
     if (hintIndex >= 0 && static_cast<std::size_t>(hintIndex) < hints.size())
         dismissed.push_back(hints[static_cast<std::size_t>(hintIndex)].id);
     requestCheck();
@@ -1045,6 +1148,8 @@ void DescribeRegion::typed()
     const auto text = editor->getText();
     if (text == utf8(session.description()))
         return;
+    if (!session.polishing().jobId.empty())
+        session.cancelPolish(); // typing while polishing cancels it (UX_SPEC §6.7)
     // One undo step for each run of typing.
     const double now = juce::Time::getMillisecondCounterHiRes();
     if (typingSince < 0.0 || now - typingSince > typingStepMs)
@@ -1276,6 +1381,72 @@ void DescribeRegion::showVariations()
 
 // --- drawing -------------------------------------------------------------------------------------------------------
 
+void DescribeRegion::updatePolish()
+{
+    const auto& state = session.polishing();
+    const bool running = !state.jobId.empty();
+    const bool showing = !state.result.empty();
+    const bool hasText = juce::String(session.description()).trim().isNotEmpty();
+    const bool engineReady = core.engineStatus().state == SidemanCore::EngineState::ready;
+    polishButton.setVisible(!showing);
+    keepButton.setVisible(showing);
+    useButton.setVisible(showing);
+    polishButton.setButtonText(utf8(running ? strings::phase::polishing : strings::describe::polish));
+    polishButton.setBusy(running);
+    if (!running)
+        polishButton.setEnabled(hasText && engineReady);
+    // Disabled, it says why (UX_SPEC §4).
+    if (!hasText)
+        polishButton.setTooltip(utf8(strings::describe::reasonPolishEmpty));
+    else if (!engineReady)
+        polishButton.setTooltip(utf8(strings::describe::reasonPolishEngine));
+    else
+        polishButton.setTooltip(ui::tooltipText(strings::tips::polish));
+    // The changes over the editor, with the dots and the check line of the polished text.
+    editor->setVisible(!showing);
+    changesView->setVisible(showing);
+    if (showing && state.result != shownPolish)
+    {
+        shownPolish = state.result;
+        changesView->show(utf8(state.source), utf8(state.result));
+        showCheck(state.checkJson);
+    }
+    if (!showing)
+        shownPolish.clear();
+    // A failure shows in the check line, with Try again (UX_SPEC §9.4, err.polishFailed).
+    if (!state.error.empty() && (hints.empty() || hints.front().id != polishFailedId))
+    {
+        Hint failure{.id = polishFailedId,
+                     .warning = true,
+                     .message = strings::errors::polishFailed,
+                     .spanStart = 0,
+                     .spanEnd = 0,
+                     .fixes = {}};
+        failure.fixes.push_back({.kind = "polish_again",
+                                 .label = strings::editor::tryAgain,
+                                 .replacement = {},
+                                 .instrument = {},
+                                 .dimension = {},
+                                 .spanStart = 0,
+                                 .spanEnd = 0});
+        hints = {failure};
+        checkLine.setHints({{.id = utf8(polishFailedId),
+                             .warning = true,
+                             .message = utf8(strings::errors::polishFailed),
+                             .fixLabels = juce::StringArray(utf8(strings::editor::tryAgain))}});
+    }
+    resized();
+}
+
+void DescribeRegion::usePolish()
+{
+    const auto polished = session.polishing().result;
+    session.clearPolish();
+    changeDescription(utf8(polished), {});
+    adoptFor = session.description(); // its chips come from its check
+    requestCheck();
+}
+
 void DescribeRegion::updateChips()
 {
     chipRow->show(session.chips());
@@ -1402,6 +1573,15 @@ void DescribeRegion::resized()
     box = area;
     auto inside = area.reduced(boxInset);
     auto actions = inside.removeFromBottom(ui::DescriptionChip::height).withTrimmedLeft(boxInset);
+    // From the right: Use this and Keep mine while the changes show, else Polish; then Variations and the counter.
+    for (auto* action : {&useButton, &keepButton, &polishButton})
+    {
+        const int width = action->idealWidth();
+        action->setBounds(
+            actions.withLeft(actions.getRight() - width).withSizeKeepingCentre(width, action->idealHeight()));
+        if (action->isVisible())
+            actions.removeFromRight(width + chipGap);
+    }
     variations.setBounds(actions.removeFromRight(ui::DescriptionChip::height));
     const juce::Font caption(ui::lookOf(*this, &fallbackLook.get()).typography().font(ui::tokens::type::caption));
     const auto counterWidth = static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(
@@ -1410,5 +1590,6 @@ void DescribeRegion::resized()
     chipRow->setBounds(actions);
     inside.removeFromBottom(isShort ? 0 : boxPadding / 2);
     editor->setBounds(inside);
+    changesView->setBounds(inside);
 }
 } // namespace sideman

@@ -5,6 +5,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+
 using namespace sideman;
 
 namespace
@@ -99,4 +101,25 @@ TEST_CASE("A single chip's variations are up to three of its alternatives, one a
     CHECK(single[2][0].phrase == "dark");
     CHECK(description::variations({}).empty());
     CHECK(description::variations({{.phrase = "driving", .dimension = "feel", .alternatives = {"driving"}}}).empty());
+}
+
+TEST_CASE("A polished description shows as words kept, removed and added", "[description]")
+{
+    using Kind = description::Change::Kind;
+    const auto shown = description::changes("funky bass, slap, tight", "funky slap bass, tight groove");
+    juce::String before;
+    juce::String after;
+    for (const auto& change : shown)
+    {
+        if (change.kind != Kind::added)
+            before += change.text;
+        if (change.kind != Kind::removed)
+            after += change.text;
+    }
+    CHECK(before == "funky bass, slap, tight");      // the words struck through and kept give the original
+    CHECK(after == "funky slap bass, tight groove"); // the words kept and added give the polished text
+    CHECK(std::ranges::any_of(shown, [](const auto& change) { return change.kind == Kind::added; }));
+    CHECK(std::ranges::any_of(shown, [](const auto& change) { return change.kind == Kind::removed; }));
+    CHECK(description::changes("same words", "same words").size() == 1);
+    CHECK(description::changes("", "new").front().kind == Kind::added);
 }

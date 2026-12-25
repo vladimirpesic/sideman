@@ -292,6 +292,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the tiles and suggestion cards get shorter, the check line moves into the guidance strip and the description keeps
   two lines; below 900 px wide the instrument tiles scroll sideways with fade edges and keep the chosen one in view.
   At the smallest size, 760 × 520, the description editor and its chips were hidden before.
+- *Polish* (ADR-052): the button beside Variations rewrites the description for the chosen part, shows a spinner and
+  "Polishing…" (typing cancels it), then shows the changes over the text (removed words struck through, added words
+  underlined) with *Keep mine* and *Use this*; the balance dots and the check line show the polished version. The
+  engine frames the description as a single part and drops the rewrite's phrases that name other instruments or
+  vocals. A failure says so in the check line, with *Try again*.
 - *Compare* is a toggle button with its icon, as designed. Popovers (key chooser, phrase menus, variations, take
   details, More options) close with the Sideman window that opened them, also when the plugin is removed (ADR-069).
 - A take that waits for another Sideman's to finish says "Waiting for another Sideman to finish…" as its first phase

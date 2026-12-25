@@ -10,6 +10,7 @@
 #include "common/DiscoveryFile.h"
 #include "common/EngineLauncher.h"
 #include "common/HostContext.h"
+#include "common/Json.h"
 #include "common/StorageLocations.h"
 #include "reaper/ReaperBridge.h"
 
@@ -455,6 +456,41 @@ TEST_CASE("A second Sideman's take waits for the first one's, saying so, then is
         CHECK_FALSE(second.session.generationWaiting());
         CHECK(first.session.takes().size() == 1);
         CHECK(second.session.takes().size() == 1);
+    }
+    stopEngine(storage.locations());
+}
+
+TEST_CASE("Polish offers the description rewritten for the part alone", "[session][realmodel]")
+{
+    // UX_SPEC §6.7, ADR-052: the rewrite comes back with its check and names no other part (rules G2 and G3).
+    const auto models = developerModels(); // before the storage folders move
+    sideman::test::ScopedTestStorage storage;
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    const juce::ScopedJuceInitialiser_GUI juce;
+    {
+        Instance instance(storage.locations());
+        auto& session = instance.session;
+        session.setInstrument("bass");
+        session.setDescription("funky bass, slap, tight");
+        REQUIRE(session.polish().ok());
+        CHECK_FALSE(session.polishing().jobId.empty());
+        REQUIRE(runUntil([&session] { return session.polishing().jobId.empty(); }, 5min));
+        const auto& polished = session.polishing();
+        INFO("polished: " << polished.result << " error: " << polished.error);
+        REQUIRE(polished.error.empty());
+        CHECK_FALSE(polished.result.empty());
+        CHECK(polished.source == "funky bass, slap, tight");
+        const auto check = sideman::json::Document::parse(polished.checkJson);
+        REQUIRE(check.ok());
+        const auto hints = check.value().root()["hints"];
+        for (std::size_t i = 0; i < hints.size(); ++i)
+        {
+            CHECK(hints.at(i)["rule"].asString() != "G2");
+            CHECK(hints.at(i)["rule"].asString() != "G3");
+        }
+        CHECK(session.description() == "funky bass, slap, tight"); // offered, not applied
+        session.clearPolish();
+        CHECK(session.polishing().result.empty());
     }
     stopEngine(storage.locations());
 }

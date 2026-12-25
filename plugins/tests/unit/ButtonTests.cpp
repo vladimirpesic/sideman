@@ -34,7 +34,7 @@ TEST_CASE("Hover changes in 120 ms, or at once with reduced motion", "[buttons]"
     calm.setLookAndFeel(nullptr);
 }
 
-TEST_CASE("A busy primary button spins and cannot be pressed", "[buttons]")
+TEST_CASE("A busy primary or secondary button spins and cannot be pressed", "[buttons]")
 {
     SidemanButton generate(SidemanButton::Kind::primary, "Generate");
     generate.setBusy(true);
@@ -42,10 +42,17 @@ TEST_CASE("A busy primary button spins and cannot be pressed", "[buttons]")
     CHECK_FALSE(generate.isEnabled());
     generate.setBusy(false);
     CHECK(generate.isEnabled());
-    SidemanButton secondary(SidemanButton::Kind::secondary, "Cancel");
-    secondary.setBusy(true); // only primary buttons have a busy state
-    CHECK_FALSE(secondary.isBusy());
-    CHECK(secondary.isEnabled());
+    // A busy secondary button ("Polishing…") keeps its label beside the spinner, and is wider for it.
+    SidemanButton secondary(SidemanButton::Kind::secondary, "Polishing");
+    const int idle = secondary.idealWidth();
+    secondary.setBusy(true);
+    CHECK(secondary.isBusy());
+    CHECK_FALSE(secondary.isEnabled());
+    CHECK(secondary.idealWidth() > idle);
+    SidemanButton text(SidemanButton::Kind::text, "Show in folder");
+    text.setBusy(true); // text and icon buttons have no busy state
+    CHECK_FALSE(text.isBusy());
+    CHECK(text.isEnabled());
 }
 
 TEST_CASE("Icon buttons have their target, tooltip and accessible name", "[buttons]")

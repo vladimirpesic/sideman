@@ -10,6 +10,7 @@ sideman_add_catch2_tests(sideman-engine-unit-tests
         unit/EngineUnitTests.cpp
         unit/GenerationRequestTests.cpp
         unit/GuidanceTests.cpp
+        unit/PolishFilterTests.cpp
         unit/JobSystemTests.cpp
         unit/KeyEstimatorTests.cpp
         unit/LoudnessTests.cpp

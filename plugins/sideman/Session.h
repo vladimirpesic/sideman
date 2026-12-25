@@ -221,6 +221,24 @@ public:
 
     void setDescription(std::string description);
 
+    // Polish (UX_SPEC §6.7, ADR-052): the description rewritten by the engine and filtered to the part, offered as a
+    // change the user takes or leaves.
+    struct Polish
+    {
+        std::string jobId;     // the tracker's id while it runs
+        std::string source;    // the description it rewrites
+        std::string result;    // the rewrite, once ready
+        std::string checkJson; // the description check of the rewrite (prompts-check-result.json)
+        std::string error;     // the error code when it failed
+    };
+
+    [[nodiscard]] const Polish& polishing() const noexcept { return polishState; }
+
+    Result<void> polish();
+    // Typing while it runs cancels it; Use this and Keep mine clear it.
+    void cancelPolish();
+    void clearPolish();
+
     // A chip of the description (UX_SPEC §6.7): its phrase, on (in the text) or off (dimmed, out of the text), the
     // phrases its menu offers instead, and where it goes back in when turned on again (its phrase number).
     struct Chip
@@ -386,6 +404,7 @@ private:
     [[nodiscard]] juce::File newInputFolder() const;
     [[nodiscard]] HostPosition hostNow() const;
     void restoreSong(const json::Value& root);
+    void onPolishJob(const TrackedJob& job);
     // A key timeline in the form of the analysis's key object: changes_key and segments.
     void readKeyTimeline(const json::Value& key);
     void announce();
@@ -409,6 +428,7 @@ private:
     std::string part = "bass";
     std::string text;
     std::vector<Chip> chipList;
+    Polish polishState;
     std::optional<std::vector<std::string>> grabChoice; // the tracks ticked in the track picker (their GUIDs)
     bool takesHeard = false;                            // the DAW has played while there were takes
     std::string qualityName = "good";

@@ -9,6 +9,8 @@
 //   … --takes FOLDER                       restores the WAV files in FOLDER as takes (the first one selected)
 //   … --song WAV                           restores WAV as the song, at 100 BPM in 4/4, E minor (the song card)
 //   … --size WxH                           opens the window at this size (UX_SPEC §3.4: narrow and short windows)
+//   … --polish                             presses Polish once the engine is ready (the offered changes)
+//   … --wait SECONDS                       renders after this long instead of 8 s
 
 #include "SidemanProcessor.h"
 #include "common/Json.h"
@@ -85,12 +87,16 @@ public:
             if (auto* guide = findButton(*window->getContentComponent(), "How to describe a part"))
                 guide->triggerClick();
         }
+        if (arguments.contains("--polish"))
+            pressWhenEnabled("Polish");
         const auto at = arguments.indexOf("--render");
         if (at < 0)
             return;
         const auto image = juce::File::getCurrentWorkingDirectory().getChildFile(arguments[at + 1].unquoted());
+        const auto waitAt = arguments.indexOf("--wait");
+        const int settle = waitAt >= 0 ? arguments[waitAt + 1].getIntValue() * 1000 : settleMs;
         juce::Timer::callAfterDelay(
-            settleMs,
+            settle,
             [this, image]
             {
                 auto* editor = window->getContentComponent();
@@ -112,6 +118,20 @@ public:
     void systemRequestedQuit() override { quit(); }
 
 private:
+    // Presses the button titled `title` once it is enabled (the engine ready), checking twice a second.
+    void pressWhenEnabled(const juce::String& title)
+    {
+        juce::Timer::callAfterDelay(500,
+                                    [this, title]
+                                    {
+                                        auto* button = findButton(*window->getContentComponent(), title);
+                                        if (button != nullptr && button->isEnabled())
+                                            button->triggerClick();
+                                        else
+                                            pressWhenEnabled(title);
+                                    });
+    }
+
     // Each WAV in `folder` as a take of its file's name (an instrument), and `song` as the song, as a saved project
     // would bring them back.
     void restore(const std::optional<juce::File>& folder, const std::optional<juce::File>& song)

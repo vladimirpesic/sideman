@@ -1243,6 +1243,11 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Owner decision (2026-12-23):** *Polish* stays and is filtered to the part: the input is framed as a single part
   of the chosen instrument, and the phrases of the rewrite that name other instruments (as the description check finds
   them) are dropped before the text is offered. Listening in P5.6/P5.7 confirms that the result helps.
+- **Built (2026-12-25):** the input is "{Instrument} part only, no other instruments: {description}"; the rewrite is cut
+  at sentence ends, commas, semicolons and "and", and phrases that name another instrument or vocals are dropped.
+  First results with the 0.6B arranger still read as prose about a whole song ("An upbeat, groovy nu-disco track built
+  on a foundation of a tight, …"), sometimes with dangling fragments; P5.7's listening decides whether *Polish* stays
+  visible.
 
 ## ADR-053: Description check and guide content
 
