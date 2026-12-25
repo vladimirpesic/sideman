@@ -15,6 +15,7 @@
 //   … --press TITLE                        presses the button titled TITLE once it is enabled; given again, the next
 //                                          button after it (e.g. --press Polish: the offered changes)
 //   … --wait SECONDS                       renders after this long instead of 8 s
+//   … --scale FACTOR                       renders at this scale instead of 2 (UX_SPEC §3.1: 0.75 to 2)
 
 #include "SidemanProcessor.h"
 #include "common/Json.h"
@@ -119,12 +120,14 @@ public:
         const auto image = juce::File::getCurrentWorkingDirectory().getChildFile(arguments[at + 1].unquoted());
         const auto waitAt = arguments.indexOf("--wait");
         const int settle = waitAt >= 0 ? arguments[waitAt + 1].getIntValue() * 1000 : settleMs;
+        const auto scaleAt = arguments.indexOf("--scale");
+        const float scale = scaleAt >= 0 ? arguments[scaleAt + 1].getFloatValue() : 2.0f;
         juce::Timer::callAfterDelay(
             settle,
-            [this, image]
+            [this, image, scale]
             {
                 auto* editor = window->getContentComponent();
-                const auto snapshot = editor->createComponentSnapshot(editor->getLocalBounds(), true, 2.0f);
+                const auto snapshot = editor->createComponentSnapshot(editor->getLocalBounds(), true, scale);
                 image.deleteFile();
                 juce::FileOutputStream out(image);
                 juce::PNGImageFormat png;

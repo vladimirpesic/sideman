@@ -245,6 +245,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   underlined) with *Keep mine* and *Use this*; the balance dots and the check line show the polished version. The
   engine frames the description as a single part and drops the rewrite's phrases that name other instruments or
   vocals. A failure says so in the check line, with *Try again*.
+- The window follows the host's scale factor from 75 % to 200 % and keeps within that range (UX_SPEC §3.1).
 - While the sound engine is not ready, the suggestions show the last ones Sideman received for the instrument, or its
   built-in starting points (UX_SPEC §5.4); the engine's own replace them once it answers.
 - A new Sideman chooses its instrument from its track's name (UX_SPEC §6.6, ADR-069) when the name holds exactly one

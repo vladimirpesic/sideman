@@ -22,6 +22,9 @@ class SidemanEditor final
 public:
     static constexpr int defaultWidth = ui::tokens::layout::windowDefaultWidth;
     static constexpr int defaultHeight = ui::tokens::layout::windowDefaultHeight;
+    // The scales the layout is made for (UX_SPEC §3.1): the host's scale factor, kept within them.
+    static constexpr float smallestScale = 0.75f;
+    static constexpr float largestScale = 2.0f;
 
     explicit SidemanEditor(SidemanProcessor& owner);
     ~SidemanEditor() override;
@@ -33,6 +36,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void setScaleFactor(float newScale) override;
     // The window's shortcuts while Sideman has the keyboard focus (UX_SPEC §10): Ctrl/Cmd+Enter generates,
     // Ctrl/Cmd+D opens the description's variations, Esc closes the tour or a slide-over, and the keys no control
     // used: ←/→ choose a take, N shows or hides its notes.

@@ -3,6 +3,7 @@
 
 #include "SidemanEditor.h"
 #include "SidemanProcessor.h"
+#include "editor/Regions.h"
 
 #include "Dispatch.h"
 #include "TestStorage.h"
@@ -152,6 +153,53 @@ TEST_CASE("The window shows its first frame within 250 ms of opening", "[editor]
     const double milliseconds = std::chrono::duration<double, std::milli>(elapsed).count();
     INFO("first frame after " << milliseconds << " ms");
     CHECK(elapsed <= 250ms);
+}
+
+TEST_CASE("A frame of the take tray is drawn within 8 ms while a take plays", "[editor][budget]")
+{
+    // Plan §10.4: an animation frame takes at most 8 ms (CI runners as the proxy for macOS and Windows machines): here
+    // the tray of five takes repainting as the selected one plays, drawn by JUCE's software renderer on every system.
+    const sideman::test::ScopedTestStorage storage;
+    const sideman::test::TemporaryFolder folder;
+    sideman::SessionState state;
+    state.projectId = sideman::TakeStore::newId();
+    for (int i = 0; i < 5; ++i)
+        state.takes.push_back(toneTake(folder.path().getChildFile("take" + juce::String(i) + ".wav"), 20.0));
+    state.activeTakeId = state.takes.front().id;
+    sideman::SidemanProcessor processor;
+    processor.prepareToPlay(rate, 512);
+    processor.model().restore(state);
+    PlayingHost host;
+    host.seconds = 5.0;
+    processor.setPlayHead(&host);
+    juce::AudioBuffer<float> buffer(processor.getTotalNumInputChannels(), 512);
+    juce::MidiBuffer midi;
+    processor.processBlock(buffer, midi); // the host's position reaches the window
+    const std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    editor->setSize(sideman::SidemanEditor::defaultWidth, sideman::SidemanEditor::defaultHeight);
+    juce::Component* tray = nullptr;
+    for (auto* child : editor->getChildren())
+    {
+        if (dynamic_cast<sideman::TakesRegion*>(child) != nullptr)
+            tray = child;
+    }
+    REQUIRE(tray != nullptr);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(1000); // the cards' waveforms are read meanwhile
+    const juce::Image frame(juce::Image::ARGB, tray->getWidth(), tray->getHeight(), true, juce::SoftwareImageType());
+    constexpr int frames = 30;
+    const auto started = std::chrono::steady_clock::now();
+    for (int i = 0; i < frames; ++i)
+    {
+        host.seconds += 1.0 / 30.0;
+        processor.processBlock(buffer, midi);
+        juce::Graphics g(frame);
+        tray->paintEntireComponent(g, true);
+    }
+    const auto perFrame = (std::chrono::steady_clock::now() - started) / frames;
+    const double milliseconds = std::chrono::duration<double, std::milli>(perFrame).count();
+    INFO("a frame of the tray took " << milliseconds << " ms");
+    CHECK(perFrame <= 8ms);
+    processor.setPlayHead(nullptr);
 }
 
 #if defined(__linux__)

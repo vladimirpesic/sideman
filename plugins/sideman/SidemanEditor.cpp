@@ -5,6 +5,7 @@
 #include "ui/Popovers.h"
 #include "ui/Strings.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace sideman
@@ -117,6 +118,11 @@ void SidemanEditor::paint(juce::Graphics& g)
     heading(regions.listen, strings::editor::stepListen);
     heading(regions.describe, strings::editor::stepDescribe);
     heading(regions.generate, strings::editor::stepGenerate);
+}
+
+void SidemanEditor::setScaleFactor(float newScale)
+{
+    juce::AudioProcessorEditor::setScaleFactor(std::clamp(newScale, smallestScale, largestScale));
 }
 
 void SidemanEditor::resized()

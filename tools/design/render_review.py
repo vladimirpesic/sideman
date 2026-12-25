@@ -50,7 +50,8 @@ def states(short_song: pathlib.Path) -> list[State]:
     return [
         State("first-run", "§5.2 First run, engine files missing", (), engine="fresh"),
         State("download-postponed", "§5.2 Download postponed", ("--press", "Not now"), wait=6, engine="fresh"),
-        State("engine-stopped", "§5.1 Stopped; §5.4 Engine not ready", (), wait=4, engine="none"),
+        State("engine-stopped", "§5.1 Stopped; §5.4 Engine not ready (the built-in starting points)",
+              ("--track", "Bass"), wait=4, engine="none"),
         State("new-sideman", "§5.4 No instrument chosen; §5.5 Cannot generate", ()),
         State("bass-track", "§5.4 Instrument chosen, no song; §5.5 Ready to generate", ("--track", "Bass")),
         State("waiting-for-play", "§5.3 Waiting for Play",
@@ -76,6 +77,8 @@ def states(short_song: pathlib.Path) -> list[State]:
               ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS), "--size", "760x520")),
         State("widest", "§3.4 Wide window, 1440 × 900",
               ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS), "--size", "1440x900")),
+        State("scale-75", "§3.1 Scale 75 % (the other renders are at 200 %)",
+              ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS), "--scale", "0.75")),
         State("light-new-sideman", "Light theme: §5.4 No instrument chosen", (), engine="light"),
         State("light-takes", "Light theme: §5.6 Takes ready",
               ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS)), engine="light"),
