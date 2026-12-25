@@ -2,10 +2,10 @@
 """Render the plugin window in the states of design/UX_SPEC.md §5 for the owner's design review (task P7.10).
 
 Each state is one run of sideman-editor-preview (plugins/gallery) with the options that bring the window into it; the
-PNGs (200 %) and an index.html that names each state go to the output folder. States that need a running sound
-engine use the developer's engine and models (started here when none is running); first-run states use empty
-temporary folders, so nothing of the developer's is touched. The owner approves the renders before the T7 baselines
-are recorded (ADR-069).
+PNGs (200 %) and an index.html that names each state go to the output folder. Every state runs in temporary folders
+of its own: states that need the sound engine use the developer's models there (with the record of their checks, so
+the engine does not check every file again), first-run states use empty folders. Nothing in the developer's own
+Sideman folders changes. The owner approves the renders before the T7 baselines are recorded (ADR-069).
 
 Usage: render_review.py [--build build/dev-linux] [--out build/review/states] [--only NAME ...]
 Exit status: 0 when every state rendered, 1 otherwise.
@@ -41,8 +41,8 @@ class State:
     section: str  # the UX_SPEC section and state it shows
     arguments: tuple[str, ...]
     wait: int = 8  # seconds before the render
-    # developer: the developer's folders and engine; light: the developer's models in folders of their own with the
-    # light theme; fresh: empty folders with an engine; own: empty folders with an engine of their own, ended after
+    # developer: the developer's models in folders of their own, dark theme; light: the same with the light theme;
+    # fresh: empty folders with an engine; own: empty folders with an engine of their own, ended after
     # the render (a download goes on in the engine after the window closes); none: empty folders and no engine
     engine: str = "developer"
 
@@ -70,6 +70,10 @@ def states(short_song: pathlib.Path) -> list[State]:
         State("polished-changes", "§5.4 Showing polished changes",
               ("--track", "Bass", "--press", "Polish"), wait=150),
         State("generating", "§5.5 Generating", ("--track", "Bass", "--press", "Generate"), wait=40),
+        State("cancelled", "§5.5 Cancelling, then the toast",
+              ("--track", "Bass", "--press", "Generate", "--press", "Cancel"), wait=14),
+        State("tour", "§6.16 The tour, first step", ("--track", "Bass", "--settings", "--press", "Show the tour again"),
+              wait=8),
         State("takes", "§5.6 Takes ready, selected take",
               ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS))),
         State("compare", "§5.6 Compare on",
@@ -111,16 +115,16 @@ def fresh_environment(folder: pathlib.Path) -> dict[str, str]:
     return environment
 
 
-def light_environment(folder: pathlib.Path) -> dict[str, str]:
-    """Folders of their own with the light theme, and the developer's models with the record of their checks, so the
-    engine does not check every file again."""
+def copied_environment(folder: pathlib.Path, theme: str) -> dict[str, str]:
+    """Folders of their own with the theme, and the developer's models with the record of their checks, so the engine
+    does not check every file again. States that change preferences (the tour) run here, never in the developer's."""
     developer_data = pathlib.Path(os.environ.get("XDG_DATA_HOME", pathlib.Path.home() / ".local" / "share")) / "sideman"
     environment = fresh_environment(folder)
     environment["SIDEMAN_MODELS_DIR"] = os.environ.get("SIDEMAN_MODELS_DIR", str(developer_data / "models"))
     data = folder / "data" / "sideman"
     data.mkdir(parents=True, exist_ok=True)
     (data / "preferences.json").write_text(
-        '{"version":1,"theme":"light","reduce_motion":"system","auto_select":true,"tips":true,"tour_seen":true,'
+        '{"version":1,"theme":"' + theme + '","reduce_motion":"system","auto_select":true,"tips":true,"tour_seen":true,'
         '"notes_auto":true,"midi_quantised":false,"pitch_bends":false}\n', encoding="utf-8")
     checks = developer_data / "model-checks.json"
     if checks.is_file():
@@ -190,8 +194,9 @@ def main() -> int:
         write_short_song(short_song)
         every = states(short_song)
         chosen = [state for state in every if not options.only or state.name in options.only]
-        environments = {"developer": dict(os.environ), "fresh": fresh_environment(scratch_path / "fresh"),
-                        "light": light_environment(scratch_path / "light"),
+        environments = {"developer": copied_environment(scratch_path / "developer", "dark"),
+                        "fresh": fresh_environment(scratch_path / "fresh"),
+                        "light": copied_environment(scratch_path / "light", "light"),
                         "none": fresh_environment(scratch_path / "none")}
         engines: dict[str, subprocess.Popen[bytes]] = {}
         for kind in ("developer", "fresh", "light"):
@@ -212,10 +217,8 @@ def main() -> int:
                 elif not render(preview, state, options.out / f"{state.name}.png", environments[state.engine]):
                     failed += 1
         finally:
-            # The developer's engine stays for the next run (it leaves when idle); those for the scratch folders go.
-            for kind in ("fresh", "light"):
-                if kind in engines:
-                    stop_engine(engines[kind])
+            for engine in engines.values():
+                stop_engine(engine)
         write_index(options.out, [state for state in every if (options.out / f"{state.name}.png").is_file()])
     return 0 if failed == 0 else 1
 
