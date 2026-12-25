@@ -105,6 +105,7 @@ public:
         TimeSignature signature;
         std::string description; // as the user wrote it
         bool cancelled = false;  // the last generation was cancelled (for the toast), until the next one starts
+        double startedMs = 0.0;  // when it was submitted (Time::getMillisecondCounterHiRes)
     };
 
     // A deleted take and where it was, for Undo.
@@ -259,6 +260,10 @@ public:
     void applyDefaults(const std::string& quality, int takes);
 
     [[nodiscard]] const Generation& generation() const noexcept { return running; }
+
+    // The generation waits in the engine behind another Sideman's (UX_SPEC §6.15): still queued there a moment after
+    // it was submitted. Generations are the only jobs of the engine's heavy worker, one per instance at a time.
+    [[nodiscard]] bool generationWaiting() const;
 
     [[nodiscard]] Span songlessSpan() const;
 

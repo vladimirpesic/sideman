@@ -353,7 +353,6 @@ TEST_CASE("Listen while playing records the Song input from Play until the host 
     stopEngine(storage.locations());
 }
 
-#if !defined(_WIN32)
 namespace
 {
 // Whether the instance's generation runs in the engine.
@@ -366,6 +365,11 @@ bool generating(Instance& instance)
                                           && job.status.state == sideman::JobStatus::State::running;
                                });
 }
+} // namespace
+
+#if !defined(_WIN32)
+namespace
+{
 
 // Kills the engine named by the discovery file, as a crash would end it.
 void killEngine(const sideman::StorageLocations& locations)
@@ -411,3 +415,46 @@ TEST_CASE("When the engine stops while a take is written, the session says so an
     stopEngine(storage.locations());
 }
 #endif
+
+namespace
+{
+// Sets a short draft bass part on `session`.
+void describeDraftBass(sideman::Session& session)
+{
+    session.setInstrument("bass");
+    session.setDescription("fingerstyle electric bass, warm round tone, simple root notes, blues");
+    session.setQuality("draft");
+    session.setTakeCount(1);
+    session.setPartLength(15.0);
+}
+} // namespace
+
+TEST_CASE("A second Sideman's take waits for the first one's, saying so, then is written", "[session][realmodel]")
+{
+    // UX_SPEC §6.15: generations from different instances run one after another; the waiting one says so first.
+    const auto models = developerModels(); // before the storage folders move
+    sideman::test::ScopedTestStorage storage;
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    const juce::ScopedJuceInitialiser_GUI juce;
+    {
+        Instance first(storage.locations());
+        Instance second(storage.locations());
+        describeDraftBass(first.session);
+        describeDraftBass(second.session);
+        REQUIRE(first.session.generate().ok());
+        REQUIRE(runUntil([&first] { return generating(first); }, 5min));
+        CHECK_FALSE(first.session.generationWaiting());
+        REQUIRE(second.session.generate().ok());
+        CHECK(runUntil([&second] { return second.session.generationWaiting(); }, 30s));
+
+        const auto done = [&first, &second]
+        {
+            return first.session.generation().jobId.empty() && second.session.generation().jobId.empty();
+        };
+        REQUIRE(runUntil(done, 2 * generationTimeout));
+        CHECK_FALSE(second.session.generationWaiting());
+        CHECK(first.session.takes().size() == 1);
+        CHECK(second.session.takes().size() == 1);
+    }
+    stopEngine(storage.locations());
+}

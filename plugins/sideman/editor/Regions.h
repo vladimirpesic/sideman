@@ -533,6 +533,7 @@ private:
     juce::String reason;
     juce::String eta;
     bool labelled = true; // Quality, Takes and Length show their labels when the row has room (UX_SPEC §3.4)
+    bool showingWaiting = false; // the phases begin with waiting for another Sideman (UX_SPEC §6.15)
     std::unique_ptr<ui::Banner> banner;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };

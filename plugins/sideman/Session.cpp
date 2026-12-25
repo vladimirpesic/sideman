@@ -723,9 +723,19 @@ Result<void> Session::generate()
         params.set("seed", *keptSeed); // Keep: the same performance, so only the words change
     next.jobId = core.submitJob("audio.generate", writer.toString());
     next.phase = "preparing";
+    next.startedMs = juce::Time::getMillisecondCounterHiRes();
     running = std::move(next);
     announce();
     return {};
+}
+
+bool Session::generationWaiting() const
+{
+    constexpr double settleMs = 1500.0; // a job just submitted is queued for a moment even when the engine is idle
+    if (running.jobId.empty() || juce::Time::getMillisecondCounterHiRes() - running.startedMs < settleMs)
+        return false;
+    const auto job = core.jobs().job(running.jobId);
+    return job && job->engineJobId && job->status.state == JobStatus::State::queued;
 }
 
 void Session::cancelGeneration()

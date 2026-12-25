@@ -292,6 +292,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the tiles and suggestion cards get shorter, the check line moves into the guidance strip and the description keeps
   two lines; below 900 px wide the instrument tiles scroll sideways with fade edges and keep the chosen one in view.
   At the smallest size, 760 × 520, the description editor and its chips were hidden before.
+- A take that waits for another Sideman's to finish says "Waiting for another Sideman to finish…" as its first phase
+  (UX_SPEC §6.15).
 - Removing Sideman from a track while it writes a take or its notes now stops that work in the sound engine, which
   other Sideman instances share; before, the engine went on for minutes for an instance that was gone.
 - Typing in the description is no longer lost when Sideman updates something else at the same moment (for example

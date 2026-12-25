@@ -311,6 +311,12 @@ void GenerateRegion::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
 
 void GenerateRegion::timerCallback()
 {
+    // While generating: whether the take waits behind another Sideman's (UX_SPEC §6.15).
+    if (!session.generation().jobId.empty() && session.generationWaiting() != showingWaiting)
+    {
+        showProgress();
+        repaint();
+    }
     if (session.song().state == Session::SongState::none && session.generation().jobId.empty())
     {
         const auto before = spanText;
@@ -458,10 +464,14 @@ void GenerateRegion::showProgress()
     const auto order = phaseOrder(running.withSong);
     juce::StringArray copy;
     int current = 0;
+    // Waiting behind another Sideman's generation comes first (UX_SPEC §6.15).
+    showingWaiting = session.generationWaiting();
+    if (showingWaiting)
+        copy.add(utf8(strings::phase::queued));
     for (std::size_t i = 0; i < order.size(); ++i)
     {
         copy.add(phaseText(order.at(i), partPhrase(session.instrument()), instrumentName(session.instrument())));
-        if (running.phase == order.at(i))
+        if (!showingWaiting && running.phase == order.at(i))
             current = static_cast<int>(i);
     }
     phases.setPhases(copy, current);
