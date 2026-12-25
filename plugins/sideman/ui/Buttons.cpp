@@ -19,6 +19,10 @@ constexpr double spinnerPeriodMs = 1000.0;
 constexpr float filledHeight = 32.0f;
 constexpr float textHeight = 24.0f; // the prototype's text-button minimum
 constexpr float textIconPixels = 14.0f;
+constexpr float toggleHeight = 26.0f; // the prototype's toggle-button
+constexpr float togglePadding = 8.0f; // spacing-s on either side
+constexpr float pillTint = 0.24f;     // while on: 24 % accent over surface 2, as the segmented control's pill
+constexpr float toggleBorder = 0.6f;  // while on: the border in the accent at 60 %
 constexpr float textIconGap = 6.0f;
 constexpr float shortcutGap = 8.0f;
 constexpr float shortcutOpacity = 0.8f;
@@ -38,6 +42,7 @@ SidemanButton::SidemanButton(Kind kind, const juce::String& label, std::string_v
 {
     setTitle(label);
     setWantsKeyboardFocus(true);
+    setClickingTogglesState(kind == Kind::toggle);
     if (kind == Kind::icon)
         setTooltip(label);
     setSize(idealWidth(), idealHeight());
@@ -89,6 +94,8 @@ int SidemanButton::idealHeight() const noexcept
                                 + (2.0f * focusRing));
     case Kind::text:
         return static_cast<int>(textHeight + (2.0f * focusRing));
+    case Kind::toggle:
+        return static_cast<int>(toggleHeight + (2.0f * focusRing));
     case Kind::icon:
         break;
     }
@@ -123,6 +130,8 @@ const tokens::TextStyle& SidemanButton::labelStyle() const noexcept
 {
     if (buttonKind == Kind::text)
         return tokens::type::body;
+    if (buttonKind == Kind::toggle)
+        return tokens::type::captionStrong;
     return small ? tokens::type::captionStrong : tokens::type::bodyStrong;
 }
 
@@ -135,6 +144,10 @@ int SidemanButton::idealWidth() const
     // The label is drawn inside the focus ring's inset; filled buttons add their padding inside the pill.
     const float padding = buttonKind == Kind::text ? 0.0f : 2.0f * (small ? tokens::spacing::m : tokens::spacing::l);
     float extra = 0.0f;
+    if (buttonKind == Kind::toggle)
+        return static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(font, getButtonText())
+                                          + (icon.empty() ? 0.0f : textIconPixels + textIconGap)
+                                          + (2.0f * togglePadding) + (2.0f * focusRing)));
     if (buttonKind == Kind::text)
         extra = (icon.empty() ? 0.0f : textIconPixels + textIconGap)
                 + (trailing.empty() ? 0.0f : textIconGap + textIconPixels);
@@ -165,6 +178,9 @@ void SidemanButton::paintButton(juce::Graphics& g, bool /*highlighted*/, bool do
         break;
     case Kind::icon:
         paintIcon(g, bounds, down);
+        break;
+    case Kind::toggle:
+        paintToggle(g, bounds, down);
         break;
     }
     if (!isEnabled() && !busy)
@@ -288,6 +304,31 @@ void SidemanButton::paintIcon(juce::Graphics& g, juce::Rectangle<float> area, bo
         const float pixels = small ? smallIconPixels : iconPixels;
         drawable->drawWithin(g, area.withSizeKeepingCentre(pixels, pixels), juce::RectanglePlacement::centred, 1.0f);
     }
+}
+
+void SidemanButton::paintToggle(juce::Graphics& g, juce::Rectangle<float> area, bool down) const
+{
+    const auto& look = lookOf(*this, &fallbackLook.get());
+    const auto& palette = look.palette();
+    const bool on = getToggleState();
+    auto fill = on ? palette.surface2.interpolatedWith(palette.accent, pillTint) : palette.surface2;
+    fill = fill.interpolatedWith(fill.brighter(0.08f), down ? 1.0f : hoverAmount());
+    g.setColour(fill);
+    g.fillRoundedRectangle(area, tokens::radius::small);
+    g.setColour(on ? palette.accent.withAlpha(toggleBorder) : palette.hairline);
+    g.drawRoundedRectangle(area.reduced(0.5f), tokens::radius::small, 1.0f);
+    auto row = area.reduced(togglePadding, 0.0f);
+    if (!icon.empty())
+    {
+        if (auto drawable = ui::icon(icon, palette.textPrimary))
+            drawable->drawWithin(
+                g, row.removeFromLeft(textIconPixels).withSizeKeepingCentre(textIconPixels, textIconPixels),
+                juce::RectanglePlacement::centred, 1.0f);
+        row.removeFromLeft(textIconGap);
+    }
+    g.setColour(palette.textPrimary);
+    g.setFont(juce::Font(look.typography().font(labelStyle())));
+    g.drawText(getButtonText(), row, juce::Justification::centredLeft, true);
 }
 
 void SidemanButton::paintSpinner(juce::Graphics& g, juce::Rectangle<float> area) const

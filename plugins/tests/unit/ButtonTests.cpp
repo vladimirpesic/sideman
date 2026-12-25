@@ -180,3 +180,21 @@ TEST_CASE("A filled button shows its shortcut after its label", "[buttons]")
     CHECK(textIn(image.getWidth() / 2, image.getWidth()));
     generate.setLookAndFeel(nullptr);
 }
+
+TEST_CASE("A toggle button turns on and off and shows it with the accent tint", "[buttons]")
+{
+    SidemanLookAndFeel look(tokens::dark);
+    SidemanButton compare(SidemanButton::Kind::toggle, "Compare", tokens::icons::compare);
+    compare.setLookAndFeel(&look);
+    CHECK(compare.getClickingTogglesState());
+    CHECK(compare.idealHeight() == 26 + (2 * tokens::layout::focusRingWidth));
+    SidemanButton plain(SidemanButton::Kind::toggle, "Compare");
+    plain.setLookAndFeel(&look);
+    CHECK(compare.idealWidth() == plain.idealWidth() + 20); // a 14 px icon and a 6 px gap
+    compare.setSize(compare.idealWidth(), compare.idealHeight());
+    const auto offSaturation = saturation(compare);
+    compare.setToggleState(true, juce::dontSendNotification); // as a click does, the button toggling its state
+    CHECK(saturation(compare) > offSaturation);               // the accent tint and border
+    compare.setLookAndFeel(nullptr);
+    plain.setLookAndFeel(nullptr);
+}

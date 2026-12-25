@@ -615,8 +615,8 @@ private:
     ui::ValueSlider level;
     ui::SidemanButton place;
     ui::SidemanButton fitAll;
-    ui::SidemanButton muted; // Takes muted: the Take playback parameter is off
-    ui::Toggle compare;      // A/B (UX_SPEC §6.9)
+    ui::SidemanButton muted;   // Takes muted: the Take playback parameter is off
+    ui::SidemanButton compare; // A/B (UX_SPEC §6.9): the toggle button of design/reference/59
     std::string compareA;
     std::string compareB;
     std::optional<std::size_t> dropIndex; // where a dragged card would go

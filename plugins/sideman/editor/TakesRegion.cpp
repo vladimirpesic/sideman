@@ -437,7 +437,7 @@ private:
             const auto labelWidth = juce::roundToInt(juce::GlyphArrangement::getStringWidth(small, label)) + 6;
             g.drawText(label, row.removeFromLeft(labelWidth), juce::Justification::centredLeft);
         }
-        if (owner.compare.isOn() && (owner.compareA == id || owner.compareB == id))
+        if (owner.compare.getToggleState() && (owner.compareA == id || owner.compareB == id))
         {
             // A or B while comparing.
             const auto mark = row.removeFromLeft(18).toFloat().withSizeKeepingCentre(18.0f, 16.0f);
@@ -608,19 +608,18 @@ TakesRegion::TakesRegion(Session& songSession, juce::AudioProcessorValueTreeStat
     , place(ui::SidemanButton::Kind::primary, utf8(strings::editor::place))
     , fitAll(ui::SidemanButton::Kind::text, {})
     , muted(ui::SidemanButton::Kind::secondary, utf8(strings::tips::mutedBadge), ui::tokens::icons::muted)
-    , compare(utf8(strings::editor::compare))
+    , compare(ui::SidemanButton::Kind::toggle, utf8(strings::editor::compare), ui::tokens::icons::compare)
     , knownTakes(songSession.takes().size())
 {
     compare.setTooltip(utf8(strings::editor::compare) + "\n" + utf8(strings::editor::compareBody));
-    compare.onChange(
-        [this](bool on)
-        {
-            // On: the selected take is A, the next card clicked is B; off: the take last heard stays selected.
-            compareA = on ? session.activeTake() : std::string();
-            compareB.clear();
-            for (auto& card : cards)
-                card->repaint();
-        });
+    compare.onClick = [this]
+    {
+        // On: the selected take is A, the next card clicked is B; off: the take last heard stays selected.
+        compareA = compare.getToggleState() ? session.activeTake() : std::string();
+        compareB.clear();
+        for (auto& card : cards)
+            card->repaint();
+    };
     // Takes muted (UX_SPEC §6.9): shown while Take playback is off; a click turns it on (automation may turn it off).
     auto* playbackParameter = parameters.getParameter(SidemanProcessor::playbackEnabledId);
     playback = std::make_unique<juce::ParameterAttachment>(
@@ -811,7 +810,7 @@ void TakesRegion::updateFitting()
 
 void TakesRegion::cardClicked(const std::string& id)
 {
-    if (compare.isOn())
+    if (compare.getToggleState())
     {
         if (compareA.empty())
             compareA = id;
@@ -825,7 +824,7 @@ void TakesRegion::cardClicked(const std::string& id)
 
 void TakesRegion::stepSelection(int delta)
 {
-    if (compare.isOn() && !compareA.empty() && !compareB.empty())
+    if (compare.getToggleState() && !compareA.empty() && !compareB.empty())
     {
         session.setActiveTake(delta < 0 ? compareA : compareB);
         return;
@@ -1197,7 +1196,7 @@ void TakesRegion::resized()
         if (component.isVisible())
             controls.removeFromRight(rowGap);
     };
-    centred(compare, compare.idealWidth(), headHeight);
+    centred(compare, compare.idealWidth(), compare.idealHeight());
     level.setBounds(controls.removeFromRight(levelWidth));
     controls.removeFromRight(levelIcon + 6 + rowGap);
     centred(monitor, monitor.idealWidth(), monitor.idealHeight());

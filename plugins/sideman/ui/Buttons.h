@@ -24,6 +24,7 @@ public:
         secondary,
         text,
         icon,
+        toggle, // on or off with an icon and a label (Compare): hairline-bordered, accent-tinted while on
     };
 
     using Clock = std::function<double()>; // milliseconds
@@ -76,6 +77,7 @@ private:
     void paintFilled(juce::Graphics& g, juce::Rectangle<float> area, bool down) const;
     void paintText(juce::Graphics& g, juce::Rectangle<float> area, bool down) const;
     void paintIcon(juce::Graphics& g, juce::Rectangle<float> area, bool down) const;
+    void paintToggle(juce::Graphics& g, juce::Rectangle<float> area, bool down) const;
     void paintSpinner(juce::Graphics& g, juce::Rectangle<float> area) const;
     [[nodiscard]] const tokens::TextStyle& labelStyle() const noexcept;
 
