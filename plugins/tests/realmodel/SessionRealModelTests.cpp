@@ -27,6 +27,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #if !defined(_WIN32)
 #include <csignal>
@@ -41,13 +42,34 @@ constexpr auto generationTimeout = 15min;
 constexpr double hostRate = 44'100.0; // not the takes' 48 kHz, so playback resamples
 constexpr int blockFrames = 512;
 
-juce::File developerModels()
+// The developer's models and the engine's record of their checks (model-checks.json), read before the storage
+// folders move. A test engine starts from the checks the developer's engine made of the same files instead of hashing
+// several gigabytes before its first job; each entry names its file's path, size and date, so a changed file is
+// checked again.
+struct DeveloperModels
 {
-    if (const auto configured = sideman::processEnvironment()("SIDEMAN_TEST_MODELS_DIR"))
-        return {juce::String(*configured)};
+    juce::File folder;
+    juce::File checks;
+};
+
+DeveloperModels developerModels()
+{
     const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
     REQUIRE(locations.ok());
-    return locations.value().models;
+    const auto checks = locations.value().appData.getChildFile("model-checks.json");
+    if (const auto configured = sideman::processEnvironment()("SIDEMAN_TEST_MODELS_DIR"))
+        return {.folder = juce::File(juce::String(*configured)), .checks = checks};
+    return {.folder = locations.value().models, .checks = checks};
+}
+
+void useDeveloperModels(sideman::test::ScopedTestStorage& storage, const DeveloperModels& models)
+{
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.folder.getFullPathName().toStdString());
+    if (!models.checks.existsAsFile())
+        return;
+    const auto target = storage.locations().appData.getChildFile("model-checks.json");
+    REQUIRE(target.getParentDirectory().createDirectory());
+    REQUIRE(models.checks.copyFileTo(target));
 }
 
 // Runs the message loop until `done` holds or `timeout` passes; true when it holds.
@@ -97,6 +119,34 @@ struct Instance
     sideman::Session session;
 };
 
+// Ends the test's engine however the test ends: after a failed REQUIRE it would otherwise go on working for minutes
+// and slow every test after it. Only an engine that answers with its token is ended, never a process whose id a gone
+// engine left behind.
+class EngineGuard
+{
+public:
+    explicit EngineGuard(sideman::StorageLocations storage)
+        : locations(std::move(storage))
+    {
+    }
+
+    ~EngineGuard()
+    {
+        const sideman::EngineLauncher launcher(juce::File(SIDEMAN_TEST_ENGINE_PATH), locations,
+                                               sideman::product::engineProtocol);
+        if (const auto connection = launcher.discover(); connection.ok())
+            ::kill(static_cast<pid_t>(connection.value().discovery.pid), SIGKILL);
+    }
+
+    EngineGuard(const EngineGuard&) = delete;
+    EngineGuard& operator=(const EngineGuard&) = delete;
+    EngineGuard(EngineGuard&&) = delete;
+    EngineGuard& operator=(EngineGuard&&) = delete;
+
+private:
+    sideman::StorageLocations locations;
+};
+
 void stopEngine(const sideman::StorageLocations& locations)
 {
     const sideman::EngineLauncher launcher(juce::File(SIDEMAN_TEST_ENGINE_PATH), locations,
@@ -112,8 +162,9 @@ TEST_CASE("A song file becomes an analysed song, a description becomes a take th
 {
     const auto models = developerModels(); // before the storage folders move
     sideman::test::ScopedTestStorage storage;
-    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    useDeveloperModels(storage, models);
     const juce::ScopedJuceInitialiser_GUI juce;
+    const EngineGuard engineGuard(storage.locations());
     const auto song = juce::File(SIDEMAN_TEST_FIXTURES_DIRECTORY).getChildFile("songs/blues_01/mix.wav");
 
     sideman::SessionState kept;
@@ -126,7 +177,7 @@ TEST_CASE("A song file becomes an analysed song, a description becomes a take th
         CHECK(session.song().state == sideman::Session::SongState::analysing);
         CHECK(session.song().bpm == 144.0);
         CHECK_FALSE(session.song().overview.empty());
-        CHECK(session.generateBlocker() == "no_description");
+        CHECK(session.generateBlocker() == "no_instrument"); // a new Sideman on an unnamed track
         REQUIRE(
             runUntil([&] { return session.song().state != sideman::Session::SongState::analysing; }, analysisTimeout));
         INFO(session.song().error);
@@ -137,6 +188,7 @@ TEST_CASE("A song file becomes an analysed song, a description becomes a take th
 
         // Describe and Generate: one draft bass take.
         session.setInstrument("bass");
+        CHECK(session.generateBlocker() == "no_description");
         session.setDescription("fingerstyle electric bass, warm round tone, simple root notes");
         session.setQuality("draft");
         session.setTakeCount(1);
@@ -225,9 +277,10 @@ TEST_CASE("A song file becomes an analysed song, a description becomes a take th
         CHECK_FALSE(reopened.session.tempoChanged(fittedId));
         CHECK(runUntil([&] { return playedPeak(reopened.player, 22.0) > 0.001f; }, 30s)); // longer than the song
 
-        // Deleting the only take stops playback.
+        // Deleting the only take stops playback, after the 5 ms fade that keeps it from clicking (one block).
         reopened.session.deleteTake(reopened.session.takes().front().id);
         CHECK(reopened.session.takes().empty());
+        static_cast<void>(playedPeak(reopened.player, 5.0));
         CHECK(playedPeak(reopened.player, 5.0) == 0.0f);
     }
     stopEngine(storage.locations());
@@ -238,8 +291,9 @@ TEST_CASE("Without a song, a description becomes a take of the chosen length fro
 {
     const auto models = developerModels(); // before the storage folders move
     sideman::test::ScopedTestStorage storage;
-    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    useDeveloperModels(storage, models);
     const juce::ScopedJuceInitialiser_GUI juce;
+    const EngineGuard engineGuard(storage.locations());
     {
         Instance instance(storage.locations());
         auto& session = instance.session;
@@ -327,8 +381,9 @@ TEST_CASE("Listen while playing records the Song input from Play until the host 
 {
     const auto models = developerModels(); // before the storage folders move
     sideman::test::ScopedTestStorage storage;
-    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    useDeveloperModels(storage, models);
     const juce::ScopedJuceInitialiser_GUI juce;
+    const EngineGuard engineGuard(storage.locations());
     double rate = 0.0;
     const auto mix = fixtureMix(rate);
     {
@@ -388,8 +443,9 @@ TEST_CASE("When the engine stops while a take is written, the session says so an
     // Generate starts a new engine.
     const auto models = developerModels(); // before the storage folders move
     sideman::test::ScopedTestStorage storage;
-    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    useDeveloperModels(storage, models);
     const juce::ScopedJuceInitialiser_GUI juce;
+    const EngineGuard engineGuard(storage.locations());
     {
         Instance instance(storage.locations());
         auto& session = instance.session;
@@ -435,8 +491,9 @@ TEST_CASE("A second Sideman's take waits for the first one's, saying so, then is
     // UX_SPEC §6.15: generations from different instances run one after another; the waiting one says so first.
     const auto models = developerModels(); // before the storage folders move
     sideman::test::ScopedTestStorage storage;
-    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    useDeveloperModels(storage, models);
     const juce::ScopedJuceInitialiser_GUI juce;
+    const EngineGuard engineGuard(storage.locations());
     {
         Instance first(storage.locations());
         Instance second(storage.locations());
@@ -465,8 +522,9 @@ TEST_CASE("Polish offers the description rewritten for the part alone", "[sessio
     // UX_SPEC §6.7, ADR-052: the rewrite comes back with its check and names no other part (rules G2 and G3).
     const auto models = developerModels(); // before the storage folders move
     sideman::test::ScopedTestStorage storage;
-    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    useDeveloperModels(storage, models);
     const juce::ScopedJuceInitialiser_GUI juce;
+    const EngineGuard engineGuard(storage.locations());
     {
         Instance instance(storage.locations());
         auto& session = instance.session;

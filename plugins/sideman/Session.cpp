@@ -4,6 +4,7 @@
 #include "MusicXml.h"
 #include "NotesJson.h"
 #include "TakeEmbedding.h"
+#include "TrackName.h"
 #include "common/Json.h"
 #include "ui/Strings.h"
 
@@ -561,6 +562,17 @@ void Session::setInstrument(std::string track)
     announce();
 }
 
+bool Session::nameTrack(std::string_view trackName)
+{
+    if (!part.empty())
+        return false;
+    auto named = instrumentForTrackName(trackName);
+    if (!named)
+        return false;
+    setInstrument(std::move(*named));
+    return true;
+}
+
 void Session::setDescription(std::string description)
 {
     text = std::move(description);
@@ -678,6 +690,8 @@ std::string Session::generateBlocker() const
 {
     if (!running.jobId.empty())
         return "generating";
+    if (part.empty())
+        return "no_instrument";
     if (juce::String(text).trim().isEmpty())
         return "no_description";
     return {};
@@ -716,6 +730,7 @@ Result<void> Session::generate()
         params.set("mode", "text_then_extract").set("duration_s", span.lengthSeconds);
     }
     next.description = juce::String(text).trim().toStdString();
+    next.instrument = part;
     params.set("bpm", next.bpm)
         .set("time_signature", signatureText(next.signature))
         .set("quality", qualityName)
@@ -741,6 +756,8 @@ bool Session::generationWaiting() const
 
 Result<void> Session::polish()
 {
+    if (part.empty())
+        return makeError("no_instrument", "Choose an instrument first.");
     if (juce::String(text).trim().isEmpty())
         return makeError("no_description", "Write a description first.");
     cancelPolish();
@@ -1015,7 +1032,7 @@ void Session::onGenerationJob(const TrackedJob& job)
                 take.startSeconds = running.startSeconds;
                 take.startQuarterNotes = host.quarterNotesAt(hostNow(), running.startSeconds);
                 take.lengthSeconds = entry["duration_s"].asNumber().value_or(0.0);
-                take.instrument = part;
+                take.instrument = running.instrument;   // as generated, should the choice change meanwhile
                 take.captionUsed = running.description; // the description as written, for Details and Copy
                 take.created = juce::Time::getCurrentTime().toISO8601(false).toStdString();
                 take.seed = entry["seed"].asInt64().value_or(0);

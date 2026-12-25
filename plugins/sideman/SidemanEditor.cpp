@@ -218,8 +218,11 @@ void SidemanEditor::updateGuideButton()
         if (session.instrument() == name.track)
             instrument = utf8(name.full);
     }
+    // Without an instrument, the guide's own switcher chooses one.
     guideButton.setTooltip(utf8(strings::guide::title) + "\n"
-                           + utf8(strings::guide::openBody).replace("{instrument}", instrument));
+                           + (instrument.isEmpty()
+                                  ? utf8(strings::guide::settingsBody)
+                                  : utf8(strings::guide::openBody).replace("{instrument}", instrument)));
 }
 
 void SidemanEditor::showGuide(bool show)

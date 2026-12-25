@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "vocabulary.schema.json",
   "title": "engine/prompts/vocabulary.json: the words Sideman recognises in descriptions and captions (plan §6.3, §6.8, task P5.1)",
-  "description": "terms: description words by dimension (sound, playing, feel, style, shape), for all instruments or the listed ones, with synonyms. genres map to the genre families; moods and energy describe captions; relations are phrases that tie a part to another instrument ({other}); opposites pull in opposite directions; vocal_words are not for instrumental parts; chips are the per-instrument chip menus (8–16 phrases per dimension) with the ghost text; tooltips explain the menu phrases that need it; gm_programs choose the General MIDI program of a take's notes from its description.",
+  "description": "terms: description words by dimension (sound, playing, feel, style, shape), for all instruments or the listed ones, with synonyms. genres map to the genre families; moods and energy describe captions; relations are phrases that tie a part to another instrument ({other}); opposites pull in opposite directions; vocal_words are not for instrumental parts; chips are the per-instrument chip menus (8–16 phrases per dimension) with the ghost text; tooltips explain the menu phrases that need it; gm_programs choose the General MIDI program of a take's notes from its description. track_keywords are the words of a track's name that choose a new Sideman's instrument (UX_SPEC §6.6): lower-case letters, each word of one instrument only; the plugin builds them in.",
   "type": "object",
   "$defs": {
     "words": { "type": "array", "items": { "type": "string", "minLength": 1 } },
@@ -32,9 +32,14 @@
         "properties": {
           "id": { "$ref": "#/$defs/instrument" },
           "label": { "type": "string", "minLength": 1 },
-          "words": { "$ref": "#/$defs/words" }
+          "words": { "$ref": "#/$defs/words" },
+          "track_keywords": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "pattern": "^[a-z]+$" }
+          }
         },
-        "required": ["id", "label", "words"],
+        "required": ["id", "label", "words", "track_keywords"],
         "additionalProperties": false
       }
     },

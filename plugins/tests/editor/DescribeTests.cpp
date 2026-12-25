@@ -5,6 +5,7 @@
 #include "SidemanEditor.h"
 #include "SidemanProcessor.h"
 
+#include "Dispatch.h"
 #include "TestStorage.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -41,22 +42,20 @@ TEST_CASE("Typing is kept when the session changes before the typing reaches it"
     REQUIRE(editor != nullptr);
     editor->setSize(sideman::SidemanEditor::defaultWidth, sideman::SidemanEditor::defaultHeight);
     auto& session = processor.model();
+    session.setInstrument("bass");
     session.setDescription("warm bass");
-    juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
     auto* field = descriptionField(*editor);
     REQUIRE(field != nullptr);
-    REQUIRE(field->getText() == "warm bass");
+    REQUIRE(sideman::test::dispatchUntil([field] { return field->getText() == "warm bass"; }));
 
     // A change announced first (Quality), then a keystroke, both waiting for the message loop.
     session.setQuality("best");
     field->moveCaretToEnd();
     field->insertTextAtCaret(", laid-back");
-    juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+    CHECK(sideman::test::dispatchUntil([&session] { return session.description() == "warm bass, laid-back"; }));
     CHECK(field->getText() == "warm bass, laid-back");
-    CHECK(session.description() == "warm bass, laid-back");
 
     // A description changed elsewhere still reaches the editor.
     session.setDescription("punchy drums");
-    juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
-    CHECK(field->getText() == "punchy drums");
+    CHECK(sideman::test::dispatchUntil([field] { return field->getText() == "punchy drums"; }));
 }

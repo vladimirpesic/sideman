@@ -37,6 +37,12 @@ juce_add_binary_data(SidemanAssets
         "${PROJECT_SOURCE_DIR}/design/fonts/InterVariable.ttf"
         ${sideman_icon_files})
 
+# The vocabulary's track keywords (UX_SPEC §6.6, ADR-069), built in so a new instance chooses its instrument from its
+# track's name without the engine.
+include("${PROJECT_SOURCE_DIR}/cmake/TrackKeywords.cmake")
+sideman_track_keywords("${PROJECT_SOURCE_DIR}/engine/prompts/vocabulary.json"
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/TrackKeywords.cpp")
+
 # The plugin's own sources; the editor preview (plugins/gallery) builds the same window from them.
 set(SIDEMAN_PLUGIN_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/SidemanCore.cpp"
@@ -58,6 +64,8 @@ set(SIDEMAN_PLUGIN_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/SongRecorder.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/TakeEmbedding.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/TakePlayer.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/TrackName.cpp"
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/TrackKeywords.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/AdaptiveQuality.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/BalanceDots.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/Banner.cpp"

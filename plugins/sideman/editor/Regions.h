@@ -29,6 +29,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace sideman
@@ -443,6 +444,9 @@ private:
     void updateMarks();
     void updatePolish();
     void usePolish();
+    // A new Sideman without an instrument (UX_SPEC §5.4): the sentence in the carousel's place and the editor disabled
+    // with its ghost text, until an instrument is chosen.
+    void updateInstrumentChoice();
 
     Session& session;
     SidemanCore& core;
@@ -452,6 +456,7 @@ private:
     ui::SidemanButton next;
     ui::SidemanButton more;
     ui::ListContainer carouselList; // the cards on the page: a list for screen readers (UX_SPEC §11)
+    juce::Label chooseFirst;        // "Choose the instrument Sideman should play." while there is none
     std::vector<std::unique_ptr<ui::SuggestionCard>> cards;
     std::vector<Suggestion> suggestions;
     int page = 0;
@@ -465,7 +470,8 @@ private:
     ui::SidemanButton keepButton;
     ui::SidemanButton useButton;
     std::unique_ptr<ChangesView> changesView;
-    std::string shownPolish; // the polished text on screen, once its check is shown
+    std::string shownPolish;                           // the polished text on screen, once its check is shown
+    std::optional<std::pair<bool, bool>> polishLayout; // the changes showing and Polish running, as laid out
     ui::BalanceDots dots;
     std::array<std::unique_ptr<ui::SidemanButton>, 4> menuButtons;
     ui::CheckLine checkLine;
@@ -478,6 +484,7 @@ private:
     std::string adoptFor;               // the text whose check gives the chips (a description loaded without them)
     std::string written;                // the description this region last wrote to the session, or took from it
     bool loadTop = false;               // load the top suggestion once the instrument's suggestions arrive
+    bool choosing = false;              // no instrument yet: the carousel and the editor wait for one
     std::vector<Snapshot> undoSteps;
     std::vector<Snapshot> redoSteps;
     double typingSince = -1.0; // when the current run of typing began (one undo step per run)

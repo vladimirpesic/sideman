@@ -418,6 +418,8 @@ void GenerateRegion::update()
         reason = utf8(strings::editor::reasonEngineNotReady);
     else if (!filesReady)
         reason = utf8(strings::editor::reasonNoEngineFiles);
+    else if (blocker == "no_instrument")
+        reason = utf8(strings::editor::reasonNoInstrument);
     else if (tooLong)
         reason = utf8(strings::editor::reasonLowMemory);
     else if (blocker == "no_description")

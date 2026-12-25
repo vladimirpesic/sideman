@@ -518,6 +518,9 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
                     { chooseInstrument(strings::instruments.at(static_cast<std::size_t>(index)).track); });
     carouselList.setTitle(utf8(strings::describe::suggestionsTitle));
     addAndMakeVisible(carouselList);
+    chooseFirst.setText(utf8(strings::describe::chooseInstrument), juce::dontSendNotification);
+    chooseFirst.setJustificationType(juce::Justification::centred);
+    addChildComponent(chooseFirst);
     tilesView.setViewedComponent(tiles.get(), false);
     tilesView.setScrollBarsShown(false, false, false, true);
     tilesView.setWantsKeyboardFocus(false);
@@ -630,6 +633,7 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
     // A new Sideman: the instrument's top suggestion goes into the editor (UX_SPEC §5.4, §6.6).
     loadTop = session.description().empty() && session.takes().empty();
     showPage();
+    updateInstrumentChoice();
 
     session.changes().addChangeListener(this);
     core.statusBroadcaster().addChangeListener(this);
@@ -674,9 +678,32 @@ void DescribeRegion::changeListenerCallback(juce::ChangeBroadcaster* source)
     }
     tiles->setSelected(tileIndex(session.instrument()), juce::dontSendNotification);
     revealTile();
+    updateInstrumentChoice();
     requestSuggestions();
     requestGuide();
     updatePolish();
+}
+
+void DescribeRegion::updateInstrumentChoice()
+{
+    const bool none = session.instrument().empty();
+    chooseFirst.setVisible(none);
+    carouselList.setVisible(!none);
+    for (auto* button : {&previous, &next, &more})
+        button->setVisible(!none);
+    editor->setEnabled(!none);
+    if (none == choosing)
+        return;
+    // The ghost text: this sentence until an instrument is chosen; then the instrument's own, from its guide.
+    choosing = none;
+    if (none)
+        variations.setEnabled(false);
+    else
+        updateChips(); // Variations as the description's chips allow
+    const auto& look = ui::lookOf(*this, &fallbackLook.get());
+    editor->setTextToShowWhenEmpty(none ? utf8(strings::describe::ghostNoInstrument) : juce::String(),
+                                   look.palette().textSecondary);
+    editor->repaint();
 }
 
 void DescribeRegion::revealTile()
@@ -738,7 +765,8 @@ void DescribeRegion::requestSuggestions()
 {
     const auto& song = session.song();
     const auto key = session.instrument() + "|" + song.analysisId + "|" + std::to_string(song.bpm);
-    if (key == suggestedFor || core.engineStatus().state != SidemanCore::EngineState::ready)
+    if (session.instrument().empty() || key == suggestedFor
+        || core.engineStatus().state != SidemanCore::EngineState::ready)
         return;
     suggestedFor = key;
     const json::Writer writer;
@@ -796,7 +824,10 @@ void DescribeRegion::showSuggestions(const std::string& json)
     page = 0;
     set = 0;
     showPage();
-    if (loadTop && !suggestions.empty())
+    // Only over an empty description or a suggestion the user has not changed: typing while the suggestions were on
+    // their way is kept (UX_SPEC §6.6).
+    const auto& current = session.description();
+    if (loadTop && !suggestions.empty() && (current.empty() || current == loadedCaption))
         loadSuggestion(0);
     loadTop = false;
 }
@@ -918,7 +949,8 @@ void DescribeRegion::loadText(const juce::String& text)
 
 void DescribeRegion::requestGuide()
 {
-    if (session.instrument() == guideFor || core.engineStatus().state != SidemanCore::EngineState::ready)
+    if (session.instrument().empty() || session.instrument() == guideFor
+        || core.engineStatus().state != SidemanCore::EngineState::ready)
         return;
     const auto instrument = session.instrument();
     guideFor = instrument;
@@ -971,7 +1003,7 @@ void DescribeRegion::showGuide(const std::string& json)
 void DescribeRegion::requestCheck()
 {
     const auto text = session.description();
-    if (juce::String(text).trim().isEmpty())
+    if (juce::String(text).trim().isEmpty() || session.instrument().empty())
     {
         hints.clear();
         checkLine.setHints({});
@@ -1386,7 +1418,7 @@ void DescribeRegion::updatePolish()
     const auto& state = session.polishing();
     const bool running = !state.jobId.empty();
     const bool showing = !state.result.empty();
-    const bool hasText = juce::String(session.description()).trim().isNotEmpty();
+    const bool hasText = juce::String(session.description()).trim().isNotEmpty() && !session.instrument().empty();
     const bool engineReady = core.engineStatus().state == SidemanCore::EngineState::ready;
     polishButton.setVisible(!showing);
     keepButton.setVisible(showing);
@@ -1435,7 +1467,12 @@ void DescribeRegion::updatePolish()
                              .message = utf8(strings::errors::polishFailed),
                              .fixLabels = juce::StringArray(utf8(strings::editor::tryAgain))}});
     }
-    resized();
+    // The actions' widths change only with these (Polish or Keep mine and Use this; "Polishing…" with its spinner).
+    if (const auto layout = std::pair{showing, running}; layout != polishLayout)
+    {
+        polishLayout = layout;
+        resized();
+    }
 }
 
 void DescribeRegion::usePolish()
@@ -1490,6 +1527,8 @@ void DescribeRegion::paint(juce::Graphics& g)
     editor->setColour(juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
     editor->setColour(juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
     editor->setColour(juce::CaretComponent::caretColourId, palette.accent);
+    chooseFirst.setColour(juce::Label::textColourId, palette.textSecondary);
+    chooseFirst.setFont(juce::Font(look.typography().font(ui::tokens::type::body)));
     const juce::Font body(look.typography().font(ui::tokens::type::body));
     if (editor->getFont() != body)
     {
@@ -1536,6 +1575,7 @@ void DescribeRegion::resized()
     previous.setBounds(carousel.removeFromLeft(button).withSizeKeepingCentre(button, button));
     more.setBounds(carousel.removeFromRight(button).withSizeKeepingCentre(button, button));
     next.setBounds(carousel.removeFromRight(button).withSizeKeepingCentre(button, button));
+    chooseFirst.setBounds(carousel);
     carousel.reduce(gap / 2, 0);
     carouselList.setBounds(carousel);
     const int perPage = cardsPerPage();

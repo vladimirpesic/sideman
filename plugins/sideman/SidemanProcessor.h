@@ -77,6 +77,9 @@ public:
 
     void changeProgramName(int /*index*/, const juce::String& /*name*/) override {}
 
+    // The track's name chooses a new instance's instrument (UX_SPEC §6.6).
+    void updateTrackProperties(const TrackProperties& properties) override;
+
     void getStateInformation(juce::MemoryBlock& destination) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
 
@@ -104,6 +107,8 @@ public:
 
 private:
     static BusesProperties buses();
+    // In REAPER, the name of Sideman's track through REAPER's functions (message thread only).
+    void nameFromReaper();
     static juce::AudioProcessorValueTreeState::ParameterLayout parameterLayout();
 
     juce::AudioProcessorValueTreeState state;

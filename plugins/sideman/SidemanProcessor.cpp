@@ -5,6 +5,8 @@
 
 #include <sideman/Product.h>
 
+#include <algorithm>
+
 namespace sideman
 {
 namespace
@@ -69,6 +71,43 @@ SidemanProcessor::SidemanProcessor()
     // attaches in setIHostApplication. Constructed on the main thread, where CLAP allows get_extension.
     if (is_clap)
         reaperBridge.attachClapHost(getExtension("cockos.reaper_extension"), getClapHost());
+    // REAPER names the track through its API once the instance is on it (UX_SPEC §6.6).
+    juce::MessageManager::callAsync(
+        [this, flag = alive]
+        {
+            if (flag->load())
+                nameFromReaper();
+        });
+}
+
+void SidemanProcessor::updateTrackProperties(const TrackProperties& properties)
+{
+    if (!properties.name)
+        return;
+    auto name = properties.name->toStdString();
+    // The session lives on the message thread, where hosts usually report the name.
+    if (juce::MessageManager::existsAndIsCurrentThread())
+    {
+        songSession.nameTrack(name);
+        return;
+    }
+    juce::MessageManager::callAsync(
+        [this, flag = alive, name = std::move(name)]
+        {
+            if (flag->load())
+                songSession.nameTrack(name);
+        });
+}
+
+void SidemanProcessor::nameFromReaper()
+{
+    if (!reaperBridge.attached() || !songSession.instrument().empty())
+        return;
+    const auto tracks = reaperBridge.tracks();
+    if (!tracks.ok())
+        return;
+    if (const auto own = std::ranges::find_if(tracks.value(), &ReaperTrack::own); own != tracks.value().end())
+        songSession.nameTrack(own->name);
 }
 
 SessionState SidemanProcessor::session() const
@@ -143,6 +182,7 @@ void SidemanProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 
 juce::AudioProcessorEditor* SidemanProcessor::createEditor()
 {
+    nameFromReaper();                // REAPER may add the instance to its track after constructing it
     return new SidemanEditor(*this); // NOLINT(cppcoreguidelines-owning-memory): the host takes ownership
 }
 

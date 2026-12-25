@@ -240,6 +240,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   tooltip lists the keys with their times in the project (UX_SPEC §6.5).
 - The suggestion carousel works from the keyboard: ←/→ move between the cards and turn the page at either end, Home
   and End go to the first and last card; Home and End choose the first and last take in the tray.
+- *Polish* (ADR-052): the button beside Variations rewrites the description for the chosen part, shows a spinner and
+  "Polishing…" (typing cancels it), then shows the changes over the text (removed words struck through, added words
+  underlined) with *Keep mine* and *Use this*; the balance dots and the check line show the polished version. The
+  engine frames the description as a single part and drops the rewrite's phrases that name other instruments or
+  vocals. A failure says so in the check line, with *Try again*.
+- A new Sideman chooses its instrument from its track's name (UX_SPEC §6.6, ADR-069) when the name holds exactly one
+  instrument's keyword ("Bass DI", "Gtr 2", "Keys"); the keywords are part of the prompt vocabulary and built into the
+  plugin, so this works before the sound engine starts. Otherwise the window waits for a choice: no tile selected,
+  "Choose the instrument Sideman should play." in place of the suggestions, the description editor disabled and
+  *Generate* disabled with "Choose an instrument first."
 
 ### Changed
 
@@ -292,11 +302,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the tiles and suggestion cards get shorter, the check line moves into the guidance strip and the description keeps
   two lines; below 900 px wide the instrument tiles scroll sideways with fade edges and keep the chosen one in view.
   At the smallest size, 760 × 520, the description editor and its chips were hidden before.
-- *Polish* (ADR-052): the button beside Variations rewrites the description for the chosen part, shows a spinner and
-  "Polishing…" (typing cancels it), then shows the changes over the text (removed words struck through, added words
-  underlined) with *Keep mine* and *Use this*; the balance dots and the check line show the polished version. The
-  engine frames the description as a single part and drops the rewrite's phrases that name other instruments or
-  vocals. A failure says so in the check line, with *Try again*.
+- A take keeps the instrument it was generated for when another instrument is chosen while it is written.
+- A description written while the suggestions are still loading is no longer replaced by the top suggestion when
+  they arrive.
+- Variations is unavailable until an instrument is chosen.
 - *Compare* is a toggle button with its icon, as designed. Popovers (key chooser, phrase menus, variations, take
   details, More options) close with the Sideman window that opened them, also when the plugin is removed (ADR-069).
 - A take that waits for another Sideman's to finish says "Waiting for another Sideman to finish…" as its first phase

@@ -104,6 +104,7 @@ public:
         double bpm = 120.0;
         TimeSignature signature;
         std::string description; // as the user wrote it
+        std::string instrument;  // the instrument it plays
         bool cancelled = false;  // the last generation was cancelled (for the toast), until the next one starts
         double startedMs = 0.0;  // when it was submitted (Time::getMillisecondCounterHiRes)
     };
@@ -213,9 +214,13 @@ public:
     void clearSong();
 
     // --- the description (Describe) ---
+    // The instrument Sideman plays; empty in a new Sideman until one is chosen (UX_SPEC §5.4 "No instrument chosen").
     [[nodiscard]] const std::string& instrument() const noexcept { return part; }
 
     void setInstrument(std::string track);
+    // A new Sideman's instrument from its track's name (UX_SPEC §6.6): chosen only while there is none, so renaming
+    // the track later changes nothing. Returns whether the name chose it.
+    bool nameTrack(std::string_view trackName);
 
     [[nodiscard]] const std::string& description() const noexcept { return text; }
 
@@ -425,7 +430,7 @@ private:
 
     Song current;
     std::string analysisJob;
-    std::string part = "bass";
+    std::string part;
     std::string text;
     std::vector<Chip> chipList;
     Polish polishState;

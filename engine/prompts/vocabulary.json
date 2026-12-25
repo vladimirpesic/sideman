@@ -80,6 +80,12 @@
     "toms",
     "808 kit",
     "breakbeat"
+   ],
+   "track_keywords": [
+    "drum",
+    "drums",
+    "kit",
+    "dr"
    ]
   },
   {
@@ -98,6 +104,10 @@
     "sub bass",
     "sub-bass",
     "808"
+   ],
+   "track_keywords": [
+    "bass",
+    "bs"
    ]
   },
   {
@@ -111,6 +121,12 @@
     "rhythm guitar",
     "lead guitar",
     "strumming"
+   ],
+   "track_keywords": [
+    "guitar",
+    "guitars",
+    "gtr",
+    "gt"
    ]
   },
   {
@@ -127,6 +143,17 @@
     "grand piano",
     "upright piano",
     "harpsichord"
+   ],
+   "track_keywords": [
+    "keys",
+    "key",
+    "piano",
+    "pno",
+    "keyboard",
+    "organ",
+    "rhodes",
+    "ep",
+    "clav"
    ]
   },
   {
@@ -144,6 +171,15 @@
     "string quartet",
     "orchestra",
     "orchestral strings"
+   ],
+   "track_keywords": [
+    "strings",
+    "string",
+    "str",
+    "violin",
+    "viola",
+    "cello",
+    "orchestra"
    ]
   },
   {
@@ -162,6 +198,13 @@
     "arpeggiator",
     "pluck",
     "plucks"
+   ],
+   "track_keywords": [
+    "synth",
+    "synths",
+    "syn",
+    "pad",
+    "lead"
    ]
   },
   {
@@ -178,6 +221,15 @@
     "tuba",
     "flugelhorn",
     "french horn"
+   ],
+   "track_keywords": [
+    "brass",
+    "horns",
+    "horn",
+    "trumpet",
+    "tpt",
+    "trombone",
+    "tbn"
    ]
   },
   {
@@ -194,6 +246,15 @@
     "oboe",
     "bassoon",
     "woodwinds"
+   ],
+   "track_keywords": [
+    "winds",
+    "woodwinds",
+    "sax",
+    "saxophone",
+    "flute",
+    "clarinet",
+    "ww"
    ]
   },
   {
@@ -215,6 +276,14 @@
     "claps",
     "hand claps",
     "handclaps"
+   ],
+   "track_keywords": [
+    "perc",
+    "percussion",
+    "conga",
+    "congas",
+    "shaker",
+    "bongos"
    ]
   },
   {
@@ -231,6 +300,12 @@
     "sweep",
     "sound design",
     "vinyl crackle"
+   ],
+   "track_keywords": [
+    "fx",
+    "sfx",
+    "effects",
+    "risers"
    ]
   }
  ],

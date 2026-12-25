@@ -208,7 +208,7 @@ if(SIDEMAN_BUILD_PLUGINS AND SIDEMAN_BUILD_ENGINE)
         LABEL integration
         PREFIX plugin
         SOURCES
-            integration/ModelSetupDeleteTests.cpp
+            integration/ModelSetupEngineTests.cpp
             integration/SessionNotesTests.cpp
             integration/SessionPlaybackTests.cpp
             ../sideman/ModelSetup.cpp
@@ -218,6 +218,8 @@ if(SIDEMAN_BUILD_PLUGINS AND SIDEMAN_BUILD_ENGINE)
             ../sideman/SongRecorder.cpp
             ../sideman/TakeEmbedding.cpp
             ../sideman/TakePlayer.cpp
+            ../sideman/TrackName.cpp
+            "${PROJECT_BINARY_DIR}/plugins/sideman/generated/TrackKeywords.cpp"
         LIBRARIES
             sideman-common
             sideman-notation
@@ -243,6 +245,8 @@ if(SIDEMAN_BUILD_PLUGINS AND SIDEMAN_BUILD_ENGINE)
             ../sideman/SongRecorder.cpp
             ../sideman/TakeEmbedding.cpp
             ../sideman/TakePlayer.cpp
+            ../sideman/TrackName.cpp
+            "${PROJECT_BINARY_DIR}/plugins/sideman/generated/TrackKeywords.cpp"
         LIBRARIES
             sideman-common
             sideman-notation
@@ -282,6 +286,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             editor/ShortcutTests.cpp
             editor/SongCardTests.cpp
             editor/TooltipCoverageTests.cpp
+            editor/TrackNameTests.cpp
             support/GuiTestSession.cpp
             ${SIDEMAN_PLUGIN_SOURCES}
         LIBRARIES
@@ -298,5 +303,11 @@ if(SIDEMAN_BUILD_PLUGINS)
         JUCE_MODAL_LOOPS_PERMITTED=1)
     if(APPLE)
         target_sources(sideman-editor-tests PRIVATE ../sideman/ui/Motion_mac.mm)
+    endif()
+    # The carousel with the real engine (no model files): where this build makes the engine.
+    if(SIDEMAN_BUILD_ENGINE)
+        target_sources(sideman-editor-tests PRIVATE editor/SuggestionArrivalTests.cpp)
+        target_compile_definitions(sideman-editor-tests PRIVATE SIDEMAN_TEST_ENGINE_PATH="$<TARGET_FILE:sideman-engine>")
+        add_dependencies(sideman-editor-tests sideman-engine)
     endif()
 endif()

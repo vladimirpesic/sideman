@@ -1859,3 +1859,8 @@ Status values: proposed | accepted | superseded by ADR-NNN.
   - The T7 baselines are recorded after *Compare* and *Polish* (ADR-052) are built and the owner has seen the renders
     of every state.
 - **Consequences:** P7.10 closes with the baselines.
+- **Built (2026-12-25):** words of a track's name are runs of letters, so "Gtr 2", "Bass_DI" and "Keys1" name an
+  instrument and "Bassline" does not. A name chooses the instrument only while none is chosen: a restored project
+  keeps its own, and a renamed track changes nothing once an instrument is chosen. The configuration stops if a
+  keyword belongs to two instruments. With the starting set, "Lead Guitar" names two instruments (synth's "lead") and
+  chooses nothing, and "Lead Vocal" chooses Synth.

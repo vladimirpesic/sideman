@@ -355,8 +355,8 @@ void GuidePanel::onUseExample(std::function<void(const juce::String&)> handler)
 void GuidePanel::refresh()
 {
     const auto instrument = session.instrument();
-    if (instrument == shownFor)
-        return;
+    if (instrument.empty() || instrument == shownFor)
+        return; // without an instrument the switcher chooses one
     shownFor = instrument;
     core.get("/v1/prompts/guide?instrument=" + instrument,
              [safe = juce::Component::SafePointer<GuidePanel>(this), instrument](Result<std::string> response)

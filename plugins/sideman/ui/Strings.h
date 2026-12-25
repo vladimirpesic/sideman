@@ -255,6 +255,7 @@ inline constexpr const char* lengthFromSelection =
     "Length: time selection, {length} (bars {first}–{last})"; // ui.generate.lengthFromSelection
 inline constexpr const char* lengthFromLoop =
     "Length: loop, {length} (bars {first}–{last})";                                    // ui.generate.lengthFromLoop
+inline constexpr const char* reasonNoInstrument = "Choose an instrument first.";       // ui.generate.reasonNoInstrument
 inline constexpr const char* reasonEmpty = "Describe the part, or pick a suggestion."; // ui.generate.reasonEmpty
 inline constexpr const char* reasonEngineNotReady = "Waiting for the sound engine…"; // ui.generate.reasonEngineNotReady
 inline constexpr const char* reasonNoEngineFiles =
