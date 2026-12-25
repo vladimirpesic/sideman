@@ -338,3 +338,54 @@ TEST_CASE("A download that does not fit on the volume fails before it starts", "
     CHECK(statusOf(engine, "ace-core") == "missing");
     models.deleteRecursively();
 }
+
+#if !defined(_WIN32)
+namespace
+{
+// Downloads ace-core and expects the job to fail with `code`, leaving the set missing.
+void expectDownloadFails(const Connection& engine, std::string_view code)
+{
+    const auto ended = finishedJob(engine, startDownload(engine, R"(["ace-core"])"), 2min);
+    INFO(ended.root().toJson());
+    CHECK(ended.root()["state"].asString() == "failed");
+    CHECK(ended.root()["error"]["code"].asString() == code);
+    CHECK(statusOf(engine, "ace-core") == "missing");
+}
+} // namespace
+
+TEST_CASE("A models folder that cannot be written fails the download with an error the plugin explains",
+          "[engine][models]")
+{
+    // Plan P10.2: a read-only models folder. POSIX permissions; they do not hold for root, where there is nothing to
+    // test.
+    ScopedTestStorage storage;
+    const TemporaryFolder place;
+    const auto locked = place.path().getChildFile("locked");
+    REQUIRE(locked.createDirectory());
+    const auto models = locked.getChildFile("models");
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    namespace fs = std::filesystem;
+    const fs::path lockedPath(locked.getFullPathName().toStdString());
+    fs::permissions(lockedPath, fs::perms::owner_read | fs::perms::owner_exec, fs::perm_options::replace);
+    if (models.createDirectory())
+    {
+        fs::permissions(lockedPath, fs::perms::owner_all, fs::perm_options::replace);
+        SKIP("folder permissions do not apply to this user");
+    }
+    const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
+    REQUIRE(locations.ok());
+    const EngineGuard guard{locations.value()};
+    const auto engine = connected(locations.value());
+
+    // The folder cannot be made.
+    expectDownloadFails(engine, "models_folder_unwritable");
+
+    // The folder is there but read-only: nothing can be written into it.
+    fs::permissions(lockedPath, fs::perms::owner_all, fs::perm_options::replace);
+    REQUIRE(models.createDirectory());
+    const fs::path modelsPath(models.getFullPathName().toStdString());
+    fs::permissions(modelsPath, fs::perms::owner_read | fs::perms::owner_exec, fs::perm_options::replace);
+    expectDownloadFails(engine, "write_failed");
+    fs::permissions(modelsPath, fs::perms::owner_all, fs::perm_options::replace);
+}
+#endif

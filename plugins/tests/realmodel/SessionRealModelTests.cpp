@@ -7,6 +7,7 @@
 #include "Session.h"
 #include "SidemanCore.h"
 #include "TakePlayer.h"
+#include "common/DiscoveryFile.h"
 #include "common/EngineLauncher.h"
 #include "common/HostContext.h"
 #include "common/StorageLocations.h"
@@ -18,12 +19,17 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+
+#if !defined(_WIN32)
+#include <csignal>
+#endif
 
 namespace
 {
@@ -346,3 +352,62 @@ TEST_CASE("Listen while playing records the Song input from Play until the host 
     }
     stopEngine(storage.locations());
 }
+
+#if !defined(_WIN32)
+namespace
+{
+// Whether the instance's generation runs in the engine.
+bool generating(Instance& instance)
+{
+    return std::ranges::any_of(instance.core.jobs().jobs(),
+                               [](const sideman::TrackedJob& job)
+                               {
+                                   return job.type == "audio.generate" && job.engineJobId
+                                          && job.status.state == sideman::JobStatus::State::running;
+                               });
+}
+
+// Kills the engine named by the discovery file, as a crash would end it.
+void killEngine(const sideman::StorageLocations& locations)
+{
+    const auto engine = sideman::readDiscoveryFile(locations.discoveryFile(sideman::product::engineProtocol));
+    REQUIRE(engine.ok());
+    REQUIRE(::kill(static_cast<pid_t>(engine.value().pid), SIGKILL) == 0);
+}
+} // namespace
+
+TEST_CASE("When the engine stops while a take is written, the session says so and the next Generate works",
+          "[session][realmodel]")
+{
+    // Plan P10.2: the engine killed during a generation. The failure is the engine's, nothing is half-kept, and
+    // Generate starts a new engine.
+    const auto models = developerModels(); // before the storage folders move
+    sideman::test::ScopedTestStorage storage;
+    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    const juce::ScopedJuceInitialiser_GUI juce;
+    {
+        Instance instance(storage.locations());
+        auto& session = instance.session;
+        session.setInstrument("bass");
+        session.setDescription("fingerstyle electric bass, warm round tone, simple root notes, blues");
+        session.setQuality("draft");
+        session.setTakeCount(1);
+        session.setPartLength(15.0);
+        REQUIRE(session.generate().ok());
+        REQUIRE(runUntil([&instance] { return generating(instance); }, 5min));
+        killEngine(storage.locations());
+
+        REQUIRE(runUntil([&] { return session.generation().jobId.empty(); }, 2min));
+        CHECK(session.generation().error == "engine_stopped");
+        CHECK(session.takes().empty());
+
+        REQUIRE(runUntil([&] { return session.generateBlocker().empty(); }, 2min));
+        REQUIRE(session.generate().ok());
+        REQUIRE(runUntil([&] { return session.generation().jobId.empty(); }, generationTimeout));
+        INFO(session.generation().error);
+        CHECK(session.generation().error.empty());
+        CHECK(session.takes().size() == 1);
+    }
+    stopEngine(storage.locations());
+}
+#endif
