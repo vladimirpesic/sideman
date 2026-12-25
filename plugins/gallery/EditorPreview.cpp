@@ -9,11 +9,17 @@
 //   … --takes FOLDER                       restores the WAV files in FOLDER as takes (the first one selected)
 //   … --song WAV                           restores WAV as the song, at 100 BPM in 4/4, E minor (the song card)
 //   … --size WxH                           opens the window at this size (UX_SPEC §3.4: narrow and short windows)
-//   … --polish                             presses Polish once the engine is ready (the offered changes)
+//   … --use WAV                            uses WAV as a dropped song: it is analysed (the Analysing state)
+//   … --track NAME                         reports NAME as the track's name (a new Sideman's instrument)
+//   … --description TEXT                   writes TEXT as the description
+//   … --press TITLE                        presses the button titled TITLE once it is enabled; given again, the next
+//                                          button after it (e.g. --press Polish: the offered changes)
 //   … --wait SECONDS                       renders after this long instead of 8 s
 
 #include "SidemanProcessor.h"
 #include "common/Json.h"
+#include "common/StorageLocations.h"
+#include "common/TakeStore.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -25,7 +31,7 @@ namespace
 {
 constexpr int settleMs = 8000;
 
-// The button labelled `label` anywhere in `root`.
+// The button labelled `label` that is on screen anywhere in `root`.
 juce::Button* findButton(juce::Component& root, const juce::String& label)
 {
     std::vector<juce::Component*> pending{&root};
@@ -34,7 +40,8 @@ juce::Button* findButton(juce::Component& root, const juce::String& label)
         auto* component = pending.back();
         pending.pop_back();
         if (auto* button = dynamic_cast<juce::Button*>(component);
-            button != nullptr && (button->getTitle() == label || button->getButtonText() == label))
+            button != nullptr && button->isShowing()
+            && (button->getTitle() == label || button->getButtonText() == label))
             return button;
         for (auto* child : component->getChildren())
             pending.push_back(child);
@@ -77,6 +84,18 @@ public:
         };
         if (const auto takes = argument("--takes"), song = argument("--song"); takes || song)
             restore(takes, song);
+        auto& session = processor->model();
+        if (const auto use = argument("--use"))
+            static_cast<void>(session.useFile(*use));
+        // The host's name for Sideman's track (UX_SPEC §6.6), as hosts report it.
+        if (const auto trackAt = arguments.indexOf("--track"); trackAt >= 0)
+        {
+            juce::AudioProcessor::TrackProperties properties;
+            properties.name = arguments[trackAt + 1].unquoted();
+            processor->updateTrackProperties(properties);
+        }
+        if (const auto descriptionAt = arguments.indexOf("--description"); descriptionAt >= 0)
+            session.setDescription(arguments[descriptionAt + 1].unquoted().toStdString());
         if (arguments.contains("--settings"))
         {
             if (auto* settings = findButton(*window->getContentComponent(), "Settings"))
@@ -87,8 +106,13 @@ public:
             if (auto* guide = findButton(*window->getContentComponent(), "How to describe a part"))
                 guide->triggerClick();
         }
-        if (arguments.contains("--polish"))
-            pressWhenEnabled("Polish");
+        juce::StringArray presses;
+        for (int i = 0; i + 1 < arguments.size(); ++i)
+        {
+            if (arguments[i] == "--press")
+                presses.add(arguments[i + 1].unquoted());
+        }
+        pressInTurn(presses);
         const auto at = arguments.indexOf("--render");
         if (at < 0)
             return;
@@ -118,28 +142,45 @@ public:
     void systemRequestedQuit() override { quit(); }
 
 private:
-    // Presses the button titled `title` once it is enabled (the engine ready), checking twice a second.
-    void pressWhenEnabled(const juce::String& title)
+    // Presses the buttons titled `titles` in turn, each once it is shown and enabled (the engine ready), checking twice
+    // a second.
+    void pressInTurn(juce::StringArray titles)
     {
+        if (titles.isEmpty())
+            return;
         juce::Timer::callAfterDelay(500,
-                                    [this, title]
+                                    [this, titles]() mutable
                                     {
-                                        auto* button = findButton(*window->getContentComponent(), title);
+                                        auto* button = findButton(*window->getContentComponent(), titles[0]);
                                         if (button != nullptr && button->isEnabled())
+                                        {
                                             button->triggerClick();
-                                        else
-                                            pressWhenEnabled(title);
+                                            titles.remove(0);
+                                        }
+                                        pressInTurn(titles);
                                     });
     }
 
     // Each WAV in `folder` as a take of its file's name (an instrument), and `song` as the song, as a saved project
-    // would bring them back.
+    // would bring them back: the takes are copied into the project's kept takes, where the engine reads them.
     void restore(const std::optional<juce::File>& folder, const std::optional<juce::File>& song)
     {
         juce::Array<juce::File> files;
         if (folder)
             files = folder->findChildFiles(juce::File::findFiles, false, "*.wav");
         files.sort();
+        if (const auto storage = sideman::StorageLocations::resolve(sideman::processEnvironment());
+            storage.ok() && !files.isEmpty())
+        {
+            const auto kept = sideman::TakeStore(storage.value(), "editor-preview").keptFolder();
+            static_cast<void>(kept.createDirectory());
+            for (auto& file : files)
+            {
+                const auto copy = kept.getChildFile(file.getFileName());
+                if (file.copyFileTo(copy))
+                    file = copy;
+            }
+        }
         sideman::SessionState state{.projectId = "editor-preview",
                                     .songJson = std::nullopt,
                                     .takes = {},

@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Render the plugin window in the states of design/UX_SPEC.md §5 for the owner's design review (task P7.10).
+
+Each state is one run of sideman-editor-preview (plugins/gallery) with the options that bring the window into it; the
+PNGs (200 %) and an index.html that names each state go to the output folder. States that need a running sound
+engine use the developer's engine and models (started here when none is running); first-run states use empty
+temporary folders, so nothing of the developer's is touched. The owner approves the renders before the T7 baselines
+are recorded (ADR-069).
+
+Usage: render_review.py [--build build/dev-linux] [--out build/review/states] [--only NAME ...]
+Exit status: 0 when every state rendered, 1 otherwise.
+Standard library only (plan F-14).
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import html
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SONG = ROOT / "fixtures" / "songs" / "funk_01" / "mix.wav"
+STEMS = ROOT / "fixtures" / "songs" / "funk_01" / "stems"
+EDITING = ("fingerstyle electric bass, warm round tone, locked to the kick, ghost notes between the beats, a short "
+           "slide into each chorus, laid-back pocket behind the beat, sparse in the verses and busier in the choruses, "
+           "70s soul, live recording with a little room, simple root notes under the guitar solo, octave jumps at the "
+           "end of each phrase")
+AT_LIMIT = (EDITING + ", round and steady, never busy, staying under the vocal range" * 2)[:400]
+
+
+@dataclasses.dataclass(frozen=True)
+class State:
+    name: str
+    section: str  # the UX_SPEC section and state it shows
+    arguments: tuple[str, ...]
+    wait: int = 8  # seconds before the render
+    engine: str = "developer"  # developer: the developer's engine; fresh: empty folders with an engine; none: no engine
+
+
+def states(short_song: pathlib.Path) -> list[State]:
+    return [
+        State("first-run", "§5.2 First run, engine files missing", (), engine="fresh"),
+        State("download-postponed", "§5.2 Download postponed", ("--press", "Not now"), wait=6, engine="fresh"),
+        State("engine-stopped", "§5.1 Stopped; §5.4 Engine not ready", (), wait=4, engine="none"),
+        State("new-sideman", "§5.4 No instrument chosen; §5.5 Cannot generate", ()),
+        State("bass-track", "§5.4 Instrument chosen, no song; §5.5 Ready to generate", ("--track", "Bass")),
+        State("waiting-for-play", "§5.3 Waiting for Play",
+              ("--track", "Bass", "--press", "Listen while playing"), wait=6),
+        State("analysing", "§5.3 Analysing", ("--track", "Bass", "--use", str(SONG)), wait=4),
+        State("too-short", "§5.3 Too short", ("--track", "Bass", "--use", str(short_song)), wait=6),
+        State("song-ready", "§5.3 Song ready", ("--track", "Bass", "--song", str(SONG))),
+        State("editing", "§5.4 Editing (counter from 300 characters)",
+              ("--track", "Bass", "--description", EDITING), wait=10),
+        State("character-limit", "§5.4 At the character limit",
+              ("--track", "Bass", "--description", AT_LIMIT), wait=10),
+        State("polishing", "§5.4 Polishing", ("--track", "Bass", "--press", "Polish"), wait=14),
+        State("polished-changes", "§5.4 Showing polished changes",
+              ("--track", "Bass", "--press", "Polish"), wait=150),
+        State("generating", "§5.5 Generating", ("--track", "Bass", "--press", "Generate"), wait=40),
+        State("takes", "§5.6 Takes ready, selected take",
+              ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS))),
+        State("compare", "§5.6 Compare on",
+              ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS), "--press", "Compare")),
+        State("guide", "§6.6 How to describe a part", ("--track", "Bass", "--guide")),
+        State("settings", "§6.13 Settings", ("--track", "Bass", "--settings")),
+        State("smallest", "§3.4 Smallest window, 760 × 520",
+              ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS), "--size", "760x520")),
+        State("widest", "§3.4 Wide window, 1440 × 900",
+              ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS), "--size", "1440x900")),
+    ]
+
+
+def write_short_song(target: pathlib.Path) -> None:
+    """The first 5 seconds of the fixture song: shorter than a song may be (UX_SPEC §5.3 Too short)."""
+    with wave.open(str(SONG), "rb") as source:
+        frames = source.readframes(source.getframerate() * 5)
+        with wave.open(str(target), "wb") as out:
+            out.setparams(source.getparams())
+            out.writeframes(frames)
+
+
+def fresh_environment(folder: pathlib.Path) -> dict[str, str]:
+    """Per-user folders and a models folder that are empty (Linux, as the preview runs there)."""
+    environment = dict(os.environ)
+    for name in ("data", "cache", "models"):
+        (folder / name).mkdir(parents=True, exist_ok=True)
+    environment["XDG_DATA_HOME"] = str(folder / "data")
+    environment["XDG_CACHE_HOME"] = str(folder / "cache")
+    environment["SIDEMAN_MODELS_DIR"] = str(folder / "models")
+    return environment
+
+
+def start_engine(build: pathlib.Path, environment: dict[str, str]) -> subprocess.Popen[bytes]:
+    """The engine for these folders; a second one for the same folders leaves at once (single-instance lock)."""
+    engine = subprocess.Popen([str(build / "sideman-engine"), "--idle-timeout", "900"], env=environment,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(3)
+    return engine
+
+
+def render(preview: pathlib.Path, state: State, target: pathlib.Path, environment: dict[str, str]) -> bool:
+    command = [str(preview), "--render", str(target), "--wait", str(state.wait), *state.arguments]
+    try:
+        result = subprocess.run(command, env=environment, timeout=state.wait + 120, check=False,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    except subprocess.TimeoutExpired:
+        print(f"{state.name}: the preview did not finish", file=sys.stderr)
+        return False
+    if result.returncode != 0 or not target.is_file():
+        print(f"{state.name}: the preview failed ({result.returncode}): {result.stderr.decode(errors='replace')}",
+              file=sys.stderr)
+        return False
+    return True
+
+
+def write_index(out: pathlib.Path, rendered: list[State]) -> None:
+    sections = "\n".join(
+        f'<section><h2>{html.escape(state.section)}</h2><p><code>{html.escape(state.name)}.png</code></p>'
+        f'<img src="{html.escape(state.name)}.png" alt="{html.escape(state.section)}"></section>'
+        for state in rendered)
+    (out / "index.html").write_text(
+        "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Sideman states for review</title>"
+        "<style>body{font-family:sans-serif;margin:2rem;background:#222;color:#eee}"
+        "img{max-width:100%;border:1px solid #555}section{margin-bottom:3rem}</style></head><body>"
+        "<h1>Sideman states for review (UX_SPEC §5)</h1>\n" + sections + "\n</body></html>\n", encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--build", type=pathlib.Path, default=ROOT / "build" / "dev-linux")
+    parser.add_argument("--out", type=pathlib.Path, default=ROOT / "build" / "review" / "states")
+    parser.add_argument("--only", nargs="*", default=[], help="render only these states")
+    options = parser.parse_args()
+    preview = (options.build / "plugins" / "gallery" / "sideman-editor-preview_artefacts"
+               / "Debug" / "Sideman Editor Preview")
+    if not preview.is_file():
+        print(f"no editor preview at {preview}: build the dev-linux preset first", file=sys.stderr)
+        return 1
+    options.out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="sideman-review-") as scratch:
+        scratch_path = pathlib.Path(scratch)
+        short_song = scratch_path / "short.wav"
+        write_short_song(short_song)
+        every = states(short_song)
+        chosen = [state for state in every if not options.only or state.name in options.only]
+        environments = {"developer": dict(os.environ), "fresh": fresh_environment(scratch_path / "fresh"),
+                        "none": fresh_environment(scratch_path / "none")}
+        engines: dict[str, subprocess.Popen[bytes]] = {}
+        for kind in ("developer", "fresh"):
+            if any(state.engine == kind for state in chosen):
+                engines[kind] = start_engine(options.build, environments[kind])
+        failed = 0
+        try:
+            for state in chosen:
+                print(f"{state.name}: {state.section}", flush=True)
+                if not render(preview, state, options.out / f"{state.name}.png", environments[state.engine]):
+                    failed += 1
+        finally:
+            # The developer's engine stays for the next run (it leaves when idle); the one for empty folders goes.
+            if "fresh" in engines:
+                engines["fresh"].terminate()
+                engines["fresh"].wait(timeout=60)
+        write_index(options.out, [state for state in every if (options.out / f"{state.name}.png").is_file()])
+    return 0 if failed == 0 else 1
+
+if __name__ == "__main__":
+    sys.exit(main())
