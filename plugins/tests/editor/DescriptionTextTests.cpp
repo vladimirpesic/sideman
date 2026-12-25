@@ -123,3 +123,16 @@ TEST_CASE("A polished description shows as words kept, removed and added", "[des
     CHECK(description::changes("same words", "same words").size() == 1);
     CHECK(description::changes("", "new").front().kind == Kind::added);
 }
+
+TEST_CASE("A rewritten stretch shows the words struck through, then the words that replace them", "[description]")
+{
+    using Kind = description::Change::Kind;
+    const auto rewritten = description::changes("fingerstyle electric bass, warm", "An explosive fusion, warm");
+    REQUIRE(rewritten.size() == 3);
+    CHECK(rewritten[0].kind == Kind::removed);
+    CHECK(rewritten[0].text == "fingerstyle electric bass");
+    CHECK(rewritten[1].kind == Kind::added);
+    CHECK(rewritten[1].text == "An explosive fusion");
+    CHECK(rewritten[2].kind == Kind::same);
+    CHECK(rewritten[2].text == ", warm");
+}

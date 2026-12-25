@@ -453,21 +453,28 @@ public:
         const auto added = palette.accentText;
         juce::AttributedString text;
         text.setWordWrap(juce::AttributedString::byWord);
+        using Kind = description::Change::Kind;
+        const auto* earlier = static_cast<const description::Change*>(nullptr);
         for (const auto& part : parts)
         {
-            using Kind = description::Change::Kind;
             auto colour = palette.textPrimary;
             if (part.kind == Kind::removed)
                 colour = removed;
             else if (part.kind == Kind::added)
                 colour = added;
+            // A removed run and the added run that replaces it are kept apart by a space, unmarked.
+            if (earlier != nullptr && earlier->kind != Kind::same && part.kind != Kind::same
+                && earlier->kind != part.kind && !earlier->text.endsWithChar(' ') && !part.text.startsWithChar(' '))
+                text.append(" ", body, palette.textPrimary);
             text.append(part.text, body, colour);
+            earlier = &part;
         }
         const auto area = getLocalBounds().toFloat().reduced(inset);
         juce::TextLayout layout;
         layout.createLayout(text, area.getWidth());
         layout.draw(g, area);
-        // A line through each removed run and under each added one.
+        // A line through each removed run and under each added one, not under the spaces at either end.
+        const auto& characters = text.getText();
         for (int l = 0; l < layout.getNumLines(); ++l)
         {
             const auto& line = layout.getLine(l);
@@ -475,8 +482,16 @@ public:
             {
                 if (run->glyphs.isEmpty() || (run->colour != removed && run->colour != added))
                     continue;
-                const auto& first = run->glyphs.getReference(0);
-                const auto& last = run->glyphs.getReference(run->glyphs.size() - 1);
+                // A glyph for each character (plain text): the spaces at either end are left out; otherwise the whole
+                // run is marked.
+                const auto runText = characters.substring(run->stringRange.getStart(), run->stringRange.getEnd());
+                const bool glyphPerCharacter = runText.length() == run->glyphs.size();
+                const int leading = glyphPerCharacter ? runText.length() - runText.trimStart().length() : 0;
+                const int trailing = glyphPerCharacter ? runText.length() - runText.trimEnd().length() : 0;
+                if (leading + trailing >= run->glyphs.size())
+                    continue;
+                const auto& first = run->glyphs.getReference(leading);
+                const auto& last = run->glyphs.getReference(run->glyphs.size() - 1 - trailing);
                 const float left = area.getX() + line.lineOrigin.x + first.anchor.x;
                 const float right = area.getX() + line.lineOrigin.x + last.anchor.x + last.width;
                 const float baseline = area.getY() + line.lineOrigin.y;

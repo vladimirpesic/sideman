@@ -178,6 +178,9 @@ TEST_CASE("Instrument words inside a part's own terms are not mentions of other 
     CHECK(vocabulary().read("punchy acoustic kit", "drums").genres.empty());
     CHECK(vocabulary().read("steel-string acoustic, fingerpicked, acoustic folk", "guitar").genres
           == std::vector<std::string>{"acoustic", "folk"});
+    // A beat as a moment in time is no drum beat.
+    CHECK(instrumentsOf(vocabulary().read("ghost notes between the beats, ahead of the beat", "bass")).empty());
+    CHECK(contains(instrumentsOf(vocabulary().read("a punchy beat under it", "bass")), "drums"));
     // A riff or a groove belongs to no instrument in particular.
     CHECK(instrumentsOf(vocabulary().read("smoky tenor saxophone, bluesy riff, groovy", "woodwinds"))
           == std::vector<std::string>{"woodwinds"});

@@ -1969,6 +1969,32 @@
    ]
   },
   {
+   "text": "between the beats",
+   "dimension": "playing",
+   "instruments": [],
+   "synonyms": [
+    "between beats",
+    "in between the beats"
+   ]
+  },
+  {
+   "text": "on the beat",
+   "dimension": "playing",
+   "instruments": [],
+   "synonyms": [
+    "on every beat",
+    "on the beats"
+   ]
+  },
+  {
+   "text": "ahead of the beat",
+   "dimension": "feel",
+   "instruments": [],
+   "synonyms": [
+    "on top of the beat"
+   ]
+  },
+  {
    "text": "driving",
    "dimension": "feel",
    "instruments": [],

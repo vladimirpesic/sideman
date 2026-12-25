@@ -220,6 +220,45 @@ juce::StringArray tokensOf(const juce::String& text)
 }
 } // namespace
 
+namespace
+{
+// Changes next to each other read as one: between two kept words, the words struck through come first and then the
+// words that replace them ("~~fingerstyle electric bass~~ An explosive fusion" rather than word by word). Spaces kept
+// between changed words belong to both sides.
+std::vector<Change> grouped(const std::vector<Change>& raw)
+{
+    std::vector<Change> result;
+    std::size_t k = 0;
+    while (k < raw.size())
+    {
+        if (raw[k].kind == Change::Kind::same)
+        {
+            result.push_back(raw[k++]);
+            continue;
+        }
+        juce::String removed;
+        juce::String added;
+        for (; k < raw.size(); ++k)
+        {
+            const auto& change = raw[k];
+            const bool spaceBetweenChanges = change.kind == Change::Kind::same && change.text.trim().isEmpty()
+                                             && k + 1 < raw.size() && raw[k + 1].kind != Change::Kind::same;
+            if (change.kind == Change::Kind::same && !spaceBetweenChanges)
+                break;
+            if (change.kind != Change::Kind::added)
+                removed += change.text;
+            if (change.kind != Change::Kind::removed)
+                added += change.text;
+        }
+        if (removed.isNotEmpty())
+            result.push_back({.kind = Change::Kind::removed, .text = removed});
+        if (added.isNotEmpty())
+            result.push_back({.kind = Change::Kind::added, .text = added});
+    }
+    return result;
+}
+} // namespace
+
 std::vector<Change> changes(const juce::String& before, const juce::String& after)
 {
     const auto a = tokensOf(before);
@@ -270,6 +309,6 @@ std::vector<Change> changes(const juce::String& before, const juce::String& afte
         push(Change::Kind::removed, a[static_cast<int>(i)]);
     for (; j + 1 < columns; ++j)
         push(Change::Kind::added, b[static_cast<int>(j)]);
-    return result;
+    return grouped(result);
 }
 } // namespace sideman::description

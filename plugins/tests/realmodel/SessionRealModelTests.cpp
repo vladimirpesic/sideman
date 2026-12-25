@@ -135,7 +135,13 @@ public:
         const sideman::EngineLauncher launcher(juce::File(SIDEMAN_TEST_ENGINE_PATH), locations,
                                                sideman::product::engineProtocol);
         if (const auto connection = launcher.discover(); connection.ok())
+        {
+#if defined(_WIN32)
+            static_cast<void>(connection.value().client.shutdown());
+#else
             ::kill(static_cast<pid_t>(connection.value().discovery.pid), SIGKILL);
+#endif
+        }
     }
 
     EngineGuard(const EngineGuard&) = delete;
