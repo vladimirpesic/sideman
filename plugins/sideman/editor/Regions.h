@@ -448,6 +448,7 @@ private:
     ui::SidemanButton previous;
     ui::SidemanButton next;
     ui::SidemanButton more;
+    ui::ListContainer carouselList; // the cards on the page: a list for screen readers (UX_SPEC §11)
     std::vector<std::unique_ptr<ui::SuggestionCard>> cards;
     std::vector<Suggestion> suggestions;
     int page = 0;
@@ -632,16 +633,7 @@ private:
     std::vector<std::unique_ptr<Card>> cards;
     juce::Viewport tray; // the horizontally scrolling row of take cards (UX_SPEC §3)
 
-    // The cards, inside the tray: a list for screen readers, each card one of its items (UX_SPEC §11).
-    class CardList final : public juce::Component
-    {
-        std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
-        {
-            return std::make_unique<juce::AccessibilityHandler>(*this, juce::AccessibilityRole::list);
-        }
-    };
-
-    CardList cardRow;
+    ui::ListContainer cardRow; // the cards, inside the tray: a list for screen readers (UX_SPEC §11)
     std::unique_ptr<juce::FileChooser> chooser;
     juce::SharedResourcePointer<ui::SidemanLookAndFeel> fallbackLook;
 };

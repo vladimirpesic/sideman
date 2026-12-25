@@ -450,6 +450,8 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
     tiles->setSelected(tileIndex(session.instrument()), juce::dontSendNotification);
     tiles->onSelect([this](int index)
                     { chooseInstrument(strings::instruments.at(static_cast<std::size_t>(index)).track); });
+    carouselList.setTitle(utf8(strings::describe::suggestionsTitle));
+    addAndMakeVisible(carouselList);
     tilesView.setViewedComponent(tiles.get(), false);
     tilesView.setScrollBarsShown(false, false, false, true);
     tilesView.setWantsKeyboardFocus(false);
@@ -490,7 +492,7 @@ DescribeRegion::DescribeRegion(Session& songSession, SidemanCore& sidemanCore)
                 if (!order.empty())
                     loadSuggestion(static_cast<std::size_t>(order[at % order.size()]));
             });
-        addChildComponent(card);
+        carouselList.addChildComponent(card);
     }
 
     editor->setMultiLine(true, true);
@@ -1364,15 +1366,17 @@ void DescribeRegion::resized()
     more.setBounds(carousel.removeFromRight(button).withSizeKeepingCentre(button, button));
     next.setBounds(carousel.removeFromRight(button).withSizeKeepingCentre(button, button));
     carousel.reduce(gap / 2, 0);
+    carouselList.setBounds(carousel);
     const int perPage = cardsPerPage();
     const int cardWidth = (carousel.getWidth() - ((perPage - 1) * gap)) / perPage;
+    auto row = carouselList.getLocalBounds();
     int slot = 0;
     for (auto& card : cards)
     {
         if (slot++ < perPage)
         {
-            card->setBounds(carousel.removeFromLeft(cardWidth));
-            carousel.removeFromLeft(gap);
+            card->setBounds(row.removeFromLeft(cardWidth));
+            row.removeFromLeft(gap);
         }
     }
     showPage();

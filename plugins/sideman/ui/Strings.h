@@ -433,6 +433,7 @@ inline constexpr const char* instrumentBody =
 inline constexpr const char* suggestionBody =
     "A starting point picked for your song. Click to load it into the description."; // tip.describe.suggestion
 inline constexpr const char* suggestionTip = "Suggestions favour parts your song doesn't have yet.";
+inline constexpr const char* suggestionsTitle = "Suggestions"; // the carousel's name for screen readers
 inline constexpr const char* chooseInstrument =
     "Choose the instrument Sideman should play.";                               // ui.describe.chooseInstrument
 inline constexpr const char* ghostNoInstrument = "Choose an instrument first."; // ui.describe.ghostNoInstrument

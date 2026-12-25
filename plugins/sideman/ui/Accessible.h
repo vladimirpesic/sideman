@@ -30,6 +30,16 @@ private:
     std::function<bool()> isChecked;
 };
 
+// A container that screen readers know as a list, of the items in it (the suggestion carousel, the take tray: UX_SPEC
+// §11).
+class ListContainer final : public juce::Component
+{
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return std::make_unique<juce::AccessibilityHandler>(*this, juce::AccessibilityRole::list);
+    }
+};
+
 // Polite screen-reader announcements (UX_SPEC §9.5): never more than one every 2 seconds; a later one waits its turn.
 // Shared by the window's regions (juce::SharedResourcePointer). Message thread only.
 class Announcer final : private juce::Timer
