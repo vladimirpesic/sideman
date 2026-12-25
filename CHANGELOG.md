@@ -306,6 +306,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A description written while the suggestions are still loading is no longer replaced by the top suggestion when
   they arrive.
 - Variations is unavailable until an instrument is chosen.
+- *Polish*'s changes read as stretches: the words struck through, then the words that replace them, kept apart by a
+  space and marked without their surrounding spaces.
+- The window opens faster (its typeface loads with the plugin), and a long, dense take's notes preview draws in under
+  a millisecond.
+- "between the beats", "on the beat" and "ahead of the beat" are timing, not drums: the check no longer says a bass
+  description mentions another part for them.
 - *Compare* is a toggle button with its icon, as designed. Popovers (key chooser, phrase menus, variations, take
   details, More options) close with the Sideman window that opened them, also when the plugin is removed (ADR-069).
 - A take that waits for another Sideman's to finish says "Waiting for another Sideman to finish…" as its first phase

@@ -162,6 +162,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             unit/InstrumentTilesTests.cpp
             unit/PhaseListTests.cpp
             unit/PhraseMenuTests.cpp
+            unit/PianoRollTests.cpp
             unit/ProgressRingTests.cpp
             unit/SegmentedControlTests.cpp
             unit/SongChipTests.cpp
@@ -180,6 +181,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             ../sideman/ui/Motion.cpp
             ../sideman/ui/PhaseList.cpp
             ../sideman/ui/PhraseMenu.cpp
+            ../sideman/ui/PianoRoll.cpp
             ../sideman/ui/ProgressRing.cpp
             ../sideman/ui/SegmentedControl.cpp
             ../sideman/ui/SidemanLookAndFeel.cpp
@@ -190,6 +192,7 @@ if(SIDEMAN_BUILD_PLUGINS)
             ../sideman/ui/Toggle.cpp
             ../sideman/ui/ValueSlider.cpp
         LIBRARIES
+            sideman-notation
             SidemanAssets
             juce::juce_gui_basics)
     target_include_directories(sideman-ui-tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/sideman")
@@ -278,6 +281,7 @@ if(SIDEMAN_BUILD_PLUGINS)
         LABEL unit
         PREFIX editor
         SOURCES
+            editor/BudgetTests.cpp
             editor/DescribeTests.cpp
             editor/DescriptionTextTests.cpp
             editor/GrabChoiceTests.cpp

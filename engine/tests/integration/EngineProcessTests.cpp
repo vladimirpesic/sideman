@@ -88,6 +88,33 @@ TEST_CASE("The launcher starts an engine on demand and the engine reports its he
     CHECK(again.value().discovery.pid == connection.value().discovery.pid);
 }
 
+// Sanitizer builds keep shadow memory and quarantines in the engine's process: its size says nothing about the budget.
+#if defined(__linux__) && !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__)
+TEST_CASE("An idle engine without model files stays within its memory budget", "[engine]")
+{
+    // Plan §10.4: the engine idle without models takes at most 150 MB (its resident memory, once its compute
+    // backends are loaded).
+    const sideman::test::ScopedTestStorage storage;
+    const EngineGuard guard{storage.locations()};
+    const auto connection = makeLauncher(storage.locations()).connect(neverStop);
+    REQUIRE(connection.ok());
+    static_cast<void>(healthOnceBackendsLoaded(connection.value().client, connection.value().health));
+    std::this_thread::sleep_for(1s); // idle
+    const auto status = juce::File("/proc/" + juce::String(connection.value().discovery.pid) + "/status");
+    juce::StringArray lines;
+    status.readLines(lines);
+    std::int64_t residentKiB = -1;
+    for (const auto& line : lines)
+    {
+        if (line.startsWith("VmRSS:"))
+            residentKiB = line.fromFirstOccurrenceOf(":", false, false).trim().getLargeIntValue();
+    }
+    INFO("resident: " << residentKiB << " KiB");
+    REQUIRE(residentKiB > 0);
+    CHECK(residentKiB <= 150 * 1024);
+}
+#endif
+
 TEST_CASE("Requests without the session token are rejected", "[engine]")
 {
     const sideman::test::ScopedTestStorage storage;

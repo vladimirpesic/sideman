@@ -13,6 +13,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <map>
 #include <string>
 #include <vector>
@@ -470,3 +471,44 @@ TEST_CASE("The MusicXML score has the header, key, clefs, tempo, ties and backup
     checkMeasuresAddUp(notes.notation, take.timeSignature);
     writeFiles("score", notes);
 }
+
+#if defined(NDEBUG)
+TEST_CASE("A long take's MIDI and score are written within the time budget", "[notation]")
+{
+    // Plan §10.4: writing a take's MIDI or MusicXML takes at most 50 ms (optimised builds). Three minutes of a dense
+    // keyboard part at 120 BPM, read back from its notes file: a chord on every 8th under a 16th-note line.
+    auto take = header("keyboard", {}, false);
+    take.partName = "Piano";
+    std::vector<PlayedNote> played;
+    for (int eighth = 0; eighth < 720; ++eighth)
+    {
+        const double beat = eighth * 0.5;
+        for (const int pitch : {48 + (eighth % 4), 52 + (eighth % 3), 55})
+            played.push_back(note(beat, 0.45, pitch, 70));
+        played.push_back(note(beat, 0.24, 72 + (eighth % 7), 90));
+        played.push_back(note(beat + 0.25, 0.24, 74 + (eighth % 5), 85));
+    }
+    const auto notes = notesFromJson(toJson(notesOf(take, played)));
+    REQUIRE(notes.ok());
+    const auto timed = [](const auto& write)
+    {
+        const auto started = std::chrono::steady_clock::now();
+        CHECK(write() > 0);
+        return std::chrono::steady_clock::now() - started;
+    };
+    for (const bool quantised : {true, false})
+    {
+        CHECK(timed(
+                  [&notes, quantised]
+                  {
+                      return writeMidi(notes.value(), {.quantised = quantised, .pitchBends = true, .takeNumber = 1})
+                          .size();
+                  })
+              <= std::chrono::milliseconds(50));
+    }
+    const ScoreOptions options{
+        .instrumentName = "Keys", .takeNumber = 1, .software = "Sideman test", .encodingDate = "2026-12-25"};
+    CHECK(timed([&notes, &options] { return writeMusicXml(notes.value(), options).size(); })
+          <= std::chrono::milliseconds(50));
+}
+#endif

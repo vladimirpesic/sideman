@@ -7,6 +7,7 @@
 #include "common/HostContext.h"
 #include "common/StateCodec.h"
 #include "reaper/ReaperBridge.h"
+#include "ui/Theme.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -143,6 +144,9 @@ private:
     SongRecorder songRecorder;
     Session songSession;
     ModelSetup modelSetup{sidemanCore};
+    // The window's typeface, loaded with the plugin and kept while an instance lives, so the window opens without
+    // loading it (plan §10.4: first frame within 250 ms).
+    juce::SharedResourcePointer<ui::Typography> fonts;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
 };
 } // namespace sideman
