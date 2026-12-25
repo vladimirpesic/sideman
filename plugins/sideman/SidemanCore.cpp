@@ -34,6 +34,7 @@ SidemanCore::~SidemanCore()
 {
     alive->store(false);
     requests.removeAllJobs(true, 5000);
+    tracker.cancelAll(); // the plugin is removed: the engine stops working on this instance's jobs
     signalThreadShouldExit();
     notify();
     stopThread(15000);

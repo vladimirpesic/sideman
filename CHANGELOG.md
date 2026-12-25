@@ -292,6 +292,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the tiles and suggestion cards get shorter, the check line moves into the guidance strip and the description keeps
   two lines; below 900 px wide the instrument tiles scroll sideways with fade edges and keep the chosen one in view.
   At the smallest size, 760 × 520, the description editor and its chips were hidden before.
+- Removing Sideman from a track while it writes a take or its notes now stops that work in the sound engine, which
+  other Sideman instances share; before, the engine went on for minutes for an instance that was gone.
 - Typing in the description is no longer lost when Sideman updates something else at the same moment (for example
   while a take is being written): the editor took the session's older text for a change made elsewhere.
 - The nightly MuseScore check runs MuseScore under a virtual display, which it needs even to convert scores.

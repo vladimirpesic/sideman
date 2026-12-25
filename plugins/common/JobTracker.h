@@ -43,6 +43,9 @@ public:
     void retry(const std::string& id);
     // Drops an ended job.
     void forget(const std::string& id);
+    // The instance goes away (plan P10.2): every job it has in the engine is cancelled at once, so the engine does not
+    // go on working for nobody, and jobs not yet submitted end as cancelled.
+    void cancelAll();
 
     [[nodiscard]] std::optional<TrackedJob> job(const std::string& id) const;
     [[nodiscard]] std::vector<TrackedJob> jobs() const;

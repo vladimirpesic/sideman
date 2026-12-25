@@ -250,9 +250,61 @@ void killEngineWhileTranscribing(Instance& instance, const sideman::StorageLocat
     REQUIRE(engine.ok());
     REQUIRE(::kill(static_cast<pid_t>(engine.value().pid), SIGKILL) == 0);
 }
+
+// The engine id of the instance's running transcription, once it runs.
+std::string runningTranscription(Instance& instance)
+{
+    std::string engineJob;
+    const auto running = [&instance, &engineJob]
+    {
+        for (const auto& job : instance.core.jobs().jobs())
+        {
+            if (job.type == "audio.transcribe" && job.engineJobId
+                && job.status.state == sideman::JobStatus::State::running)
+                engineJob = *job.engineJobId;
+        }
+        return !engineJob.empty();
+    };
+    REQUIRE(runUntil(running, 1min));
+    return engineJob;
+}
 } // namespace
 
+TEST_CASE("When the plugin is removed while notes are written out, the engine stops that work", "[session][notes]")
+{
+    // Plan P10.2: a plugin removed during a job. The engine, shared with other instances, does not go on working for
+    // an instance that is gone.
+    const sideman::test::ScopedTestStorage storage;
+    const juce::ScopedJuceInitialiser_GUI juce;
+    const auto take = storage.locations().cache.getChildFile("results/removed/take1.wav");
+    writeLongTake(take);
+    std::string engineJob;
+    {
+        auto instance = std::make_unique<Instance>(storage.locations());
+        instance->session.restore({.projectId = "removed",
+                                   .songJson = std::nullopt,
+                                   .takes = {takeAt(take, "long-take", "bass")},
+                                   .activeTakeId = std::nullopt,
+                                   .embedTakes = false,
+                                   .embedded = {}});
+        engineJob = runningTranscription(*instance);
+        instance.reset(); // the host removes the plugin
+    }
+    const sideman::EngineLauncher launcher(juce::File(SIDEMAN_TEST_ENGINE_PATH), storage.locations(),
+                                           sideman::product::engineProtocol);
+    const auto connection = launcher.discover();
+    REQUIRE(connection.ok());
+    const auto cancelled = [&connection, &engineJob]
+    {
+        const auto status = connection.value().client.jobStatus(engineJob);
+        return status.ok() && status.value().state == sideman::JobStatus::State::cancelled;
+    };
+    CHECK(runUntil(cancelled, 30s));
+    stopEngine(storage.locations());
+}
+
 TEST_CASE("When the engine stops while notes are written out, the take reports it and writes them out again",
+
           "[session][notes]")
 {
     // Plan P10.2: the engine killed during a transcription. The take's audio is untouched, the failure shows once,

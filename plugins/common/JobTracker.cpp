@@ -62,6 +62,30 @@ void JobTracker::cancel(const std::string& id)
     }
 }
 
+void JobTracker::cancelAll()
+{
+    std::vector<std::string> ids;
+    std::optional<EngineClient> current;
+    {
+        const std::scoped_lock lock(mutex);
+        current = client;
+        for (auto& entry : entries)
+        {
+            if (entry.job.status.ended())
+                continue;
+            if (entry.job.engineJobId)
+                ids.push_back(*entry.job.engineJobId);
+            else
+                entry.job.status.state = JobStatus::State::cancelled; // never reached the engine
+            entry.cancelRequested = false;
+        }
+    }
+    if (!current)
+        return;
+    for (const auto& id : ids)
+        static_cast<void>(current->cancelJob(id)); // the engine may already have finished it
+}
+
 void JobTracker::retry(const std::string& id)
 {
     const std::scoped_lock lock(mutex);
