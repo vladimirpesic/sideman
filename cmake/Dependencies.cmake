@@ -82,7 +82,15 @@ if(SIDEMAN_BUILD_ENGINE OR SIDEMAN_BUILD_ACESTEP_TOOLS)
     else()
         set(BUILD_SHARED_LIBS OFF)
     endif()
+    # The numeric kernels are optimised in Debug builds too (GCC and Clang): unoptimised, a take on the processor takes
+    # ten times as long, which makes the real-model tests and the editor preview impractical on the development
+    # machine. Sideman's own code keeps its Debug flags; the directory's options are restored after acestep.cpp.
+    get_directory_property(sideman_saved_compile_options COMPILE_OPTIONS)
+    if(NOT MSVC)
+        add_compile_options($<$<CONFIG:Debug>:-O2>)
+    endif()
     add_subdirectory("${SIDEMAN_ACESTEP_DIR}" "${SIDEMAN_ACESTEP_BINARY_DIR}" EXCLUDE_FROM_ALL)
+    set_directory_properties(PROPERTIES COMPILE_OPTIONS "${sideman_saved_compile_options}")
     unset(BUILD_SHARED_LIBS)
 
     # acestep.cpp adds its own source and binary directories through CMAKE_SOURCE_DIR and CMAKE_BINARY_DIR, which point at
