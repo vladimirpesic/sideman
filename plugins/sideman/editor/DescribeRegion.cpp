@@ -1,5 +1,6 @@
 #include "editor/Regions.h"
 
+#include "StartingPoints.h"
 #include "common/Json.h"
 #include "editor/DescriptionText.h"
 #include "ui/DescriptionChip.h"
@@ -11,6 +12,8 @@
 
 #include <algorithm>
 #include <climits>
+#include <functional>
+#include <map>
 #include <optional>
 #include <ranges>
 #include <utility>
@@ -69,6 +72,13 @@ std::vector<ui::InstrumentTiles::Instrument> tileList()
     for (const auto& name : strings::instruments)
         list.push_back({utf8(name.tile), utf8(name.full), std::string(iconFor(name.track))});
     return list;
+}
+
+// The suggestions the engine last gave for each instrument in this process, for when it is not ready (UX_SPEC §5.4).
+std::map<std::string, std::string, std::less<>>& lastAnswers()
+{
+    static std::map<std::string, std::string, std::less<>> answers;
+    return answers;
 }
 
 int tileIndex(const std::string& track)
@@ -780,8 +790,14 @@ void DescribeRegion::requestSuggestions()
 {
     const auto& song = session.song();
     const auto key = session.instrument() + "|" + song.analysisId + "|" + std::to_string(song.bpm);
-    if (session.instrument().empty() || key == suggestedFor
-        || core.engineStatus().state != SidemanCore::EngineState::ready)
+    if (session.instrument().empty())
+        return;
+    if (core.engineStatus().state != SidemanCore::EngineState::ready)
+    {
+        showWithoutEngine();
+        return;
+    }
+    if (key == suggestedFor)
         return;
     suggestedFor = key;
     const json::Writer writer;
@@ -793,7 +809,8 @@ void DescribeRegion::requestSuggestions()
     if (!song.analysisId.empty())
         body.set("analysis_id", song.analysisId);
     core.post("/v1/prompts/suggest", writer.toString(),
-              [safe = juce::Component::SafePointer<DescribeRegion>(this), key](Result<std::string> response)
+              [safe = juce::Component::SafePointer<DescribeRegion>(this), key,
+               instrument = session.instrument()](Result<std::string> response)
               {
                   auto* self = safe.getComponent();
                   if (self == nullptr || key != self->suggestedFor)
@@ -803,11 +820,34 @@ void DescribeRegion::requestSuggestions()
                       self->suggestedFor.clear(); // asked again with the next change
                       return;
                   }
+                  lastAnswers()[instrument] = response.value();
                   self->showSuggestions(response.value());
               });
 }
 
-void DescribeRegion::showSuggestions(const std::string& json)
+void DescribeRegion::showWithoutEngine()
+{
+    // Engine not ready (UX_SPEC §5.4): the last suggestions Sideman received for the instrument, else its built-in
+    // starting points; the engine's own replace them once it answers.
+    const auto& instrument = session.instrument();
+    if (instrument == suggestionsFor && !suggestions.empty())
+        return;
+    if (const auto last = lastAnswers().find(instrument); last != lastAnswers().end())
+    {
+        showSuggestions(last->second, false);
+        return;
+    }
+    suggestions.clear();
+    for (auto& point : startingPoints(instrument, static_cast<std::size_t>(maxSuggestions)))
+        suggestions.push_back(
+            {.title = std::move(point.title), .caption = std::move(point.caption), .chips = std::move(point.chips)});
+    suggestionsFor = instrument;
+    page = 0;
+    set = 0;
+    showPage();
+}
+
+void DescribeRegion::showSuggestions(const std::string& json, bool fromEngine)
 {
     auto document = json::Document::parse(json);
     if (!document.ok())
@@ -836,9 +876,12 @@ void DescribeRegion::showSuggestions(const std::string& json)
         if (!made.caption.empty())
             suggestions.push_back(std::move(made));
     }
+    suggestionsFor = session.instrument();
     page = 0;
     set = 0;
     showPage();
+    if (!fromEngine)
+        return; // the top suggestion waits for the engine's own
     // Only over an empty description or a suggestion the user has not changed: typing while the suggestions were on
     // their way is kept (UX_SPEC §6.6).
     const auto& current = session.description();

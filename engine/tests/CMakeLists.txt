@@ -88,7 +88,8 @@ target_compile_definitions(sideman-engine-realmodel-tests PRIVATE
     GGML_MAX_NAME=128
     SIDEMAN_TEST_ENGINE_DIRECTORY="$<TARGET_FILE_DIR:sideman-engine>"
     SIDEMAN_TEST_ENGINE_PATH="$<TARGET_FILE:sideman-engine>"
-    SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures")
+    SIDEMAN_TEST_FIXTURES_DIRECTORY="${PROJECT_SOURCE_DIR}/fixtures"
+    SIDEMAN_TEST_OUTPUT_DIRECTORY="${PROJECT_BINARY_DIR}/test-output/notation")
 add_dependencies(sideman-engine-realmodel-tests sideman-engine)
 if(WIN32 AND GGML_BACKEND_DL)
     add_custom_command(TARGET sideman-engine-realmodel-tests POST_BUILD

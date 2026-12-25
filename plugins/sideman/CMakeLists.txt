@@ -25,7 +25,8 @@ juce_add_plugin(Sideman
     NEEDS_WEB_BROWSER FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
-# The design's font and icons (plan §5.2, P1.2), embedded as SidemanAssets.
+# The design's font and icons (plan §5.2, P1.2), embedded as SidemanAssets, with the content library's templates for
+# the starting points shown before the engine answers (UX_SPEC §5.4).
 file(GLOB sideman_icon_files CONFIGURE_DEPENDS
     "${PROJECT_SOURCE_DIR}/design/icons/lucide/*.svg"
     "${PROJECT_SOURCE_DIR}/design/icons/sideman/*.svg")
@@ -35,6 +36,7 @@ juce_add_binary_data(SidemanAssets
     NAMESPACE SidemanAssets
     SOURCES
         "${PROJECT_SOURCE_DIR}/design/fonts/InterVariable.ttf"
+        "${PROJECT_SOURCE_DIR}/engine/prompts/templates.json"
         ${sideman_icon_files})
 
 # The vocabulary's track keywords (UX_SPEC §6.6, ADR-069), built in so a new instance chooses its instrument from its
@@ -62,6 +64,7 @@ set(SIDEMAN_PLUGIN_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/editor/WelcomeCard.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SidemanProcessor.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SongRecorder.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/StartingPoints.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/TakeEmbedding.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/TakePlayer.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/TrackName.cpp"

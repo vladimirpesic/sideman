@@ -39,6 +39,27 @@ private:
     juce::File folder;
 };
 
+// The models of real-model tests: SIDEMAN_TEST_MODELS_DIR, else Sideman's own models folder, with the engine's record
+// of their checks (model-checks.json). Found before a ScopedTestStorage moves the folders; its useModels() then lets a
+// test engine start from the checks the developer's engine made of the same files instead of hashing several gigabytes
+// before its first job (each entry names its file's path, size and date, so a changed file is checked again).
+struct DeveloperModels
+{
+    juce::File folder;
+    juce::File checks;
+
+    [[nodiscard]] static DeveloperModels find()
+    {
+        auto locations = StorageLocations::resolve(processEnvironment());
+        if (!locations.ok())
+            throw std::runtime_error(locations.error().message);
+        auto checks = locations.value().appData.getChildFile("model-checks.json");
+        if (const auto configured = processEnvironment()("SIDEMAN_TEST_MODELS_DIR"))
+            return {.folder = juce::File(juce::String(*configured)), .checks = std::move(checks)};
+        return {.folder = locations.value().models, .checks = std::move(checks)};
+    }
+};
+
 // Points this process's per-user storage folders (plan §8.9) at a temporary folder for the lifetime of the object, by
 // setting the environment variables the current OS uses; child processes such as the engine inherit them. The
 // previous values are restored afterwards.
@@ -74,6 +95,17 @@ public:
     ScopedTestStorage& operator=(ScopedTestStorage&&) = delete;
 
     [[nodiscard]] const StorageLocations& locations() const noexcept { return storage; }
+
+    // The developer's models for the engines this scope starts, with their checks (see DeveloperModels).
+    void useModels(const DeveloperModels& models)
+    {
+        setVariable("SIDEMAN_MODELS_DIR", models.folder.getFullPathName().toStdString());
+        if (!models.checks.existsAsFile())
+            return;
+        const auto target = storage.appData.getChildFile("model-checks.json");
+        if (target.getParentDirectory().createDirectory().failed() || !models.checks.copyFileTo(target))
+            throw std::runtime_error("cannot copy " + models.checks.getFullPathName().toStdString());
+    }
 
     // Sets an environment variable for the rest of the scope (also seen by child processes); restored afterwards.
     void setVariable(const std::string& name, const std::string& value)

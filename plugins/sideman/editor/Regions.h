@@ -408,7 +408,9 @@ private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     void timerCallback() override;
     void requestSuggestions();
-    void showSuggestions(const std::string& json);
+    // The engine's suggestions (fromEngine: the top one may load into the editor), or the last ones it gave.
+    void showSuggestions(const std::string& json, bool fromEngine = true);
+    void showWithoutEngine();
     void requestGuide();
     void showGuide(const std::string& json);
     void requestCheck();
@@ -479,6 +481,7 @@ private:
     std::vector<Hint> hints;
     std::vector<std::string> dismissed; // hint ids dismissed for this description
     std::string suggestedFor;           // instrument and song the suggestions were made for
+    std::string suggestionsFor;         // the instrument of the suggestions on show
     std::string guideFor;               // the instrument the menus are for
     std::string loadedCaption;          // the suggestion last loaded, as loaded
     std::string adoptFor;               // the text whose check gives the chips (a description loaded without them)

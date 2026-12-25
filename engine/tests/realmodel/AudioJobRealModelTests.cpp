@@ -1,6 +1,7 @@
 // T3 test of the audio jobs (task P3.3, plan §10.2): the real engine with the real model files analyses a fixture
 // song and plays a bass part over it, reusing the analysis, and a drum part over the song without its drums, through
-// its HTTP API; an engine started for the settings study (P5.6) applies the study's settings and measures dominance.
+// its HTTP API; takes of every pitched instrument are written out as notes (P8.6); an engine started for the settings
+// study (P5.6) applies the study's settings and measures dominance.
 // The models come from SIDEMAN_TEST_MODELS_DIR or Sideman's models folder and must hold the sets the engine chooses for
 // this computer.
 
@@ -10,6 +11,10 @@
 #include "common/Json.h"
 #include "common/StorageLocations.h"
 #include "http/Schemas.h"
+#include "transcribe/TakeNotes.h"
+
+#include "MusicXml.h"
+#include "NotesJson.h"
 
 #include "EngineTestSupport.h"
 #include "TestStorage.h"
@@ -17,6 +22,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <set>
@@ -26,15 +32,6 @@ using namespace sideman::test;
 
 namespace
 {
-juce::File developerModels()
-{
-    if (const auto configured = sideman::processEnvironment()("SIDEMAN_TEST_MODELS_DIR"))
-        return {juce::String(*configured)};
-    const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
-    REQUIRE(locations.ok());
-    return locations.value().models;
-}
-
 struct Engine
 {
     int port = 0;
@@ -98,9 +95,9 @@ void expectResult(const sideman::json::Document& status, const char* schemaName)
 
 TEST_CASE("The engine listens to a song and plays a part over it", "[realmodel][jobs]")
 {
-    const auto models = developerModels(); // before the storage folders point at the test's temporary folder
+    const auto models = DeveloperModels::find(); // before the storage folders point at the test's temporary folder
     ScopedTestStorage storage;
-    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    storage.useModels(models);
     const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
     REQUIRE(locations.ok());
     const EngineGuard guard{locations.value()};
@@ -166,11 +163,111 @@ TEST_CASE("The engine listens to a song and plays a part over it", "[realmodel][
     CHECK(std::abs(locked["offset_s"].asNumber().value_or(-1) - (clear ? measured.value_or(0) : 0.0)) < 1e-9);
 }
 
+namespace
+{
+// Generates a draft take of `instrument` over the song and writes its notes out; the transcription's final status.
+sideman::json::Document notesOfTake(const Engine& engine, const std::string& songPath, const std::string& analysisId,
+                                    const std::string& instrument, const std::string& caption)
+{
+    std::set<std::string> phases;
+    const auto generation = finish(
+        engine,
+        submit(engine, R"({"type":"audio.generate","params":{"mode":"lego","track":")" + instrument + R"(","caption":")"
+                           + caption + R"(","analysis_id":")" + analysisId + R"(","song_path":)" + songPath
+                           + R"(,"duration_s":10,"bpm":144,"time_signature":"4/4","keyscale":"A major",)"
+                             R"("quality":"draft","steps":8,"seed":7,"takes":1}})"),
+        phases);
+    expectResult(generation, "audio-generate-result.json");
+    const auto take = generation.root()["result"]["takes"].at(0)["path"].asString().value_or("");
+    const auto takePath = "\"" + juce::String(take).replace("\\", "\\\\").toStdString() + "\"";
+    auto transcription =
+        finish(engine,
+               submit(engine, R"({"type":"audio.transcribe","params":{"take_path":)" + takePath + R"(,"take_id":")"
+                                  + juce::Uuid().toDashedString().toStdString() + R"(","instrument":")" + instrument
+                                  + R"(","caption_used":")" + caption
+                                  + R"(","bpm":144,"time_signature":"4/4","start_bar":1,"start_beat_offset":0,)"
+                                    R"("keyscale":"A major"}})"),
+               phases);
+    expectResult(transcription, "audio-transcribe-result.json");
+    return transcription;
+}
+
+// The take's score, where validate_musicxml.py checks the scores after the tests.
+void writeScore(const sideman::notation::Notes& notes, const std::string& instrument)
+{
+    const auto score = sideman::notation::writeMusicXml(
+        notes,
+        {.instrumentName = instrument, .takeNumber = 1, .software = "Sideman test", .encodingDate = "2026-12-25"});
+    const juce::File scores(SIDEMAN_TEST_OUTPUT_DIRECTORY);
+    REQUIRE(scores.createDirectory());
+    REQUIRE(scores.getChildFile(juce::String("generated-") + instrument + ".musicxml").replaceWithText(score));
+}
+
+// The notes of one take: valid, inside the instrument's range, at a playable rate.
+void checkNotes(const sideman::json::Document& transcription, const std::string& instrument)
+{
+    const auto& profiles = sideman::engine::transcribe::builtInProfiles();
+    REQUIRE(profiles.ok());
+    const auto* profile = profiles.value().find(instrument);
+    REQUIRE(profile != nullptr);
+    const juce::File file(juce::String(transcription.root()["result"]["notes_path"].asString().value_or("")));
+    const auto notes = sideman::notation::notesFromJson(file.loadFileAsString().toStdString());
+    REQUIRE(notes.ok());
+    const auto& played = notes.value().played;
+    REQUIRE_FALSE(played.empty());
+    CHECK(std::ranges::all_of(played, [profile](const sideman::notation::PlayedNote& note)
+                              { return note.pitch >= profile->lowestPitch && note.pitch <= profile->highestPitch; }));
+    const double perSecond = static_cast<double>(played.size()) / 10.0;
+    CHECK(perSecond >= 0.2);
+    CHECK(perSecond <= 16.0);
+    writeScore(notes.value(), instrument);
+}
+} // namespace
+
+TEST_CASE("Takes of every pitched instrument are written out as notes", "[realmodel][jobs]")
+{
+    // Plan §10.2 T3, task P8.6: audio.transcribe on generated takes of every pitched instrument.
+    const auto models = DeveloperModels::find(); // before the storage folders point at the test's temporary folder
+    ScopedTestStorage storage;
+    storage.useModels(models);
+    const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
+    REQUIRE(locations.ok());
+    const EngineGuard guard{locations.value()};
+    const auto connection = makeLauncher(locations.value()).connect(neverStop);
+    REQUIRE(connection.ok());
+    const Engine engine{.port = connection.value().discovery.port, .token = connection.value().discovery.token};
+
+    const auto song = locations.value().cache.getChildFile("inputs/7d2f3e4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a/song.wav");
+    REQUIRE(song.getParentDirectory().createDirectory());
+    REQUIRE(juce::File(SIDEMAN_TEST_FIXTURES_DIRECTORY).getChildFile("songs/blues_01/mix.wav").copyFileTo(song));
+    const auto songPath = "\"" + song.getFullPathName().replace("\\", "\\\\").toStdString() + "\"";
+    std::set<std::string> listening;
+    const auto analysis = finish(
+        engine, submit(engine, R"({"type":"audio.analyze","params":{"song_path":)" + songPath + "}}"), listening);
+    expectResult(analysis, "audio-analyze-result.json");
+    const auto analysisId = analysis.root()["result"]["analysis_id"].asString().value_or("");
+
+    constexpr std::array parts{
+        std::pair{"bass", "fingerstyle electric bass, blues, warm round tone"},
+        std::pair{"guitar", "clean electric guitar, bluesy licks"},
+        std::pair{"keyboard", "electric piano, blues chords"},
+        std::pair{"strings", "string section, sustained chords"},
+        std::pair{"synth", "warm analog synth pad, slow chords"},
+        std::pair{"brass", "brass section, punchy stabs"},
+        std::pair{"woodwinds", "smoky tenor saxophone, bluesy riff"},
+    };
+    for (const auto& [instrument, caption] : parts)
+    {
+        INFO(instrument);
+        checkNotes(notesOfTake(engine, songPath, analysisId, instrument, caption), instrument);
+    }
+}
+
 TEST_CASE("A drum part over a song without its drums lands on its onsets", "[realmodel][jobs]")
 {
-    const auto models = developerModels(); // before the storage folders point at the test's temporary folder
+    const auto models = DeveloperModels::find(); // before the storage folders point at the test's temporary folder
     ScopedTestStorage storage;
-    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    storage.useModels(models);
     const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
     REQUIRE(locations.ok());
     const EngineGuard guard{locations.value()};
@@ -230,9 +327,9 @@ bool namesOtherParts(const sideman::json::Value& check)
 
 TEST_CASE("The engine polishes a description into the model's phrasing", "[realmodel][jobs]")
 {
-    const auto models = developerModels(); // before the storage folders point at the test's temporary folder
+    const auto models = DeveloperModels::find(); // before the storage folders point at the test's temporary folder
     ScopedTestStorage storage;
-    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    storage.useModels(models);
     const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
     REQUIRE(locations.ok());
     const EngineGuard guard{locations.value()};
@@ -268,9 +365,9 @@ TEST_CASE("The engine polishes a description into the model's phrasing", "[realm
 
 TEST_CASE("An engine started for the settings study applies its settings and measures dominance", "[realmodel][jobs]")
 {
-    const auto models = developerModels(); // before the storage folders point at the test's temporary folder
+    const auto models = DeveloperModels::find(); // before the storage folders point at the test's temporary folder
     ScopedTestStorage storage;
-    storage.setVariable("SIDEMAN_MODELS_DIR", models.getFullPathName().toStdString());
+    storage.useModels(models);
     const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
     REQUIRE(locations.ok());
     const EngineGuard guard{locations.value()};

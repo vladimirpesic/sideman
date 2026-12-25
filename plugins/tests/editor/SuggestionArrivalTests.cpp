@@ -69,7 +69,14 @@ TEST_CASE("A description written while the suggestions are on their way is kept"
         auto& session = window.processor.model();
         session.setInstrument("bass");
         session.setDescription("my own bass line, slow and low");
-        REQUIRE(sideman::test::dispatchUntil([&window] { return suggestionsShown(*window.editor); }, 30'000));
+        // The engine's suggestions follow the starting points shown until it is connected; its answer takes well under
+        // the 2 s allowed here (plan §10.4: 50 ms).
+        REQUIRE(sideman::test::dispatchUntil(
+            [&window]
+            { return window.processor.core().engineStatus().state == sideman::SidemanCore::EngineState::ready; },
+            30'000));
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(2000);
+        CHECK(suggestionsShown(*window.editor));
         CHECK(session.description() == "my own bass line, slow and low");
     }
     SECTION("an empty description")

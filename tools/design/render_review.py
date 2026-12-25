@@ -41,7 +41,9 @@ class State:
     section: str  # the UX_SPEC section and state it shows
     arguments: tuple[str, ...]
     wait: int = 8  # seconds before the render
-    engine: str = "developer"  # developer: the developer's engine; fresh: empty folders with an engine; none: no engine
+    # developer: the developer's folders and engine; light: the developer's models in folders of their own with the
+    # light theme; fresh: empty folders with an engine; none: empty folders and no engine
+    engine: str = "developer"
 
 
 def states(short_song: pathlib.Path) -> list[State]:
@@ -74,6 +76,12 @@ def states(short_song: pathlib.Path) -> list[State]:
               ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS), "--size", "760x520")),
         State("widest", "§3.4 Wide window, 1440 × 900",
               ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS), "--size", "1440x900")),
+        State("light-new-sideman", "Light theme: §5.4 No instrument chosen", (), engine="light"),
+        State("light-takes", "Light theme: §5.6 Takes ready",
+              ("--track", "Bass", "--song", str(SONG), "--takes", str(STEMS)), engine="light"),
+        State("light-polished-changes", "Light theme: §5.4 Showing polished changes",
+              ("--track", "Bass", "--press", "Polish"), wait=150, engine="light"),
+        State("light-settings", "Light theme: §6.13 Settings", ("--track", "Bass", "--settings"), engine="light"),
     ]
 
 
@@ -94,6 +102,23 @@ def fresh_environment(folder: pathlib.Path) -> dict[str, str]:
     environment["XDG_DATA_HOME"] = str(folder / "data")
     environment["XDG_CACHE_HOME"] = str(folder / "cache")
     environment["SIDEMAN_MODELS_DIR"] = str(folder / "models")
+    return environment
+
+
+def light_environment(folder: pathlib.Path) -> dict[str, str]:
+    """Folders of their own with the light theme, and the developer's models with the record of their checks, so the
+    engine does not check every file again."""
+    developer_data = pathlib.Path(os.environ.get("XDG_DATA_HOME", pathlib.Path.home() / ".local" / "share")) / "sideman"
+    environment = fresh_environment(folder)
+    environment["SIDEMAN_MODELS_DIR"] = os.environ.get("SIDEMAN_MODELS_DIR", str(developer_data / "models"))
+    data = folder / "data" / "sideman"
+    data.mkdir(parents=True, exist_ok=True)
+    (data / "preferences.json").write_text(
+        '{"version":1,"theme":"light","reduce_motion":"system","auto_select":true,"tips":true,"tour_seen":true,'
+        '"notes_auto":true,"midi_quantised":false,"pitch_bends":false}\n', encoding="utf-8")
+    checks = developer_data / "model-checks.json"
+    if checks.is_file():
+        (data / "model-checks.json").write_bytes(checks.read_bytes())
     return environment
 
 
@@ -151,9 +176,10 @@ def main() -> int:
         every = states(short_song)
         chosen = [state for state in every if not options.only or state.name in options.only]
         environments = {"developer": dict(os.environ), "fresh": fresh_environment(scratch_path / "fresh"),
+                        "light": light_environment(scratch_path / "light"),
                         "none": fresh_environment(scratch_path / "none")}
         engines: dict[str, subprocess.Popen[bytes]] = {}
-        for kind in ("developer", "fresh"):
+        for kind in ("developer", "fresh", "light"):
             if any(state.engine == kind for state in chosen):
                 engines[kind] = start_engine(options.build, environments[kind])
         failed = 0
@@ -163,10 +189,15 @@ def main() -> int:
                 if not render(preview, state, options.out / f"{state.name}.png", environments[state.engine]):
                     failed += 1
         finally:
-            # The developer's engine stays for the next run (it leaves when idle); the one for empty folders goes.
-            if "fresh" in engines:
-                engines["fresh"].terminate()
-                engines["fresh"].wait(timeout=60)
+            # The developer's engine stays for the next run (it leaves when idle); those for the scratch folders go.
+            for kind in ("fresh", "light"):
+                if kind in engines:
+                    engines[kind].terminate()
+                    try:
+                        engines[kind].wait(timeout=60)
+                    except subprocess.TimeoutExpired:
+                        engines[kind].kill()
+                        engines[kind].wait()
         write_index(options.out, [state for state in every if (options.out / f"{state.name}.png").is_file()])
     return 0 if failed == 0 else 1
 
