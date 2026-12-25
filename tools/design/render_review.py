@@ -164,7 +164,20 @@ def render(preview: pathlib.Path, state: State, target: pathlib.Path, environmen
     return True
 
 
+# States of UX_SPEC §5 the preview cannot bring about on its own, and why; the index lists them for the review.
+NOT_RENDERED = [
+    ("§5.2 Checking files, Download stopped by an error, Ready for the first time",
+     "need a finished or failing download of the engine's files"),
+    ("§5.3 Reading tracks, Listening, Drop position, Listening failed",
+     "need REAPER, the DAW playing, or a file dropped on the window"),
+    ("§5.5 Waiting for another Sideman, Generation failed", "need a second instance or a failing engine"),
+    ("§5.6 Playing, Tempo changed, Fitting, Audio missing, Deleted", "need the DAW playing or a moved project"),
+    ("§5.7 Notes failed, Automatic notes off", "need a failing transcription or the setting changed"),
+]
+
+
 def write_index(out: pathlib.Path, rendered: list[State]) -> None:
+    missing = "".join(f"<li>{html.escape(states)}: {html.escape(why)}</li>" for states, why in NOT_RENDERED)
     sections = "\n".join(
         f'<section><h2>{html.escape(state.section)}</h2><p><code>{html.escape(state.name)}.png</code></p>'
         f'<img src="{html.escape(state.name)}.png" alt="{html.escape(state.section)}"></section>'
@@ -173,7 +186,8 @@ def write_index(out: pathlib.Path, rendered: list[State]) -> None:
         "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Sideman states for review</title>"
         "<style>body{font-family:sans-serif;margin:2rem;background:#222;color:#eee}"
         "img{max-width:100%;border:1px solid #555}section{margin-bottom:3rem}</style></head><body>"
-        "<h1>Sideman states for review (UX_SPEC §5)</h1>\n" + sections + "\n</body></html>\n", encoding="utf-8")
+        "<h1>Sideman states for review (UX_SPEC §5)</h1>\n" + sections
+        + "\n<section><h2>Not rendered here</h2><ul>" + missing + "</ul></section>\n</body></html>\n", encoding="utf-8")
 
 
 def main() -> int:
