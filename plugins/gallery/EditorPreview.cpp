@@ -13,7 +13,8 @@
 //   … --track NAME                         reports NAME as the track's name (a new Sideman's instrument)
 //   … --description TEXT                   writes TEXT as the description
 //   … --press TITLE                        presses the button titled TITLE once it is enabled; given again, the next
-//                                          button after it (e.g. --press Polish: the offered changes)
+//                                          button after it (e.g. --press Polish: the offered changes); a title ending
+//                                          in "*" matches the titles that start with the rest
 //   … --wait SECONDS                       renders after this long instead of 8 s
 //   … --scale FACTOR                       renders at this scale instead of 2 (UX_SPEC §3.1: 0.75 to 2)
 
@@ -32,9 +33,16 @@ namespace
 {
 constexpr int settleMs = 8000;
 
-// The button labelled `label` that is on screen anywhere in `root`.
+// The button labelled `label` that is on screen anywhere in `root`; a label ending in "*" matches the labels that start
+// with the rest ("Download*" for "Download 4.4 GB").
 juce::Button* findButton(juce::Component& root, const juce::String& label)
 {
+    const bool prefix = label.endsWithChar('*');
+    const auto wanted = prefix ? label.dropLastCharacters(1) : label;
+    const auto matches = [prefix, &wanted](const juce::String& text)
+    {
+        return prefix ? text.startsWith(wanted) : text == wanted;
+    };
     std::vector<juce::Component*> pending{&root};
     while (!pending.empty())
     {
@@ -42,7 +50,7 @@ juce::Button* findButton(juce::Component& root, const juce::String& label)
         pending.pop_back();
         if (auto* button = dynamic_cast<juce::Button*>(component);
             button != nullptr && button->isShowing()
-            && (button->getTitle() == label || button->getButtonText() == label))
+            && (matches(button->getTitle()) || matches(button->getButtonText())))
             return button;
         for (auto* child : component->getChildren())
             pending.push_back(child);

@@ -23,10 +23,12 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <set>
 #include <string>
+#include <vector>
 
 using namespace sideman::test;
 
@@ -261,6 +263,93 @@ TEST_CASE("Takes of every pitched instrument are written out as notes", "[realmo
         INFO(instrument);
         checkNotes(notesOfTake(engine, songPath, analysisId, instrument, caption), instrument);
     }
+}
+
+namespace
+{
+// The engine's estimate of the time left, `at` seconds after the job was submitted.
+struct EtaSample
+{
+    double at = 0.0;
+    double eta = 0.0;
+};
+
+std::string generateBody(const std::string& songPath, const std::string& analysisId, int seed)
+{
+    return R"({"type":"audio.generate","params":{"mode":"lego","track":"bass",)"
+           R"("caption":"fingerstyle electric bass, blues, warm round tone","analysis_id":")"
+           + analysisId + R"(","song_path":)" + songPath
+           + R"(,"duration_s":20,"bpm":144,"time_signature":"4/4","keyscale":"A major",)"
+             R"("quality":"draft","steps":8,"seed":)"
+           + std::to_string(seed) + R"(,"takes":1}})";
+}
+
+// Follows a job to its end, every half second, collecting the estimates it reports; `ended` is when it succeeded.
+std::vector<EtaSample> followEta(const Engine& engine, const std::string& job, double& ended)
+{
+    const auto started = std::chrono::steady_clock::now();
+    const auto since = [&started]
+    {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    };
+    std::vector<EtaSample> samples;
+    for (;;)
+    {
+        const auto result = jobRequest(engine.port, engine.token, "GET", "/v1/jobs/" + job + "?wait_ms=500");
+        REQUIRE(result);
+        const auto status = parseBody(result);
+        const auto state = status.root()["state"].asString().value_or("");
+        if (const auto eta = status.root()["eta_s"].asNumber())
+            samples.push_back({.at = since(), .eta = *eta});
+        if (state == "succeeded" || state == "failed" || state == "cancelled")
+        {
+            REQUIRE(state == "succeeded");
+            ended = since();
+            return samples;
+        }
+    }
+}
+} // namespace
+
+TEST_CASE("Once a take has been timed, the time left is estimated within 25 %", "[realmodel][jobs]")
+{
+    // Plan P10.1: the estimate of the time left (eta_s) is within ±25 % of the time the take still took, while at
+    // least 5 s were left (the median of the estimates). The first take on a computer times the work.
+    const auto models = DeveloperModels::find(); // before the storage folders point at the test's temporary folder
+    ScopedTestStorage storage;
+    storage.useModels(models);
+    const auto locations = sideman::StorageLocations::resolve(sideman::processEnvironment());
+    REQUIRE(locations.ok());
+    const EngineGuard guard{locations.value()};
+    const auto connection = makeLauncher(locations.value()).connect(neverStop);
+    REQUIRE(connection.ok());
+    const Engine engine{.port = connection.value().discovery.port, .token = connection.value().discovery.token};
+    const auto song = locations.value().cache.getChildFile("inputs/8e3a4f5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b/song.wav");
+    REQUIRE(song.getParentDirectory().createDirectory());
+    REQUIRE(juce::File(SIDEMAN_TEST_FIXTURES_DIRECTORY).getChildFile("songs/blues_01/mix.wav").copyFileTo(song));
+    const auto songPath = "\"" + song.getFullPathName().replace("\\", "\\\\").toStdString() + "\"";
+    std::set<std::string> phases;
+    const auto analysis =
+        finish(engine, submit(engine, R"({"type":"audio.analyze","params":{"song_path":)" + songPath + "}}"), phases);
+    expectResult(analysis, "audio-analyze-result.json");
+    const auto analysisId = analysis.root()["result"]["analysis_id"].asString().value_or("");
+
+    expectResult(finish(engine, submit(engine, generateBody(songPath, analysisId, 11)), phases),
+                 "audio-generate-result.json");
+    double ended = 0.0;
+    const auto samples = followEta(engine, submit(engine, generateBody(songPath, analysisId, 12)), ended);
+    std::vector<double> errors;
+    for (const auto& sample : samples)
+    {
+        if (const double left = ended - sample.at; left >= 5.0)
+            errors.push_back(std::abs(sample.eta - left) / left);
+    }
+    REQUIRE_FALSE(errors.empty());
+    std::ranges::sort(errors);
+    const double median = errors[errors.size() / 2];
+    INFO("median error " << median * 100.0 << " % over " << errors.size() << " estimates, the take took " << ended
+                         << " s");
+    CHECK(median <= 0.25);
 }
 
 TEST_CASE("A drum part over a song without its drums lands on its onsets", "[realmodel][jobs]")

@@ -42,7 +42,8 @@ class State:
     arguments: tuple[str, ...]
     wait: int = 8  # seconds before the render
     # developer: the developer's folders and engine; light: the developer's models in folders of their own with the
-    # light theme; fresh: empty folders with an engine; none: empty folders and no engine
+    # light theme; fresh: empty folders with an engine; own: empty folders with an engine of their own, ended after
+    # the render (a download goes on in the engine after the window closes); none: empty folders and no engine
     engine: str = "developer"
 
 
@@ -50,6 +51,8 @@ def states(short_song: pathlib.Path) -> list[State]:
     return [
         State("first-run", "§5.2 First run, engine files missing", (), engine="fresh"),
         State("download-postponed", "§5.2 Download postponed", ("--press", "Not now"), wait=6, engine="fresh"),
+        State("downloading", "§5.2 Downloading", ("--press", "Download*"), wait=10, engine="own"),
+        State("download-paused", "§5.2 Paused", ("--press", "Download*", "--press", "Pause"), wait=12, engine="own"),
         State("engine-stopped", "§5.1 Stopped; §5.4 Engine not ready (the built-in starting points)",
               ("--track", "Bass"), wait=4, engine="none"),
         State("new-sideman", "§5.4 No instrument chosen; §5.5 Cannot generate", ()),
@@ -133,6 +136,15 @@ def start_engine(build: pathlib.Path, environment: dict[str, str]) -> subprocess
     return engine
 
 
+def stop_engine(engine: subprocess.Popen[bytes]) -> None:
+    engine.terminate()
+    try:
+        engine.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        engine.kill()
+        engine.wait()
+
+
 def render(preview: pathlib.Path, state: State, target: pathlib.Path, environment: dict[str, str]) -> bool:
     command = [str(preview), "--render", str(target), "--wait", str(state.wait), *state.arguments]
     try:
@@ -189,18 +201,21 @@ def main() -> int:
         try:
             for state in chosen:
                 print(f"{state.name}: {state.section}", flush=True)
-                if not render(preview, state, options.out / f"{state.name}.png", environments[state.engine]):
+                if state.engine == "own":
+                    environment = fresh_environment(scratch_path / state.name)
+                    engine = start_engine(options.build, environment)
+                    try:
+                        if not render(preview, state, options.out / f"{state.name}.png", environment):
+                            failed += 1
+                    finally:
+                        stop_engine(engine)
+                elif not render(preview, state, options.out / f"{state.name}.png", environments[state.engine]):
                     failed += 1
         finally:
             # The developer's engine stays for the next run (it leaves when idle); those for the scratch folders go.
             for kind in ("fresh", "light"):
                 if kind in engines:
-                    engines[kind].terminate()
-                    try:
-                        engines[kind].wait(timeout=60)
-                    except subprocess.TimeoutExpired:
-                        engines[kind].kill()
-                        engines[kind].wait()
+                    stop_engine(engines[kind])
         write_index(options.out, [state for state in every if (options.out / f"{state.name}.png").is_file()])
     return 0 if failed == 0 else 1
 

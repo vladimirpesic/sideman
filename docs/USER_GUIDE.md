@@ -36,7 +36,8 @@ one stays until the new one arrives (*Cancel* keeps it), and your takes stay.
 
 ## 2. Describe
 
-Choose the instrument, then describe the part.
+Choose the instrument, then describe the part. A new Sideman chooses the instrument itself when its track's name says
+it ("Bass", "Gtr 2", "Keys"); a name like "Synth Bass" or "Audio 3" leaves the choice to you.
 
 - **Suggestions** are starting points picked for your song. Click one to load it, then make it yours; ‹ › show more,
   ↻ a new set. Choosing an instrument loads its top suggestion when the description is empty or unchanged.
@@ -53,6 +54,9 @@ Choose the instrument, then describe the part.
 - **Avoid:** tempo, key or time signature in the text (Sideman takes them from your project and song); vocal or
   lyric words (Sideman plays instrumental parts); several other instruments (each take holds one instrument);
   opposite words together, like "dark" and "bright".
+- **Polish** rewrites the description for this part alone. The changes show over your text, with the words taken out
+  struck through and the words added underlined: *Use this* takes them, *Keep mine* keeps your text. Typing while it
+  works stops it.
 - **The check line** under the text points out what to change, with a one-click fix. The ⓘ guide lists more examples
   for each instrument, for instance "warm electric piano, gentle comping, laid-back, neo-soul" instead of "nice keys".
 
