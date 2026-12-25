@@ -12,11 +12,19 @@ with the developer's model files. Finished runs are appended to runs.jsonl and t
 that stops (--until, --max-runs, an interrupt or a failure) continues where it stopped. Runs go in priority order, so
 the most important factors are complete first.
 
+`report` measures every finished run once (measures.json: dominance, alignment, tempo and time from the records; the
+takes' onsets against the 16th-note grid, rhythm likeness of two takes, and with --engine the key estimator on the
+pitched takes) and writes report.md and report.json: one row per condition, compared with the run that differs only in
+its setting. `listen` serves a blind A/B page on this computer (pairs drawn once into listen-plan.json, each take
+played over its song) and keeps the answers in ratings.json, which the report counts.
+
 Usage:
   evaluate.py --study settings plan [--out DIR]
   evaluate.py --study settings run --engine PATH [--out DIR] [--models DIR] [--until HH:MM] [--max-runs N]
                                    [--only CONDITION ...] [--songs SONG ...]
   evaluate.py --study settings status [--out DIR]
+  evaluate.py --study settings report [--out DIR] [--engine PATH]
+  evaluate.py --study settings listen [--out DIR] [--pairs N] [--port PORT]
 Options:
   --out DIR        the study's folder (default: build/studies/<study>)
   --engine PATH    the sideman-engine executable (a Release build)
@@ -25,6 +33,8 @@ Options:
   --max-runs N     stop after N runs
   --only ID ...    only these conditions
   --songs SONG ... only these songs
+  --pairs N        the listening page's pairs of takes (default 60: the owner rates 120 takes)
+  --port PORT      the listening page's local port (default 8765)
 
 Exit status: 0 on success, 1 when runs failed or the engine could not be started, 2 on usage errors.
 Standard library only (plan F-14).
@@ -33,16 +43,21 @@ Standard library only (plan F-14).
 from __future__ import annotations
 
 import argparse
+import array
 import dataclasses
 import datetime
+import http.server
 import json
+import math
 import os
 import pathlib
 import platform
+import random
 import shutil
 import statistics
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -542,10 +557,534 @@ def status_study(study_definition: dict, study: Study, arguments: argparse.Names
     return 0
 
 
+# --- measurements and the report (P5.6) ---------------------------------------------------------------------------
+
+# Each condition is compared with the run that differs from it only in its setting: the baseline for takes over a
+# song, temperature 0.85 for takes without one, the kept description for its rewrite, Best for Draft.
+REFERENCES = {"text_temp_070": "text_temp_085", "text_temp_100": "text_temp_085", "text_avoid": "text_temp_085",
+              "text_keyless": "text_temp_085", "text_keyless_cot": "text_keyless", "quality_draft": "quality_best"}
+ONSET_HOP_SECONDS = 0.01
+GRID_DIVISION = 4  # 16th notes
+
+
+def reference_of(condition: str) -> str | None:
+    """The condition a condition is compared with; None for the references themselves."""
+    if condition in REFERENCES:
+        return REFERENCES[condition]
+    if condition in ("base", "text_temp_085", "quality_best") or condition.startswith("text_"):
+        return None
+    return "base"
+
+
+def read_wav_mono(path: pathlib.Path) -> tuple[int, list[float]]:
+    """A WAV file (16- or 24-bit PCM, 32-bit float, plain or extensible) as mono samples from -1 to 1."""
+    data = path.read_bytes()
+    if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        raise UsageError(f"{path} is not a WAV file")
+    position, fmt, samples = 12, None, None
+    while position + 8 <= len(data):
+        chunk, size = data[position:position + 4], int.from_bytes(data[position + 4:position + 8], "little")
+        body = data[position + 8:position + 8 + size]
+        if chunk == b"fmt ":
+            tag, channels, rate = (int.from_bytes(body[0:2], "little"), int.from_bytes(body[2:4], "little"),
+                                   int.from_bytes(body[4:8], "little"))
+            bits = int.from_bytes(body[14:16], "little")
+            if tag == 0xFFFE and len(body) >= 26:
+                tag = int.from_bytes(body[24:26], "little")
+            fmt = (tag, channels, rate, bits)
+        elif chunk == b"data":
+            samples = body
+        position += 8 + size + (size & 1)
+    if fmt is None or samples is None:
+        raise UsageError(f"{path} has no format or no samples")
+    tag, channels, rate, bits = fmt
+    if tag == 3 and bits == 32:
+        values = array.array("f")
+        values.frombytes(samples[:len(samples) - len(samples) % 4])
+    elif tag == 1 and bits == 16:
+        values = array.array("h")
+        values.frombytes(samples[:len(samples) - len(samples) % 2])
+        values = array.array("f", (value / 32768.0 for value in values))
+    elif tag == 1 and bits == 24:
+        count = len(samples) // 3
+        values = array.array("f", (int.from_bytes(samples[i * 3:i * 3 + 3], "little", signed=True) / 8388608.0
+                                   for i in range(count)))
+    else:
+        raise UsageError(f"{path}: format {tag} with {bits} bits is not read")
+    if channels == 1:
+        return rate, list(values)
+    if channels == 2:
+        return rate, [(left + right) * 0.5 for left, right in zip(values[0::2], values[1::2])]
+    frames = len(values) // channels
+    return rate, [sum(values[frame * channels:(frame + 1) * channels]) / channels for frame in range(frames)]
+
+
+def onset_times(samples: list[float], rate: int) -> list[float]:
+    """Onsets from the rise of the energy envelope (10 ms hops): peaks of the positive change in level, at least 3 dB
+    and above the local average, 50 ms apart."""
+    hop = max(1, int(rate * ONSET_HOP_SECONDS))
+    levels = []
+    for start in range(0, len(samples) - hop + 1, hop):
+        energy = sum(value * value for value in samples[start:start + hop]) / hop
+        levels.append(10.0 * math.log10(energy + 1e-10))
+    rise = [0.0] + [max(0.0, levels[i] - levels[i - 1]) for i in range(1, len(levels))]
+    onsets: list[float] = []
+    window = 50
+    for i, value in enumerate(rise):
+        if value < 3.0 or levels[i] < -60.0:
+            continue
+        neighbourhood = rise[max(0, i - 3):i + 4]
+        if value < max(neighbourhood):
+            continue
+        local = rise[max(0, i - window):i + window + 1]
+        if value < statistics.fmean(local) + statistics.pstdev(local):
+            continue
+        at = i * hop / rate
+        if onsets and at - onsets[-1] < 0.05:
+            continue
+        onsets.append(at)
+    return onsets
+
+
+def grid_deviation_ms(onsets: list[float], bpm: float) -> float | None:
+    """The median distance of the onsets from the nearest 16th note of the song's grid, in milliseconds."""
+    if not onsets or bpm <= 0:
+        return None
+    period = 60.0 / bpm / GRID_DIVISION
+    return 1000.0 * statistics.median(min(onset % period, period - onset % period) for onset in onsets)
+
+
+def pattern_similarity(first: list[float], second: list[float], bpm: float) -> float | None:
+    """How alike two takes' rhythms are: the share of 16th-note positions with an onset in either take that have one
+    in both (1: the same pattern)."""
+    if bpm <= 0 or (not first and not second):
+        return None
+    period = 60.0 / bpm / GRID_DIVISION
+    a = {round(onset / period) for onset in first}
+    b = {round(onset / period) for onset in second}
+    return len(a & b) / len(a | b)
+
+
+def scale_of(keyscale: str | None) -> frozenset[int] | None:
+    """The pitch classes of a key's scale (natural minor), so that relative keys compare equal."""
+    if not keyscale or " " not in keyscale:
+        return None
+    tonic, mode = keyscale.split(" ", 1)
+    if tonic[0] not in NATURALS:
+        return None
+    pitch = NATURALS[tonic[0]] + sum(1 if accidental == "#" else -1 for accidental in tonic[1:] if accidental in "#b")
+    steps = [0, 2, 4, 5, 7, 9, 11] if mode == "major" else [0, 2, 3, 5, 7, 8, 10]
+    return frozenset((pitch + step) % 12 for step in steps)
+
+
+def best_key(executable: pathlib.Path, take: pathlib.Path) -> str | None:
+    """The key estimator's best key for a take, even when it is unsure (plan §8.11)."""
+    try:
+        result = subprocess.run([str(executable), "--estimate-key", str(take)], capture_output=True, text=True,
+                                timeout=120, check=False)
+        estimate = json.loads(result.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    if estimate.get("keyscale"):
+        return estimate["keyscale"]
+    segments = estimate.get("segments") or []
+    return max(segments, key=lambda segment: segment.get("end_s", 0) - segment.get("start_s", 0)).get("keyscale") \
+        if segments else None
+
+
+def measure(record: dict, study: Study, executable: pathlib.Path | None) -> dict:
+    """The measurements of one run: from its record, and from its takes' audio."""
+    result = record.get("result", {})
+    takes = result.get("takes", [])
+    bpm = float(record["params"]["bpm"])
+    timings = result.get("timings", {})
+    # Time per take: the job's time without the study's own measuring of dominance.
+    seconds = timings["total"] - timings.get("measuring", 0.0) if "total" in timings else record.get("seconds")
+    measured: dict = {"seconds": seconds,
+                      "hints": len((record.get("check") or {}).get("hints", [])),
+                      "dominance": statistics.fmean(result["study"]["dominance"])
+                      if result.get("study", {}).get("dominance") else None}
+    if takes:
+        first = takes[0]
+        if first.get("measured_offset_s") is not None:
+            measured["offset_ms"] = abs(1000.0 * first["measured_offset_s"])
+            measured["alignment_strength"] = first.get("alignment_strength")
+        if first.get("measured_bpm"):
+            measured["tempo_error_pct"] = 100.0 * abs(first["measured_bpm"] - bpm) / bpm
+    onsets = []
+    for file in record.get("files", []):
+        rate, samples = read_wav_mono(study.out / file)
+        onsets.append(onset_times(samples, rate))
+    if onsets:
+        measured["onsets"] = [[round(onset, 3) for onset in take] for take in onsets]
+        measured["grid_ms"] = grid_deviation_ms(onsets[0], bpm)
+        if len(onsets) > 1:
+            measured["seed_similarity"] = pattern_similarity(onsets[0], onsets[1], bpm)
+    if executable is not None and record.get("files") and record["track"] != "drums":
+        measured["key"] = best_key(executable, study.out / record["files"][0])
+    return measured
+
+
+def load_measures(study: Study, records: list[dict], executable: pathlib.Path | None) -> dict[str, dict]:
+    """The measurements of every run, measured once and kept in measures.json."""
+    path = study.out / "measures.json"
+    measures = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    for record in records:
+        if record.get("state") == "succeeded" and record["id"] not in measures:
+            measures[record["id"]] = measure(record, study, executable)
+            path.write_text(json.dumps(measures, indent=1), encoding="utf-8")
+    return measures
+
+
+def median_of(values: list) -> float | None:
+    present = [value for value in values if value is not None]
+    return statistics.median(present) if present else None
+
+
+def summary(records: list[dict], measures: dict[str, dict], truths: dict[str, dict]) -> list[dict]:
+    """One row per condition: medians of its measurements, and of their change from its reference run."""
+    by_id = {record["id"]: record for record in records if record.get("state") == "succeeded"}
+    conditions: dict[str, list[dict]] = {}
+    for record in by_id.values():
+        conditions.setdefault(record["condition"], []).append(record)
+    rows = []
+    for condition, members in conditions.items():
+        reference = reference_of(condition)
+        row: dict = {"condition": condition, "reference": reference, "runs": len(members)}
+        for name in ("dominance", "offset_ms", "alignment_strength", "grid_ms", "tempo_error_pct", "seconds",
+                     "hints", "seed_similarity"):
+            row[name] = median_of([measures.get(record["id"], {}).get(name) for record in members])
+            if reference:
+                changes = []
+                for record in members:
+                    other = by_id.get(f"{reference}/{record['song']}/{record['track']}")
+                    mine = measures.get(record["id"], {}).get(name)
+                    theirs = measures.get(other["id"], {}).get(name) if other else None
+                    if mine is not None and theirs is not None:
+                        changes.append(mine - theirs)
+                row[f"{name}_change"] = median_of(changes)
+        keys = [(measures.get(record["id"], {}).get("key"), record) for record in members
+                if measures.get(record["id"], {}).get("key")]
+        if keys:
+            # In the scale of the song's key, or of the key asked for (relative keys count as the same).
+            row["key_of_song"] = sum(1 for key, record in keys
+                                     if scale_of(key) == scale_of(truths[record["song"]]["keyscale"])) / len(keys)
+            row["key_requested"] = sum(1 for key, record in keys
+                                       if scale_of(key) == scale_of(record["params"].get("keyscale"))) / len(keys)
+        if condition == "quality_draft":
+            similar = []
+            for record in members:
+                other = by_id.get(f"quality_best/{record['song']}/{record['track']}")
+                mine = measures.get(record["id"], {}).get("onsets")
+                theirs = measures.get(other["id"], {}).get("onsets") if other else None
+                if mine and theirs:
+                    similar.append(pattern_similarity(mine[0], theirs[0], float(record["params"]["bpm"])))
+            row["same_performance"] = median_of(similar)
+        rows.append(row)
+    order = {condition: position for position, condition in enumerate(sorted(conditions))}
+    return sorted(rows, key=lambda row: order[row["condition"]])
+
+
+def rating_shares(ratings: dict, condition: str, question: str) -> tuple[float, float, int] | None:
+    """For a condition's rated pairs: the share where the condition's take was preferred, the share where its
+    reference's was, and how many were rated."""
+    answers = [rating[question] for rating in ratings.get("pairs", {}).values()
+               if rating.get("condition") == condition and rating.get(question)]
+    if not answers:
+        return None
+    return (sum(1 for answer in answers if answer == "condition") / len(answers),
+            sum(1 for answer in answers if answer == "reference") / len(answers), len(answers))
+
+
+def format_cell(value, digits: int = 2, percent: bool = False) -> str:
+    if value is None:
+        return "–"
+    if percent:
+        return f"{100.0 * value:.0f} %"
+    return f"{value:.{digits}f}"
+
+
+def report_markdown(study_definition: dict, rows: list[dict], ratings: dict, runs_done: int, runs_total: int) -> str:
+    """The study's report: one row per condition, each measurement with its change from the reference run."""
+    abouts = {condition["id"]: condition.get("about", "") for condition in study_definition["conditions"]}
+    lines = [f"# {study_definition['title']}: measurements", "",
+             f"{runs_done} of {runs_total} runs. Medians over the condition's runs; Δ is the median change from the "
+             "reference run of the same song and part (the same seed). Dominance: the part's share of the extracted "
+             "energy (higher is more of the asked part). Grid: the onsets' distance from the 16th-note grid. Offset: "
+             "the measured misalignment before locking. Seconds: the time per take (without the study's measuring). Key: "
+             "the share of pitched takes whose estimated key has the scale of the song's key, and of the one asked "
+             "for (relative keys count as the same). Ratings: the share of rated pairs where the condition's take was "
+             "preferred, then the reference's.", "",
+             "| Condition | Against | Runs | Dominance (Δ) | Grid ms (Δ) | Offset ms | Tempo % | Seconds (Δ) | Key song "
+             "/ asked | Rhythm alike | Fits song | Follows description |",
+             "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    for row in rows:
+        alike = row.get("same_performance", row.get("seed_similarity"))
+        fits = rating_shares(ratings, row["condition"], "fits")
+        follows = rating_shares(ratings, row["condition"], "follows")
+        key = (f"{format_cell(row.get('key_of_song'), percent=True)} / "
+               f"{format_cell(row.get('key_requested'), percent=True)}") if "key_of_song" in row else "–"
+        lines.append(
+            f"| {row['condition']} | {row['reference'] or '–'} | {row['runs']} | "
+            f"{format_cell(row['dominance'])} ({format_cell(row.get('dominance_change'))}) | "
+            f"{format_cell(row['grid_ms'], 1)} ({format_cell(row.get('grid_ms_change'), 1)}) | "
+            f"{format_cell(row['offset_ms'], 1)} | {format_cell(row['tempo_error_pct'], 2)} | "
+            f"{format_cell(row['seconds'], 0)} ({format_cell(row.get('seconds_change'), 0)}) | {key} | "
+            f"{format_cell(alike)} | "
+            f"{f'{format_cell(fits[0], percent=True)} / {format_cell(fits[1], percent=True)} ({fits[2]})' if fits else '–'} | "
+            f"{f'{format_cell(follows[0], percent=True)} / {format_cell(follows[1], percent=True)} ({follows[2]})' if follows else '–'} |")
+    lines += ["", "## Conditions", ""]
+    lines += [f"- **{row['condition']}**: {abouts.get(row['condition'], '')}" for row in rows]
+    return "\n".join(lines) + "\n"
+
+
+def report_study(study_definition: dict, study: Study, arguments: argparse.Namespace) -> int:
+    records = read_records(study.records)
+    if not records:
+        raise UsageError(f"no runs in {study.records}")
+    executable = pathlib.Path(arguments.engine) if arguments.engine else None
+    if executable is not None and not executable.is_file():
+        raise UsageError(f"no engine at {executable}")
+    measures = load_measures(study, records, executable)
+    truths = {song: load_truth(song) for song in study_definition["songs"]}
+    rows = summary(records, measures, truths)
+    ratings_path = study.out / "ratings.json"
+    ratings = json.loads(ratings_path.read_text(encoding="utf-8")) if ratings_path.is_file() else {}
+    text = report_markdown(study_definition, rows, ratings, len(study.done()), len(build_runs(study_definition)))
+    (study.out / "report.md").write_text(text, encoding="utf-8")
+    (study.out / "report.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
+    print(f"wrote {study.out / 'report.md'}")
+    return 0
+
+
+# --- the listening page (P5.6: the owner's blind A/B ratings) -----------------------------------------------------
+
+
+def listening_plan(records: list[dict], pairs: int, seed: int) -> list[dict]:
+    """`pairs` pairs of a condition's take and its reference's for the same song and part, spread evenly over the
+    conditions; which one plays as A is drawn too. The same records and seed give the same plan."""
+    by_id = {record["id"]: record for record in records if record.get("state") == "succeeded" and record.get("files")}
+    candidates: dict[str, list[tuple[dict, dict]]] = {}
+    for record in by_id.values():
+        reference = reference_of(record["condition"])
+        other = by_id.get(f"{reference}/{record['song']}/{record['track']}") if reference else None
+        if other is not None:
+            candidates.setdefault(record["condition"], []).append((record, other))
+    chooser = random.Random(seed)
+    for members in candidates.values():
+        members.sort(key=lambda pair: pair[0]["id"])
+        chooser.shuffle(members)
+    plan = []
+    conditions = sorted(candidates)
+    while len(plan) < pairs and any(candidates[condition] for condition in conditions):
+        for condition in conditions:
+            if candidates[condition] and len(plan) < pairs:
+                mine, reference = candidates[condition].pop()
+                plan.append({"id": f"p{len(plan) + 1:03d}", "condition": condition, "reference": reference["condition"],
+                             "song": mine["song"], "track": mine["track"],
+                             "a": chooser.choice(["condition", "reference"]),
+                             "takes": {"condition": mine["files"][0], "reference": reference["files"][0]},
+                             "captions": {"condition": mine["params"]["caption"],
+                                          "reference": reference["params"]["caption"]},
+                             "song_path": mine["params"].get("song_path")})
+    chooser.shuffle(plan)
+    return plan
+
+
+LISTEN_PAGE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Sideman listening</title>
+<style>
+body{font-family:sans-serif;max-width:52rem;margin:2rem auto;background:#15151a;color:#eee;line-height:1.5}
+button{font-size:1rem;padding:.5rem 1rem;margin:.2rem;border-radius:6px;border:1px solid #666;background:#2a2a33;
+color:#eee;cursor:pointer}button.on{background:#6d4aff;border-color:#6d4aff}
+.caption{color:#bbb;font-style:italic}fieldset{border:1px solid #444;border-radius:8px;margin:1rem 0}
+</style></head><body>
+<h1>Sideman listening</h1>
+<p>Each pair plays two takes of the same part over the song. Listen to both, then answer. Your answers are saved as you
+go; close the page at any time and come back to continue.</p>
+<p id="progress"></p>
+<p><button id="playA">Play A</button><button id="playB">Play B</button><button id="stop">Stop</button></p>
+<p class="caption" id="captionA"></p><p class="caption" id="captionB"></p>
+<fieldset><legend>Which fits the song better?</legend>
+<button data-q="fits" data-a="a">A</button><button data-q="fits" data-a="same">The same</button>
+<button data-q="fits" data-a="b">B</button></fieldset>
+<fieldset><legend>Which follows its description better?</legend>
+<button data-q="follows" data-a="a">A</button><button data-q="follows" data-a="same">The same</button>
+<button data-q="follows" data-a="b">B</button></fieldset>
+<p><button id="previous">Previous pair</button><button id="next">Next pair</button></p>
+<script>
+const pairs = __PAIRS__;
+let answers = {}, index = 0, context = null, playing = [], buffers = {};
+async function load(url) {
+  if (!buffers[url]) {
+    const data = await (await fetch(url)).arrayBuffer();
+    buffers[url] = await context.decodeAudioData(data);
+  }
+  return buffers[url];
+}
+function stop() { playing.forEach(source => source.stop()); playing = []; }
+async function play(which) {
+  context = context || new AudioContext();
+  stop();
+  const pair = pairs[index];
+  const [song, take] = await Promise.all([load(pair.song), load(pair[which])]);
+  const at = context.currentTime + 0.1;
+  for (const [buffer, level] of [[song, 0.8], [take, 1.0]]) {
+    const source = context.createBufferSource(), gain = context.createGain();
+    source.buffer = buffer; gain.gain.value = level;
+    source.connect(gain).connect(context.destination); source.start(at); playing.push(source);
+  }
+}
+function show() {
+  const pair = pairs[index], given = answers[pair.id] || {};
+  document.getElementById("progress").textContent =
+    `Pair ${index + 1} of ${pairs.length} · ${Object.keys(answers).length} answered`;
+  document.getElementById("captionA").textContent = "A: " + pair.captionA;
+  document.getElementById("captionB").textContent = "B: " + pair.captionB;
+  document.querySelectorAll("[data-q]").forEach(button =>
+    button.classList.toggle("on", given[button.dataset.q] === button.dataset.a));
+}
+async function answer(question, value) {
+  const pair = pairs[index];
+  answers[pair.id] = Object.assign(answers[pair.id] || {}, {[question]: value});
+  await fetch("/answers", {method: "POST", body: JSON.stringify({id: pair.id, [question]: value})});
+  show();
+}
+document.getElementById("playA").onclick = () => play("a");
+document.getElementById("playB").onclick = () => play("b");
+document.getElementById("stop").onclick = stop;
+document.getElementById("previous").onclick = () => { stop(); index = Math.max(0, index - 1); show(); };
+document.getElementById("next").onclick = () => { stop(); index = Math.min(pairs.length - 1, index + 1); show(); };
+document.querySelectorAll("[data-q]").forEach(button =>
+  button.onclick = () => answer(button.dataset.q, button.dataset.a));
+fetch("/answers").then(response => response.json()).then(given => {
+  answers = given;
+  const first = pairs.findIndex(pair => !(answers[pair.id] && answers[pair.id].fits && answers[pair.id].follows));
+  index = first < 0 ? 0 : first;
+  show();
+});
+</script></body></html>
+"""
+
+
+def listening_page(plan: list[dict]) -> str:
+    """The page, with what it may know of each pair: the sounds by address and the two descriptions as A and B."""
+    pairs = []
+    for pair in plan:
+        b = "reference" if pair["a"] == "condition" else "condition"
+        pairs.append({"id": pair["id"], "song": f"/audio/{pair['id']}/song.wav", "a": f"/audio/{pair['id']}/a.wav",
+                      "b": f"/audio/{pair['id']}/b.wav", "captionA": pair["captions"][pair["a"]],
+                      "captionB": pair["captions"][b]})
+    return LISTEN_PAGE.replace("__PAIRS__", json.dumps(pairs, ensure_ascii=False).replace("</", "<\\/"))
+
+
+def record_answer(ratings: dict, pair: dict, posted: dict) -> dict:
+    """Stores a posted answer ("a", "b" or "same") as which take was preferred: the condition's, the reference's."""
+    entry = ratings.setdefault("pairs", {}).setdefault(pair["id"], {"condition": pair["condition"],
+                                                                     "reference": pair["reference"]})
+    for question in ("fits", "follows"):
+        value = posted.get(question)
+        if value == "same":
+            entry[question] = "same"
+        elif value in ("a", "b"):
+            chosen_a = value == "a"
+            entry[question] = pair["a"] if chosen_a else ("reference" if pair["a"] == "condition" else "condition")
+    return ratings
+
+
+def answers_for_page(ratings: dict, plan: list[dict]) -> dict:
+    """The stored answers as the page shows them (A, B or the same)."""
+    by_id = {pair["id"]: pair for pair in plan}
+    shown = {}
+    for pair_id, entry in ratings.get("pairs", {}).items():
+        pair = by_id.get(pair_id)
+        if pair is None:
+            continue
+        shown[pair_id] = {question: ("same" if entry[question] == "same" else
+                                     ("a" if entry[question] == pair["a"] else "b"))
+                          for question in ("fits", "follows") if question in entry}
+    return shown
+
+
+def listen_study(study_definition: dict, study: Study, arguments: argparse.Namespace) -> int:
+    plan_path = study.out / "listen-plan.json"
+    if plan_path.is_file():
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    else:
+        plan = listening_plan(read_records(study.records), arguments.pairs, int(study_definition["seed"]))
+        if not plan:
+            raise UsageError("no pairs to listen to yet")
+        plan_path.write_text(json.dumps(plan, indent=1, ensure_ascii=False), encoding="utf-8")
+    ratings_path = study.out / "ratings.json"
+    by_id = {pair["id"]: pair for pair in plan}
+    page = listening_page(plan).encode("utf-8")
+    saving = threading.Lock()  # answers arrive on the server's threads
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args) -> None:  # noqa: A002  (the base class's name)
+            return
+
+        def send(self, status: int, body: bytes, kind: str) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def ratings(self) -> dict:
+            return json.loads(ratings_path.read_text(encoding="utf-8")) if ratings_path.is_file() else {}
+
+        def do_GET(self) -> None:  # noqa: N802  (the base class's name)
+            if self.path == "/":
+                self.send(200, page, "text/html; charset=utf-8")
+                return
+            if self.path == "/answers":
+                self.send(200, json.dumps(answers_for_page(self.ratings(), plan)).encode("utf-8"), "application/json")
+                return
+            parts = self.path.strip("/").split("/")
+            pair = by_id.get(parts[1]) if len(parts) == 3 and parts[0] == "audio" else None
+            if pair is None or parts[2] not in ("song.wav", "a.wav", "b.wav"):
+                self.send(404, b"not found", "text/plain")
+                return
+            if parts[2] == "song.wav":
+                file = pathlib.Path(pair["song_path"])
+            else:
+                own = pair["a"] if parts[2] == "a.wav" else ("reference" if pair["a"] == "condition" else "condition")
+                file = study.out / pair["takes"][own]
+            self.send(200, file.read_bytes(), "audio/wav")
+
+        def do_POST(self) -> None:  # noqa: N802  (the base class's name)
+            length = int(self.headers.get("Content-Length", "0"))
+            try:
+                posted = json.loads(self.rfile.read(length).decode("utf-8"))
+            except ValueError:
+                self.send(400, b"not JSON", "text/plain")
+                return
+            pair = by_id.get(posted.get("id", "")) if self.path == "/answers" else None
+            if pair is None:
+                self.send(404, b"not found", "text/plain")
+                return
+            with saving:
+                ratings_path.write_text(json.dumps(record_answer(self.ratings(), pair, posted), indent=1),
+                                        encoding="utf-8")
+            self.send(200, b"{}", "application/json")
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", arguments.port), Handler)
+    print(f"Listening page: http://127.0.0.1:{arguments.port}/ ({len(plan)} pairs; answers go to {ratings_path}). "
+          "Stop with Ctrl+C.", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--study", required=True)
-    parser.add_argument("command", choices=["plan", "run", "status"])
+    parser.add_argument("command", choices=["plan", "run", "status", "report", "listen"])
     parser.add_argument("--out")
     parser.add_argument("--engine")
     parser.add_argument("--models")
@@ -553,6 +1092,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--max-runs", type=int)
     parser.add_argument("--only", nargs="+")
     parser.add_argument("--songs", nargs="+")
+    parser.add_argument("--pairs", type=int, default=60)
+    parser.add_argument("--port", type=int, default=8765)
     arguments = parser.parse_args(argv)
     try:
         study_definition = load_study(arguments.study)
@@ -562,6 +1103,10 @@ def main(argv: list[str]) -> int:
             return plan_study(study_definition, study, arguments)
         if arguments.command == "status":
             return status_study(study_definition, study, arguments)
+        if arguments.command == "report":
+            return report_study(study_definition, study, arguments)
+        if arguments.command == "listen":
+            return listen_study(study_definition, study, arguments)
         if not arguments.engine or not pathlib.Path(arguments.engine).is_file():
             raise UsageError("run needs --engine with the sideman-engine executable")
         return run_study(arguments, study_definition, study)

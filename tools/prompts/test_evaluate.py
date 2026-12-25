@@ -7,9 +7,11 @@ Standard library only (plan F-14).
 
 from __future__ import annotations
 
+import array
 import collections
 import datetime
 import json
+import math
 import pathlib
 import sys
 import tempfile
@@ -146,6 +148,133 @@ class SongsAndRecords(unittest.TestCase):
                                                    "seconds": 200})
             self.assertEqual(study.done(), {"base/funk_01/bass", "guidance_3/funk_01/bass"})
             self.assertEqual(json.loads(study.records.read_text(encoding="utf-8").splitlines()[1])["seconds"], 200)
+
+
+def float_wav(path: pathlib.Path, channels: list[list[float]], rate: int = 48000) -> None:
+    """A 32-bit float WAV (format 3), as the engine writes takes."""
+    frames = len(channels[0])
+    data = array.array("f", (channels[c][f] for f in range(frames) for c in range(len(channels)))).tobytes()
+    header = (b"fmt " + (16).to_bytes(4, "little") + (3).to_bytes(2, "little") + len(channels).to_bytes(2, "little")
+              + rate.to_bytes(4, "little") + (rate * 4 * len(channels)).to_bytes(4, "little")
+              + (4 * len(channels)).to_bytes(2, "little") + (32).to_bytes(2, "little"))
+    body = b"WAVE" + header + b"data" + len(data).to_bytes(4, "little") + data
+    path.write_bytes(b"RIFF" + len(body).to_bytes(4, "little") + body)
+
+
+def clicks(times: list[float], seconds: float, rate: int = 48000) -> list[float]:
+    """Short decaying bursts at `times`, over silence."""
+    samples = [0.0] * int(seconds * rate)
+    for at in times:
+        start = int(at * rate)
+        for i in range(int(0.08 * rate)):
+            if start + i < len(samples):
+                samples[start + i] = 0.5 * math.exp(-i / (0.01 * rate)) * (1 if (i // 20) % 2 else -1)
+    return samples
+
+
+class Measurements(unittest.TestCase):
+    def test_float_and_pcm_wav_files_read_as_mono(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            stereo = pathlib.Path(folder) / "take.wav"
+            float_wav(stereo, [[0.5, -0.25, 1.0], [0.5, 0.25, 0.0]])
+            rate, samples = evaluate.read_wav_mono(stereo)
+            self.assertEqual(rate, 48000)
+            self.assertEqual(samples, [0.5, 0.0, 0.5])
+            mono = pathlib.Path(folder) / "song.wav"
+            evaluate.write_wav(mono, (16384).to_bytes(2, "little", signed=True) * 3, 44100)
+            rate, samples = evaluate.read_wav_mono(mono)
+            self.assertEqual((rate, samples), (44100, [0.5, 0.5, 0.5]))
+            with self.assertRaises(evaluate.UsageError):
+                (pathlib.Path(folder) / "text.wav").write_text("not audio")
+                evaluate.read_wav_mono(pathlib.Path(folder) / "text.wav")
+
+    def test_onsets_are_found_where_the_notes_start(self) -> None:
+        times = [0.5, 1.0, 1.25, 2.0, 2.375]
+        found = evaluate.onset_times(clicks(times, 3.0), 48000)
+        self.assertEqual(len(found), len(times))
+        for expected, onset in zip(times, found):
+            self.assertLess(abs(onset - expected), 0.02)
+        self.assertEqual(evaluate.onset_times([0.0] * 48000, 48000), [])
+
+    def test_grid_and_rhythm_likeness(self) -> None:
+        # At 120 BPM a 16th note lasts 125 ms.
+        self.assertAlmostEqual(evaluate.grid_deviation_ms([0.0, 0.125, 0.5], 120.0), 0.0)
+        self.assertAlmostEqual(evaluate.grid_deviation_ms([0.01, 0.135, 0.51], 120.0), 10.0)
+        self.assertIsNone(evaluate.grid_deviation_ms([], 120.0))
+        self.assertEqual(evaluate.pattern_similarity([0.0, 0.25, 0.5], [0.0, 0.25, 0.5], 120.0), 1.0)
+        self.assertEqual(evaluate.pattern_similarity([0.0, 0.25], [0.125, 0.375], 120.0), 0.0)
+        self.assertAlmostEqual(evaluate.pattern_similarity([0.0, 0.25], [0.0, 0.375], 120.0), 1 / 3)
+
+    def test_relative_keys_share_a_scale(self) -> None:
+        self.assertEqual(evaluate.scale_of("A major"), evaluate.scale_of("F# minor"))
+        self.assertEqual(evaluate.scale_of("Bb major"), evaluate.scale_of("G minor"))
+        self.assertNotEqual(evaluate.scale_of("A major"), evaluate.scale_of("A minor"))
+        self.assertIsNone(evaluate.scale_of(None))
+        self.assertIsNone(evaluate.scale_of("unsure"))
+
+    def test_each_condition_has_its_reference(self) -> None:
+        self.assertIsNone(evaluate.reference_of("base"))
+        self.assertEqual(evaluate.reference_of("guidance_5"), "base")
+        self.assertEqual(evaluate.reference_of("text_temp_100"), "text_temp_085")
+        self.assertEqual(evaluate.reference_of("text_keyless_cot"), "text_keyless")
+        self.assertEqual(evaluate.reference_of("quality_draft"), "quality_best")
+        self.assertIsNone(evaluate.reference_of("quality_best"))
+
+    def test_the_summary_compares_with_the_reference_run(self) -> None:
+        records = [{"id": f"{condition}/funk_01/bass", "condition": condition, "song": "funk_01", "track": "bass",
+                    "state": "succeeded", "params": {"keyscale": key, "bpm": 100}}
+                   for condition, key in (("base", "A major"), ("guidance_3", "A major"), ("key_semitone", "A# major"))]
+        measures = {"base/funk_01/bass": {"dominance": 0.80, "seconds": 100.0, "key": "F# minor"},
+                    "guidance_3/funk_01/bass": {"dominance": 0.86, "seconds": 190.0, "key": "A major"},
+                    "key_semitone/funk_01/bass": {"seconds": 98.0, "key": "A major"}}
+        rows = {row["condition"]: row for row in
+                evaluate.summary(records, measures, {"funk_01": {"keyscale": "A major"}})}
+        self.assertAlmostEqual(rows["guidance_3"]["dominance_change"], 0.06)
+        self.assertAlmostEqual(rows["guidance_3"]["seconds_change"], 90.0)
+        self.assertEqual(rows["base"]["key_of_song"], 1.0)  # F# minor is A major's relative
+        self.assertEqual((rows["key_semitone"]["key_of_song"], rows["key_semitone"]["key_requested"]), (1.0, 0.0))
+        self.assertIsNone(rows["base"]["reference"])
+
+
+class ListeningPage(unittest.TestCase):
+    @staticmethod
+    def records() -> list[dict]:
+        records = []
+        for song in ("funk_01", "pop_01", "rock_01"):
+            for condition in ("base", "guidance_3", "suffix_off"):
+                records.append({"id": f"{condition}/{song}/bass", "condition": condition, "song": song,
+                                "track": "bass", "state": "succeeded", "files": [f"takes/{song}/bass/{condition}.wav"],
+                                "params": {"caption": f"{condition} words", "song_path": f"/songs/{song}.wav"}})
+        return records
+
+    def test_pairs_spread_over_the_conditions_and_are_drawn_once(self) -> None:
+        plan = evaluate.listening_plan(self.records(), 4, 7)
+        self.assertEqual(len(plan), 4)
+        self.assertEqual(collections.Counter(pair["condition"] for pair in plan), {"guidance_3": 2, "suffix_off": 2})
+        self.assertTrue(all(pair["reference"] == "base" for pair in plan))
+        self.assertEqual(plan, evaluate.listening_plan(self.records(), 4, 7))
+        self.assertEqual(len({pair["id"] for pair in plan}), 4)
+        self.assertEqual(len(evaluate.listening_plan(self.records(), 100, 7)), 6)  # every pair there is
+
+    def test_answers_are_kept_as_the_preferred_take(self) -> None:
+        pair = evaluate.listening_plan(self.records(), 1, 7)[0]
+        ratings = evaluate.record_answer({}, pair, {"id": pair["id"], "fits": "a"})
+        ratings = evaluate.record_answer(ratings, pair, {"id": pair["id"], "follows": "same"})
+        entry = ratings["pairs"][pair["id"]]
+        self.assertEqual(entry["fits"], pair["a"])
+        self.assertEqual(entry["follows"], "same")
+        self.assertEqual(evaluate.answers_for_page(ratings, [pair]), {pair["id"]: {"fits": "a", "follows": "same"}})
+        shares = evaluate.rating_shares(ratings, pair["condition"], "fits")
+        self.assertEqual(shares[2], 1)
+
+    def test_the_page_does_not_name_the_conditions(self) -> None:
+        plan = evaluate.listening_plan(self.records(), 6, 7)
+        page = evaluate.listening_page(plan)
+        for pair in plan:
+            self.assertIn(f"/audio/{pair['id']}/a.wav", page)
+            self.assertNotIn(pair["takes"]["condition"], page)
+        self.assertNotIn('"condition"', page)
+        self.assertNotIn("takes/", page)
 
 
 if __name__ == "__main__":
