@@ -39,7 +39,7 @@ jobs:
   lint:
     name: Lint and gates
     runs-on: ubuntu-26.04
-    timeout-minutes: 75
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,13 +71,35 @@ jobs:
         run: |
           git ls-files '*.cpp' '*.h' | grep -E '^(engine|notation|plugins)/' \
             | xargs /usr/lib/llvm-21/bin/clang-format --dry-run --Werror
-      - name: Configure (compile commands for clang-tidy)
+
+  # clang-tidy over every source, in two halves on two runners: the whole tree took close to the time one runner
+  # allows (every file is still checked; a file's half is fixed by its place in the sorted list).
+  clang-tidy:
+    name: clang-tidy (${{ matrix.shard }} of 2)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config python3 $CLANG_PACKAGES $JUCE_LINUX_PACKAGES
+      - name: Configure (compile commands)
         run: cmake --preset asan
-      - name: Generated sources for clang-tidy (the embedded assets and transcriber weights headers)
+      - name: Generated sources (the embedded assets and transcriber weights headers)
         run: cmake --build --preset asan --target SidemanAssets sideman-transcriber-weights
       - name: clang-tidy
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
-          git ls-files '*.cpp' | grep -E '^(engine|notation|plugins)/' \
+          git ls-files '*.cpp' | grep -E '^(engine|notation|plugins)/' | sort | awk -v shard="$SHARD" 'NR % 2 == shard % 2' \
             | xargs -P "$(nproc)" -n 1 /usr/lib/llvm-21/bin/clang-tidy -p build/asan --quiet
 
   linux:

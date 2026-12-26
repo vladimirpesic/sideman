@@ -1576,7 +1576,9 @@ Status values: proposed | accepted | superseded by ADR-NNN.
 - **Tests:** the UI tests run in one JUCE GUI session (`plugins/tests/support/GuiTestSession.cpp`, a Catch2 listener),
   as in the plugin: components repaint on a real message thread, and JUCE's shared GUI objects are released before the
   program ends, so no JUCE leak or singleton assertion fires, with or without a display.
-- **CI:** clang-tidy needs the generated `SidemanAssets.h`, so the lint job builds that target after configuring.
+- **CI:** clang-tidy needs the generated `SidemanAssets.h`, so its jobs build that target after configuring. Since
+  2026-12-26 clang-tidy runs in two jobs of half the sources each (alternate files of the sorted list): the whole
+  tree in one job had come close to the runner's 75 minutes. Every file is still checked.
 - **Owner decision (2026-12-23):** the owner reviews the gallery of the finished components now against the prototype
   and sends notes; after the fixes, their T7 baselines are made, and later components follow the same way.
 
