@@ -221,6 +221,16 @@ class Measurements(unittest.TestCase):
         self.assertIsNone(evaluate.in_scale_share(notes, None))
         self.assertIsNone(evaluate.in_scale_share([], "A major"))
 
+    def test_takes_without_a_dominance_measure_have_none(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            study = evaluate.Study("settings", pathlib.Path(folder))
+            record = {"id": "text_temp_085/blues_01/bass", "track": "bass", "params": {"bpm": 120},
+                      "result": {"study": {"dominance": [None, None]}, "timings": {"total": 90.0}}}
+            self.assertIsNone(evaluate.measure(record, study, None)["dominance"])
+            record["result"]["study"]["dominance"] = [0.8, None]
+            self.assertAlmostEqual(evaluate.measure(record, study, None)["dominance"], 0.8)
+            self.assertEqual(evaluate.measure(record, study, None)["seconds"], 90.0)
+
     def test_each_condition_has_its_reference(self) -> None:
         self.assertIsNone(evaluate.reference_of("base"))
         self.assertEqual(evaluate.reference_of("guidance_5"), "base")

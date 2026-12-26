@@ -700,10 +700,11 @@ def measure(record: dict, study: Study, executable: pathlib.Path | None) -> dict
     timings = result.get("timings", {})
     # Time per take: the job's time without the study's own measuring of dominance.
     seconds = timings["total"] - timings.get("measuring", 0.0) if "total" in timings else record.get("seconds")
+    # Dominance is measured only where the condition asks for it; takes without it report null.
+    dominance = [value for value in result.get("study", {}).get("dominance") or [] if value is not None]
     measured: dict = {"seconds": seconds,
                       "hints": len((record.get("check") or {}).get("hints", [])),
-                      "dominance": statistics.fmean(result["study"]["dominance"])
-                      if result.get("study", {}).get("dominance") else None}
+                      "dominance": statistics.fmean(dominance) if dominance else None}
     if takes:
         first = takes[0]
         if first.get("measured_offset_s") is not None:
